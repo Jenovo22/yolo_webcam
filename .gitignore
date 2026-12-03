@@ -1,0 +1,27 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Temporary files and logs
+*.tmp
+*.temp
+*.log
+!docs/**/*.log
+!tests/**/*.log
+!evidence/**/*.log
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# Runtime-generated files (not source, documentation, tests, or evidence)
+*.pid
+*.sock
