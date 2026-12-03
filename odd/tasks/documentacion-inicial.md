@@ -48,6 +48,7 @@ Se cumplen los 16 criterios de la instrucción del usuario para la Etapa 1: estr
 - Validación documental: completada con los resultados indicados en DOC-05; no se ejecutaron pruebas de aplicación ni hardware. `.atl/` permanece sin cambios. Al cierre inicial de la etapa aún no se habían realizado commits ni operaciones remotas; la autorización posterior se registra a continuación.
 - Revisión nativa: `gentle-ai review mode status` indicó RDD activo; el assess quedó `high/unassessable` por inventario de archivos nuevos y el STATUS selectorless devolvió `collect` para `intended_untracked_selection` mediante `external.select_intended_untracked`. Esa operación de captura no está expuesta entre las herramientas disponibles; no se sintetizó una entrada ni se ejecutó START. Revisión nativa pendiente.
 - Commit/publicación: autorizados posteriormente por el usuario para publicar en `main` del repositorio indicado, mediante sesión GitHub CLI. No usar SSH ni otras credenciales; no modificar configuración global/local de Git.
+- Commit de trabajo: `19406e3` (`docs: formalize project documentation`) en la rama `docs/stage1-project-documentation`.
 
 ## Siguiente paso
 
