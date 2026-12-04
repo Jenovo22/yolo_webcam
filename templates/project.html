@@ -9,7 +9,7 @@
 <h3>Qué significa cada estado</h3><dl class="operator-definitions">{% for title, text in project.operator_states %}<div><dt>{{ title }}</dt><dd>{{ text }}</dd></div>{% endfor %}</dl>
 <h3>Si algo no funciona</h3><div class="operator-help">{% for title, text in project.operator_help %}<details><summary>{{ title }}</summary><p>{{ text }}</p></details>{% endfor %}</div>
 </section>
-<div class="project-intro panel"><div><h2>Del prototipo a la entrega</h2><p>El prototipo funciona en PC Linux. La entrega todavía necesita evidencia física, evaluación con usuarios y documentación del equipo.</p></div><ol class="instruction-list"><li>Revise el estado y el siguiente paso de cada elemento.</li><li>Asigne una persona implementadora y una verificadora.</li><li>Ejecute el procedimiento y registre herramienta, resultado y evidencia.</li><li>Prepare los documentos, chats y vídeo de entrega.</li></ol></div>
+<div class="project-intro panel"><div><h2>Del prototipo a la entrega</h2><p>Desarrollado inicialmente en PC Linux y adaptado/comprobado en caliente en Lichee según el equipo. La carcasa fue diseñada y materializada por Sebastián Torres. El video está en elaboración; las fotografías de carcasa y exportaciones de chats disponibles están pendientes de incorporar. No hay hardware conectado ahora.</p></div><ol class="instruction-list"><li>Revise el estado y el siguiente paso de cada elemento.</li><li>Los responsables se muestran según el área; las verificaciones cruzadas asignadas no son aprobaciones ejecutadas.</li><li>Consulte la procedencia antes de interpretar resultados.</li><li>Prepare los documentos y adjuntos pendientes sin crear evidencia ficticia.</li></ol></div>
 <div class="overview" aria-label="Resumen documental">
 {% for state in project.states %}<div class="summary-card"><strong>{{ state.count }}</strong><div><h2>{{ state.label }}</h2><p>{{ state.description }}</p></div></div>{% endfor %}
 </div>
@@ -19,7 +19,8 @@
 {% set groups = [
   ('Objetivos y equipo', ['CTX-01','CTX-02','CTX-10']),
   ('Requisitos mínimos', ['CTX-03','CTX-04','CTX-05','CTX-06','CTX-07','CTX-08','CTX-09']),
-  ('Entregables', ['CTX-11','CTX-12','CTX-13','CTX-14','CTX-15','CTX-16'])
+  ('Entregables', ['CTX-11','CTX-12','CTX-13','CTX-14','CTX-15','CTX-16']),
+  ('Excepción autorizada', ['CTX-17'])
 ] %}
 {% for title, ids in groups %}
 <section class="requirement-group" aria-labelledby="group-{{ loop.index }}">
@@ -29,13 +30,13 @@
 <article class="requirement" id="{{ item.id }}"><details><summary>
 <span class="item-id">{{ item.id }}</span><span class="item-title"><strong>{{ item.title }}</strong><small>{{ item.kind }}</small></span><span class="badge {{ item.state }}">{{ project.state_labels[item.state] }}</span>
 </summary><div class="details-body"><h3>Evidencia disponible</h3><p>{{ item.evidence }}</p><h3>Siguiente paso</h3><p>{{ item.next }}</p><h3>Fuente en el repositorio</h3><p class="source">{{ item.source }}</p>
-<div class="owners"><div><strong>Persona implementadora</strong>Pendiente de asignar</div><div><strong>Persona verificadora</strong>Pendiente de asignar</div></div>
+<div class="owners"><div><strong>Responsable / área implementadora</strong>{{ item.owner|default('Pendiente de asignar', true) }}</div><div><strong>Verificación / estado</strong>{{ item.verifier|default('Pendiente de asignar', true) }}</div></div>
 <label class="personal"><input type="checkbox" data-read-id="{{ item.id }}" aria-describedby="personal-note"> Leído por mí</label>
 </div></details></article>
 {% endfor %}
 </div></section>
 {% endfor %}
 <section class="panel technical-panel"><div class="section-heading"><h2>Verificaciones técnicas del prototipo</h2><span>Plan de pruebas y evolución</span></div><p class="muted">Escenarios separados del enunciado académico; no son nuevos mínimos ni entregables adicionales.</p><div class="technical-grid">{% for title, description in project.technical_checks %}<article><h3>{{ title }}</h3><p>{{ description }}</p></article>{% endfor %}</div></section>
-<section class="panel"><h2>Fuentes del seguimiento</h2><p class="muted">El catálogo se mantiene en el repositorio cuando aparece nueva evidencia. Estos enlaces abren los documentos Markdown como texto de solo lectura.</p><ul class="source-list"><li><a href="{{ url_for('doc_index') }}">Índice documental</a></li><li><a href="{{ url_for('doc_manual') }}">Manual completo</a></li><li><a href="{{ url_for('doc_requirements') }}">Requisitos</a></li><li><a href="{{ url_for('doc_verification') }}">Matriz de verificación</a></li><li><a href="{{ url_for('doc_system') }}">Descripción del sistema</a> · <a href="{{ url_for('doc_architecture') }}">Arquitectura</a></li><li><a href="{{ url_for('doc_team') }}">Aportes del equipo</a> · <a href="{{ url_for('doc_ai') }}">Uso de IA</a></li></ul><p class="muted compact">El enunciado CTX original está en <code>../CONTEXTO_Y_REQUISITOS.md</code>, fuera del repositorio de la aplicación. Implementación y comprobaciones asistidas por Codex; integrantes y revisión humana pendientes.</p></section>
+<section class="panel"><h2>Fuentes del seguimiento</h2><p class="muted">El catálogo se mantiene en el repositorio cuando aparece nueva evidencia. Estos enlaces abren los documentos Markdown como texto de solo lectura.</p><ul class="source-list"><li><a href="{{ url_for('doc_index') }}">Índice documental</a></li><li><a href="{{ url_for('doc_manual') }}">Manual completo</a></li><li><a href="{{ url_for('doc_requirements') }}">Requisitos</a></li><li><a href="{{ url_for('doc_verification') }}">Matriz de verificación</a></li><li><a href="{{ url_for('doc_system') }}">Descripción del sistema</a> · <a href="{{ url_for('doc_architecture') }}">Arquitectura</a></li><li><a href="{{ url_for('doc_team') }}">Aportes del equipo</a> · <a href="{{ url_for('doc_ai') }}">Uso de IA</a></li></ul><p class="muted compact">El enunciado CTX original está en <code>../CONTEXTO_Y_REQUISITOS.md</code>, fuera del repositorio de la aplicación. Implementación y registros históricos de Codex se distinguen de la verificación humana por área confirmada por el equipo. Proyecto es una vista documental de solo lectura; no sondear cámara ni iniciar audio, vídeo o prueba de dispositivos.</p></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='project.js') }}"></script>{% endblock %}
