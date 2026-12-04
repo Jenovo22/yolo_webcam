@@ -2,9 +2,30 @@
 from config import Settings
 
 
+def annotate(frame, detections):
+    """Draw only validated boxes with native OpenCV; no generic plotting stack."""
+    if not detections:
+        return frame
+    import cv2
+    image = frame.copy()
+    height, width = image.shape[:2]
+    for detection in detections:
+        x1, y1, x2, y2 = detection["xyxy"]
+        left, top = max(0, min(width - 1, int(x1))), max(0, min(height - 1, int(y1)))
+        right, bottom = max(0, min(width - 1, int(x2))), max(0, min(height - 1, int(y2)))
+        color = (0, 70, 255) if detection["label"] == "pistol" else (0, 190, 255)
+        cv2.rectangle(image, (left, top), (right, bottom), color, 2)
+        text = f'{detection["label"]} {detection["confidence"]:.0%}'
+        cv2.putText(image, text, (left, max(12, top - 5)), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.45, color, 1, cv2.LINE_8)
+    return image
+
+
 class Detector:
-    def __init__(self, settings: Settings, loader=None):
+    def __init__(self, settings: Settings, loader=None, annotator=annotate, device=None):
         self.settings, self.loader = settings, loader
+        self.annotator = annotator
+        self.device = device
         self.model = None
 
     def initialize(self):
@@ -28,8 +49,9 @@ class Detector:
     def predict(self, frame):
         if self.model is None:
             raise RuntimeError("Detector no inicializado.")
+        options = {"device": self.device} if self.device is not None else {}
         results = self.model.predict(source=frame, conf=self.settings.confidence,
-            imgsz=self.settings.image_size, classes=self.class_ids, verbose=False)
+            imgsz=self.settings.image_size, classes=self.class_ids, verbose=False, **options)
         if not results:
             raise RuntimeError("YOLO no entregó resultado para el fotograma.")
         result = results[0]
@@ -42,4 +64,4 @@ class Detector:
                 if label in {"knife", "pistol"} and confidence >= self.settings.confidence:
                     detections.append({"class_id": class_id, "label": label,
                         "confidence": round(confidence, 4), "xyxy": [float(v) for v in box.xyxy[0]]})
-        return result.plot(), detections
+        return self.annotator(frame, detections), detections

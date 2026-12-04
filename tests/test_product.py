@@ -173,7 +173,8 @@ class ProductTests(unittest.TestCase):
             model_path = Path(directory) / "model.pt"
             model_path.touch()
             model = Model()
-            detector = Detector(replace(Settings(), model_path=str(model_path)), lambda _: model)
+            detector = Detector(replace(Settings(), model_path=str(model_path)), lambda _: model,
+                                annotator=lambda frame, detections: frame)
             detector.initialize()
             _, detections = detector.predict("frame")
             self.assertEqual(len(detections), 1)

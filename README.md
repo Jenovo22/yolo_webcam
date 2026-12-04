@@ -33,6 +33,7 @@ La navegación compartida tiene dos secciones: [Cámara](http://127.0.0.1:3001/)
 - [Verificación y resultados](docs/verification_matrix.md).
 - [Contribuciones del equipo](docs/team_contributions.md).
 - [Declaración de uso de IA](docs/ai_usage.md).
+- [Perfil CPU y mediciones para Lichee RV Dock D1](docs/lichee_optimization.md).
 
 ## Desarrollo y pruebas
 

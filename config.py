@@ -5,10 +5,20 @@ import math
 import os
 import re
 import tempfile
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
+
+# Deliberately opt-in: existing saved settings always take precedence.
+LICHEE_D1_VALUES = {"image_size": 160, "width": 320, "height": 240,
+                   "fps": 5, "jpeg_quality": 55, "inference_threads": 1}
+
+
+def lichee_d1_settings(settings=None):
+    """Reduce CPU load, preserving the selected source/model when provided."""
+    base = settings if settings is not None else Settings(model_path=str(BASE_DIR / "best.pt"))
+    return Settings.parse(asdict(replace(base, **LICHEE_D1_VALUES)))
 
 
 @dataclass(frozen=True)
@@ -71,7 +81,12 @@ class ConfigStore:
     def __init__(self, directory=None):
         self.directory = directory or Path(os.environ.get("APP_STATE_DIR", str(BASE_DIR / ".runtime")))
         self.path = self.directory / "config.json"
-        self.defaults = Settings.parse({"model_path": os.environ.get("MODEL_PATH", Settings().model_path)})
+        profile = os.environ.get("LINUX_CAM_PROFILE", "")
+        if profile not in {"", "lichee-d1"}:
+            raise ValueError("LINUX_CAM_PROFILE debe estar vacío o ser lichee-d1.")
+        defaults = lichee_d1_settings() if profile == "lichee-d1" else Settings()
+        self.defaults = Settings.parse(asdict(replace(defaults,
+            model_path=os.environ.get("MODEL_PATH", defaults.model_path))))
 
     def load(self):
         if not self.path.exists():
