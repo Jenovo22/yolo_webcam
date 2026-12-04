@@ -1,20 +1,46 @@
 # Uso de inteligencia artificial
 
-| Fecha / fase | Herramienta y mecanismo | Propósito | Resultado | Verificación y límites |
-|---|---|---|---|---|
-| Antecedentes previos a esta implementación | Asistente IA, identidad/versiones históricas no conservadas aquí | Contextualización y organización documental | README y documentos anteriores | Historial completo de chats no disponible en estos archivos; no se atribuyen aprobaciones ni hardware probado. |
-| 2026-12-03, contextualización | Codex; lectura local y CodeGraph | Contrastar dos versiones y requisitos académicos | Contexto consolidado en el contenedor del proyecto | Lectura de código y enlaces; sin pruebas funcionales en esa etapa. |
-| 2026-12-03, implementación autorizada | Codex mediante escritor delegado, lectura, apply_patch y unittest | Materializar prototipo PC Linux: fuentes, inferencia, autonomía, dashboard, bring-up/reset y monitoreo | Módulos Python, UI, pruebas y manuales en este repositorio | Primera ejecución 14 tests: 11 OK y 3 omitidos por falta de Flask. Fuentes y modelos de test son controlados; no prueban precisión ni hardware. |
-| 2026-12-04, instalación y verificación local | Codex coordinador; terminal, pip, unittest, OpenCV/Ultralytics, cliente HTTP local, SIGTERM y Monitor `/proc` | Completar dependencias CPU y contrastar código con procesos/fuentes reales | 14/14 tests OK, carga best.pt, inferencia negra/cámara, vídeo temporal completo, HTTP/MJPEG y configuración/reset reales; salida 0 por SIGTERM | Resultados detallados en la matriz; pruebas de humo sin evaluación de precisión, rendimiento sostenido, usuario representativo o SBC. |
-| 2026-12-04, servicio local de prototipo | Codex coordinador; systemd de usuario, systemd-analyze verify, HTTP local y Monitor | Mantener proceso configurado y comprobar operación corta | Unidad enabled/active en loopback; configuración por HTTP y estado final running; 143 frames y métricas puntuales | Servicio Werkzeug de desarrollo; no benchmark, no usuario real ni despliegue externo. |
-| 2026-12-04, cierre documental | Codex escritor delegado; lectura, apply_patch y comprobación de enlaces/diff | Incorporar evidencia aportada por el coordinador sin cambiar código | README, descripción, matriz, uso de IA y contexto raíz actualizados | Registro de resultados reales; revisión humana sin atribuir y chats completos pendientes. |
+Esta declaración distingue los registros disponibles, la confirmación del equipo y las verificaciones técnicas. La revisión humana por cada integrante de su propia área está confirmada por el equipo; no equivale a una aprobación cruzada ni atribuye correcciones individuales.
 
-Inicialmente se inspeccionaron ZIP y opcodes pickle de `../best.pt` sin deserializarlo, identificando `knife` y `pistol`. El 2026-12-04 se cargó además el modelo real en `.venv` Python 3.12 con PyTorch `2.15.0+cpu` (CUDA False), Flask `3.1.3`, OpenCV `4.14.0` y Ultralytics `8.4.226`. Se reintentó la instalación con pip usando el índice oficial CPU de PyTorch para evitar descargar CUDA y se corrigió requirements para mantener solo `opencv-python`, sin distribución headless paralela.
+| Herramienta/modelo | Propósito conocido | Base de la afirmación | Verificación y límite |
+|---|---|---|---|
+| ChatGPT | Uso de asistencia de IA confirmado por el equipo; no se especifica una tarea individual adicional | Confirmación del equipo | Historial/exportación completa no disponible; no se inventa transcripción |
+| GPT-6 Luna | Nombre de modelo confirmado por el equipo y modelo de esta sesión | Confirmación del equipo y registro de sesión actual | No se atribuyen características o versiones de producto no verificadas |
+| GPT-6 Terra | Nombre de modelo confirmado por el equipo | Confirmación del equipo | No hay exportación completa adjunta |
+| Codex y agentes | Asistencia de implementación, lectura, edición y verificaciones automatizadas en los registros de trabajo previos | Historial documental y registros locales existentes | Las pruebas registradas son evidencia técnica de su alcance, no revisión humana |
 
-La imagen negra y la primera escena de cámara devolvieron cero detecciones. Una consulta posterior del servicio generó `knife` con confianza 0,5115, en escena sin ground truth; no se contabiliza como acierto. No hay imágenes o vídeos positivos de referencia en el proyecto; no se han medido precisión, recall o falsos positivos con positivos y negativos reales. La [matriz](verification_matrix.md) separa tests controlados, pruebas de humo y verificaciones pendientes. No se ejecutó prueba de dos horas, reconexión física USB, usuario real ni SBC. El servicio de usuario sí quedó activo/configurado en loopback; su muestra corta no es benchmark. Se descargaron dependencias del índice PyTorch CPU y PyPI a `.venv`; no hubo Git remoto, transferencia del proyecto, operación de hardware remoto, publicación ni modificaciones en `yolo_webcam_old`.
+### Registro histórico de ejecuciones conocido
 
-Los resultados de esta conversación comprenden los archivos y mensajes generados. No se dispone aquí de exportación literal de todos los chats previos o de esta sesión: el equipo debe adjuntarlos y vincular prompts/resultados a cada actividad para completar el entregable. No se fabricaron adjuntos, nombres de integrantes ni aceptación humana.
+| Fase registrada | Mecanismo | Evidencia / límite |
+|---|---|---|
+| Contextualización e implementación previas | Codex: lectura local/CodeGraph; lectura/edición y unittest | Conserva entradas de actividad previas. En aquella ejecución la suite registró 11 OK y 3 HTTP omitidas por Flask; fuentes/modelos controlados no acreditan hardware o precisión |
+| Verificación local histórica | Codex coordinador; unittest, OpenCV/Ultralytics, cliente HTTP local, SIGTERM y `/proc` | Los conteos y pruebas REAL-01..09 constan en matriz; sin atribución personal por caso ni evaluación de precisión |
+| Servicio local histórico | Codex coordinador; systemd de usuario, `systemd-analyze verify`, HTTP y monitor | Servicio local en loopback y mediciones puntuales descritas en matriz; no benchmark ni reboot probado |
+| Ampliación funcional histórica | Codex; dobles controlados para cámara/runtime, unittest/HTTP, Node y fuentes instaladas | Suite y aserciones conservadas por snapshot; no hardware físico en esa ampliación. La matriz detalla prueba, método y límites |
+| Esta consolidación documental | GPT-6 Luna, asistente de esta sesión; lectura local y edición documental | No se ejecutaron pruebas físicas, inferencia, servicio o benchmark. Se ejecutó solamente el test dirigido documentado en ODD; todos los casos se omitieron por Flask ausente |
 
-La verificación humana debe registrar persona, fecha, material revisado, herramientas, resultados y correcciones. No se atribuye revisión humana a las ejecuciones del agente ni se declara aprobación. Los resultados registrados del coordinador constituyen evidencia técnica local con los límites indicados; no sustituyen la evaluación del producto y los entregables académicos.
+## Métodos registrados
 
-Ampliación posterior: Codex implementó enumeración/prueba exclusiva de cámara, alertas con sonido opt-in, límites de hilos opcionales, doctor y evaluador. La API de evaluación se contrastó con docstrings y fuente de `ultralytics/engine/model.py`, `utils/metrics.py` y `data/utils.py` instalados, sin consulta remota. Se comprobaron restauración, concurrencia, timeout y HTTP con dobles de cámara/runtime; el evaluador usó métricas simuladas en tests. Los resultados exactos y la dependencia PyYAML ausente en `.venv` figuran en la matriz. No se abrió hardware ni se reinició el servicio en esta ampliación; precisión, audio real y SBC siguen pendientes.
+Los registros previos de uso de Codex se mantienen como historial, no como transcripciones completas: la documentación histórica identifica lectura local/CodeGraph; edición y unittest; dependencias CPU y ejecución de pruebas; OpenCV/Ultralytics, cliente HTTP local, SIGTERM y Monitor `/proc`; revisión de unidad de usuario; dobles controlados de cámara/runtime y métricas simuladas; y consultas a fuentes/docstrings instalados de Ultralytics. La [matriz](verification_matrix.md) conserva resultados, contexto y límites de esas actividades. No se atribuyen estas ejecuciones a una persona del equipo cuando el registro no la identifica.
+
+| Integrante | Verificación humana propia | Revisión cruzada | Estado |
+|---|---|---|---|
+| Jerónimo Novoa | Modelo, arquitectura general, procesamiento/pipeline/detecciones e integración lógica | Revisará integración embebida y resultados de rendimiento de Sergio Gil | Propia: confirmada; cruce asignado, aún no realizado |
+| Sergio Gil | Linux embebido/Lichee, dependencias, cámara/periféricos, despliegue, instrumentación, rendimiento y pruebas en caliente | Revisará arquitectura/procesamiento implementados por Jerónimo Novoa; puede revisar integración física/carcasa de Sebastián Torres | Propia: confirmada; cruces asignados, aún no realizados |
+| Sebastián Torres | Diseño visual, presentación, interacción y carcasa | Revisará presentación/interacción de Jerónimo Novoa y Sergio Gil | Propia: confirmada; cruce asignado, aún no realizado |
+
+La declaración de IA y la confirmación de revisión humana propia por área están completadas. Las exportaciones completas de chats/transcripciones y referencias enlazables siguen individualmente pendientes si están disponibles; no se inventan conversaciones, prompts, resultados ni correcciones. Las pruebas automatizadas, integraciones HTTP y observaciones instrumentales descritas en registros son métodos/resultados técnicos, no sustitutos de la confirmación humana.
+
+El equipo confirma revisión humana de cada integrante en su propia área. Las responsabilidades están descritas en [contribuciones](team_contributions.md). No se dispone de una exportación completa de los chats o transcripciones; el entregable de declaración y revisión humana está completado, mientras las exportaciones/referencias reales siguen pendientes de adjuntar. No se fabrican chats ni correcciones.
+
+## Evidencia y plataformas
+
+El trabajo comenzó en PC Linux y luego se adaptó/comprobó en una plataforma Lichee; el equipo confirma pruebas en caliente en ambas. Los resultados cuantitativos PC que constan históricamente en la [matriz](verification_matrix.md) conservan su origen y contexto. Además, el equipo reporta pruebas iniciales en PC Linux con **14–20 FPS** (rango, no promedio estadístico), **RSS 410,3 MB** y **20 ms de inferencia más anotación** (no extremo a extremo). Ninguna cifra se proyecta a Lichee. No se conocen el modelo exacto, CPU, RAM, sistema operativo ni características eléctricas de la placa.
+
+La matriz conserva registros automatizados/unitarios/de integración y observaciones instrumentales previas por separado de las confirmaciones del equipo y de la evidencia adjunta. En esta consolidación, `python3 -m unittest discover -s tests -p 'test_web.py' -v` terminó con 10 casos omitidos porque Flask no estaba disponible en el intérprete activo; no se instaló ningún paquete ni se declara un pase. La suite completa no se repitió. No se puede atribuir quién ejecutó cada caso cuando el registro no lo identifica. No hay hardware conectado en la etapa documental actual; no se realizaron nuevas pruebas físicas, inferencias ni benchmarks.
+
+## Pendientes de evidencia
+
+- Adjuntar exportaciones completas de chats existentes, si están disponibles, y vincularlas con actividades/resultados reales.
+- Incorporar el enlace del video cuando se publique: **En elaboración — pendiente de publicación e incorporación del enlace**.
+- Incorporar fotografías de la carcasa cuando sean suministradas; la falta actual de fotos no significa que no se haya construido.
