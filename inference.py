@@ -1,4 +1,5 @@
 """Local YOLO adapter; never downloads a model or fabricates detections."""
+import os
 from config import Settings
 
 
@@ -27,8 +28,19 @@ class Detector:
         self.annotator = annotator
         self.device = device
         self.model = None
+        self.native = None
+        self.backend_info = {"name": "torch"}
 
     def initialize(self):
+        backend = os.environ.get("LINUX_CAM_BACKEND", "torch")
+        if backend not in {"torch", "ncnn"}:
+            raise ValueError("LINUX_CAM_BACKEND debe ser torch o ncnn.")
+        if backend == "ncnn" and self.loader is None:
+            from ncnn_backend import NativeDetector
+            self.native = NativeDetector(self.settings, self.annotator)
+            self.native.initialize()
+            self.backend_info = self.native.description
+            return
         path = self.settings.resolved_model()
         if not path.is_file():
             raise FileNotFoundError(f"No existe el modelo: {path}")
@@ -47,6 +59,8 @@ class Detector:
             raise ValueError("El modelo debe declarar las clases knife y pistol.")
 
     def predict(self, frame):
+        if self.native is not None:
+            return self.native.predict(frame)
         if self.model is None:
             raise RuntimeError("Detector no inicializado.")
         options = {"device": self.device} if self.device is not None else {}

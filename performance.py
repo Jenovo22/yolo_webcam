@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict, replace
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -68,6 +69,8 @@ def quantization_capabilities(torch_module=None):
 
 
 def benchmark(model, sizes, runs=5, warmup=1, image=None, threads=1):
+    if os.environ.get("LINUX_CAM_BACKEND", "torch") != "torch":
+        raise ValueError("Este benchmark solo mide PyTorch CPU; use ncnn_tools.py benchmark para el backend ncnn.")
     print("Cargando librerías para benchmark CPU; puede tardar en la Lichee...", file=sys.stderr, flush=True)
     import cv2
     import numpy as np

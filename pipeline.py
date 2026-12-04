@@ -141,6 +141,7 @@ class Pipeline:
         self.jpeg, self.sequence, self.detections = None, 0, []
         self.metrics = {"fps": 0.0, "processing_ms": 0.0, "latency_ms": 0.0, "frames_processed": 0}
         self.dimensions, self.last_frame_at = None, None
+        self.backend_info = {"name": "pending"}
 
     def start(self):
         with self.condition:
@@ -163,7 +164,7 @@ class Pipeline:
         with self.condition:
             return {"state": self.state, "last_error": self.error, "sequence": self.sequence,
                 "runtime_id": self.runtime_id, "worker_alive": bool(self.thread and self.thread.is_alive()),
-                "source_status": self.source_status,
+                "source_status": self.source_status, "backend": dict(self.backend_info),
                 "detections": list(self.detections), "metrics": dict(self.metrics),
                 "dimensions": self.dimensions, "last_frame_at": self.last_frame_at,
                 "source": {"kind": self.settings.source_kind, "value": self.settings.source}}
@@ -192,6 +193,8 @@ class Pipeline:
         try:
             detector = self.detector_factory(self.settings)
             detector.initialize()
+            with self.condition:
+                self.backend_info = dict(getattr(detector, "backend_info", {"name": "custom"}))
             source = self.source_factory(self.settings)
             opened, backoff, previous = False, 0.25, None
             last_classes = frozenset()

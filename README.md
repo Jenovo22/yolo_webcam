@@ -92,6 +92,8 @@ Verificación actual: **41/41 casos OK en `.venv`, sin omisiones**, y 15 asercio
 
 Para una SBC, comenzar con un perfil medido de menor carga: FPS 5, imagen de inferencia 320, cámara 640×480 y `inference_threads=1`. El valor predeterminado `0` conserva la selección automática de hilos en PC. Esto no acredita compatibilidad Pi/Lichee ni garantiza FPS. No se modificó la configuración local ni se reinició el servicio al implementar estas herramientas.
 
+Para el backend opcional nativo C++/ncnn y el flujo de calibración INT8, ver [C906 y RVV 0.7.1](docs/ncnn_c906.md). La exportación FP32 no implica cuantización.
+
 ## Estado y alcance
 
 Validación local del **2026-12-04**: **14/14 tests OK, sin omisiones** en `.venv` Python 3.12, PyTorch `2.15.0+cpu` (CUDA deshabilitado), Flask `3.1.3`, OpenCV `4.14.0` y Ultralytics `8.4.226`. Se cargó `../best.pt`; una prueba de humo procesó cámara USB real `/dev/video0` a 640 × 480, otra completó un vídeo temporal de tres fotogramas, y el proceso real sirvió dashboard/MJPEG, completó configuración y reset y terminó mediante SIGTERM con código 0. Los detalles y límites están en la [matriz de verificación](docs/verification_matrix.md).

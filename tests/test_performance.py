@@ -10,10 +10,16 @@ from unittest.mock import Mock, patch
 
 from config import BASE_DIR, ConfigStore, Settings
 from inference import annotate
-from performance import apply_profile, quantization_capabilities
+from performance import apply_profile, quantization_capabilities, benchmark
 
 
 class PerformanceTests(unittest.TestCase):
+    def test_torch_benchmark_rejects_native_env_before_loading_any_library(self):
+        with patch.dict(os.environ, {"LINUX_CAM_BACKEND": "ncnn"}), \
+             patch.dict("sys.modules", {"torch": None, "cv2": None, "ultralytics": None}):
+            with self.assertRaisesRegex(ValueError, "ncnn_tools.py benchmark"):
+                benchmark("/nonexistent-model.pt", [160])
+
     def test_profile_is_opt_in_and_saved_settings_take_precedence(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
             store = ConfigStore(Path(directory))

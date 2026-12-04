@@ -12,6 +12,7 @@ Para operar el prototipo, comenzar por el [manual de usuario](user_manual.md#ini
 | [Matriz de verificación](verification_matrix.md) | Pruebas, herramientas, resultados y escenarios pendientes |
 | [Integrantes y aportes](team_contributions.md) | Registro por completar con información confirmada |
 | [Uso de IA](ai_usage.md) | Asistencia utilizada, mecanismos de verificación y límites |
+| [Backend nativo C906 y cuantización](ncnn_c906.md) | ncnn opcional, compilación cruzada, paridad, captura y calibración INT8 real |
 | [Historia documental](history/README.md) | Antecedentes preservados, separados del estado vigente |
 
 Las rutas fijas `/documents/index`, `/documents/manual`, `/documents/requirements`, `/documents/verification`, `/documents/system`, `/documents/architecture`, `/documents/team`, `/documents/ai` y `/documents/history` sirven únicamente estos archivos Markdown como texto. La lista es cerrada: no se aceptan rutas o consultas para leer otros archivos. Heredan la autenticación de la aplicación. Los enlaces Markdown relativos se resuelven al leer los archivos en el repositorio; en el dashboard utilice los enlaces de Proyecto.

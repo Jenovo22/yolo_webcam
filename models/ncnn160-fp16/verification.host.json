@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-04",
+  "architecture": "x86_64",
+  "model_comparison": {
+    "precision": "fp16",
+    "shape": [
+      6,
+      525
+    ],
+    "input": "synthetic_random_seed0",
+    "fp32_parity_rtol1e-3_atol1e-3": false,
+    "max_abs_error": 0.5078773498535156,
+    "mean_abs_error": 0.02686452306807041,
+    "native_inference_samples_ms": [
+      5.660374998115003,
+      5.328495000867406,
+      5.393532999732997
+    ],
+    "scope": "Paridad num\u00e9rica en esta entrada; no precisi\u00f3n de detecci\u00f3n ni rendimiento de otra placa."
+  },
+  "target_lichee_execution": "not verified",
+  "detection_accuracy": "not evaluated, no labeled dataset",
+  "int8_quantized": false
+}

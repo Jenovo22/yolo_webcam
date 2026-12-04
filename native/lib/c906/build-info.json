@@ -1,0 +1,53 @@
+{
+  "built_at_utc": "2026-12-04",
+  "file": "liblinux_cam_ncnn.so",
+  "sha256": "6221765720a2eb96dbc84dba64060b84d730cf7c9035bc818d088faa8ebb10b6",
+  "bytes": 2552584,
+  "target": "Linux riscv64 lp64d C906 XTheadVector/RVV0.7.1",
+  "ncnn_commit": "b764ebb660a108562bd2754911c0b76a607ac91b",
+  "compiler": "riscv64-unknown-linux-gnu-g++ (Xuantie-900 linux-6.6.0 glibc gcc Toolchain V3.2.0 B-20250627) 14.1.1 20240710",
+  "compiler_archive_url": "https://occ-oss-prod.oss-cn-hangzhou.aliyuncs.com/resource//1755679709552/Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.2.0-20250627.tar.gz",
+  "compiler_archive_sha256": "a5a6a5e517a738baffed091efce984ffa215f78bb11e296d6175bf5896778fdd",
+  "required_glibc_versions": [
+    "GLIBC_2.27",
+    "GLIBC_2.32",
+    "GLIBC_2.33"
+  ],
+  "needed_shared_libraries": [
+    "libm.so.6",
+    "libc.so.6",
+    "ld-linux-riscv64-lp64d.so.1"
+  ],
+  "elf_riscv_attributes": "Attribute Section: riscv\nFile Attributes\n  Tag_RISCV_stack_align: 16-bytes\n  Tag_RISCV_arch: \"rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zmmul1p0_zaamo1p0_zalrsc1p0_zfh1p0_zfhmin1p0_zca1p0_zcd1p0_xtheadba1p0_xtheadbb1p0_xtheadbs1p0_xtheadc1p0_xtheadcmo1p0_xtheadcondmov1p0_xtheadfmemidx1p0_xtheadfmv1p0_xtheadmac1p0_xtheadmemidx1p0_xtheadmempair1p0_xtheadsync1p0_xtheadvector1p0_xtheadzvamo1p0\"\n  Tag_RISCV_unaligned_access: Unaligned access\n  Tag_RISCV_priv_spec: 1\n  Tag_RISCV_priv_spec_minor: 12\n",
+  "options": {
+    "NCNN_RVV": false,
+    "NCNN_XTHEADVECTOR": true,
+    "compiler_xtheadvector_test": true,
+    "NCNN_RUNTIME_CPU": false,
+    "NCNN_INT8": true,
+    "NCNN_OPENMP": false,
+    "NCNN_THREADS": false,
+    "NCNN_ZFH": true,
+    "NCNN_ZVFH": false,
+    "static_libstdcxx": true,
+    "static_libgcc": true
+  },
+  "bridge_source_sha256": "5e77099afd8c4865061c3ff16959172a30f2dcafcb485dfdebfc4af99de2e6b0",
+  "cmake_source_sha256": "1e76c00403e5f52e08a46d17f09e06f6ccb802f3be2cb32ea093cb7297db9485",
+  "toolchain_cmake_sha256": "0e5bf033c829d570d351ea5b0be6920fe2fc549b23c7f754a83499d1ebdecae1",
+  "verification": {
+    "cross_compilation": "passed",
+    "exported_C_ABI_symbols": "verified",
+    "glibc_maximum_required": "2.33",
+    "host_FP32_model_parity": "passed; see models/ncnn160-fp32/verification.host.json",
+    "execution_on_lichee": "pending; must pass probe on target",
+    "FPS_on_lichee": "not measured",
+    "INT8_calibrated_model": "not generated; representative images required"
+  },
+  "licenses": [
+    "../../NCNN_LICENSE.txt",
+    "../../GCC_RUNTIME_EXCEPTION.txt",
+    "../../GCC_COPYING3.txt",
+    "../../THIRD_PARTY.md"
+  ]
+}
