@@ -15,7 +15,7 @@ Organizar la documentación permanente de `yolo_webcam` para presentar el produc
 ## Restricciones
 
 - No editar `app.py` ni `templates/index.html`, ni cambiar su funcionamiento o parámetros.
-- No implementar funcionalidades, firmware ESP o sustitutos de hardware.
+- No implementar funcionalidades o sustitutos de hardware.
 - No atribuir resultados, responsabilidades, hardware concreto ni características no confirmadas.
 - No instalar dependencias ni tocar `.atl/`. La instrucción inicial prohibió commits/publicación; la autorización posterior del usuario habilita el commit y publicación directa a `main` en `https://github.com/Jenovo22/yolo_webcam`, usando GitHub CLI.
 - Mantener los resultados experimentales y verificaciones sin evidencia como pendientes.

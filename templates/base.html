@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Linux Cam{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<header class="app-header">
+  <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true">LC</span><span>LINUX CAM<small>Supervisión visual local</small></span></a>
+  <nav class="tabs" aria-label="Secciones principales">
+    <a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>Cámara</a>
+    <a href="{{ url_for('project') }}" {% if request.endpoint == 'project' %}aria-current="page"{% endif %}>Proyecto</a>
+  </nav>
+  <span class="header-context">PC Linux · Procesamiento local</span>
+</header>
+<main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+<footer class="app-footer">Linux Cam · Prototipo de supervisión. Las detecciones del modelo requieren verificación.</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -25,3 +25,4 @@ htmlcov/
 # Runtime-generated files (not source, documentation, tests, or evidence)
 *.pid
 *.sock
+.runtime/

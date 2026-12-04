@@ -1,0 +1,22 @@
+# Ejemplo opcional. Sustituir TODAS las rutas antes de instalar como servicio de usuario.
+# app.run usa Flask/Werkzeug de desarrollo. Solo prototipo en loopback.
+# Antes de producto o escucha externa, usar WSGI de producción con un solo worker.
+# La unidad local instalada es independiente de esta plantilla de ejemplo.
+[Unit]
+Description=Linux Cam local
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=/REEMPLAZAR/ruta/yolo_webcam
+ExecStart=/REEMPLAZAR/ruta/yolo_webcam/.venv/bin/python /REEMPLAZAR/ruta/yolo_webcam/app.py
+Environment=HOST=127.0.0.1
+Environment=PORT=3001
+Environment=APP_STATE_DIR=/REEMPLAZAR/ruta/yolo_webcam/.runtime
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

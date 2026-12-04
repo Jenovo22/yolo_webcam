@@ -1,0 +1,89 @@
+/* Configuration and camera discovery/probe: mutations require local token. */
+'use strict';
+const el = id => document.getElementById(id);
+const notifications = window.CamAlerts.mount();
+const stateLabels = {needs_setup:'Configuración inicial',starting:'Iniciando',running:'Procesando',reconnecting:'Reconectando cámara',completed:'Vídeo finalizado',error:'Error',stopped:'Detenido',testing_camera:'Probando cámara'};
+let populated = false, busy = false, streamKey = null, sequence = null, retryAt = 0;
+let latestSignal = null, recentEvents = [];
+function list(id, items, fallback) { el(id).replaceChildren(); for (const text of items.length ? items : [fallback]) { const li=document.createElement('li');li.textContent=text;el(id).append(li); } }
+function detectionText(d, timestamp) {return (d.label==='knife'?'Cuchillo':d.label==='pistol'?'Pistola':String(d.label))+' · '+(d.confidence*100).toFixed(1)+'% · '+new Date(timestamp).toLocaleTimeString('es')+' · xyxy ['+(Array.isArray(d.xyxy)?d.xyxy.map(n=>Number(n).toFixed(1)).join(', '):'sin dato')+']';}
+function showEvents(items) {recentEvents=items.slice(0,8);list('events',recentEvents.map(e=>new Date(e.time).toLocaleString('es')+' · '+e.kind+' · '+e.message+(e.detections?' · '+e.detections.map(d=>d.label+' '+Math.round(d.confidence*100)+'%').join(', '):'')),'Sin eventos.');}
+window.addEventListener('camera-signal',event=>{
+  const signal=event.detail;
+  if(signal.kind==='factory_reset')recentEvents=[];
+  showEvents([signal,...recentEvents.filter(item=>item.id!==signal.id)]);
+  if(signal.replayed)return;
+  if(signal.kind==='detection'||signal.kind==='detection_clear'){
+    latestSignal=signal;
+    list('detections',(signal.detections||[]).map(d=>detectionText(d,signal.time)),'Sin detecciones actuales.');
+  }else if(['runtime_state','factory_reset','configuration','camera_test'].includes(signal.kind)){
+    latestSignal=null;list('detections',[],'Consulte el estado actualizado de la fuente.');
+  }
+});
+function stopVideo(message) { streamKey=null;el('video').removeAttribute('src');el('video').style.display='none';el('placeholder').hidden=false;el('placeholder').textContent=message; }
+el('video').addEventListener('error', () => { if (!streamKey) return;stopVideo('Vídeo temporalmente no disponible; reintentando.');retryAt=Date.now()+3000; });
+async function update() {
+  const controller = new AbortController(), timeout=setTimeout(()=>controller.abort(),5000);
+  try {
+    const response=await fetch('/status',{signal:controller.signal,cache:'no-store'});
+    if(!response.ok)throw Error('Estado HTTP '+response.status);
+    const data=await response.json(), m=data.metrics||{};
+    el('state').textContent=stateLabels[data.state]||data.state;el('state').dataset.state=data.state;
+    el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar');
+    el('error').textContent=data.last_error||'';
+    el('fps').textContent=m.fps??'—';el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
+    const instrument=data.instrumentation||{};
+    el('cpu').textContent=Number.isFinite(instrument.process_cpu_percent_one_core)?instrument.process_cpu_percent_one_core.toFixed(1):'—';
+    el('rss').textContent=Number.isFinite(instrument.process_rss_bytes)?(instrument.process_rss_bytes/1048576).toFixed(1):'—';
+    if(!populated&&el('configuration')){for(const[key,value]of Object.entries(data.settings)){const input=el('configuration').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=value;else input.value=value;}}populated=true;el('setup').open=!data.configured;}
+    const fresh=Date.now()-Date.parse(data.last_frame_at||'')<10000;
+    const key=data.runtime_id||JSON.stringify(data.settings);
+    if(data.state==='running'&&fresh&&data.sequence>0){
+      if(sequence!==null&&data.sequence<sequence)stopVideo('Procesamiento reiniciado.');
+      if(streamKey!==key&&Date.now()>=retryAt){streamKey=key;el('video').src='/video_feed?t='+Date.now();el('video').style.display='block';el('placeholder').hidden=true;}
+    }else stopVideo(data.configured?'Sin imagen actual: '+(stateLabels[data.state]||data.state):'Complete la configuración inicial.');
+    sequence=data.sequence??null;
+    el('frame-info').textContent=data.last_frame_at?'Último fotograma: '+new Date(data.last_frame_at).toLocaleString('es')+' · '+(data.dimensions?data.dimensions.width+' × '+data.dimensions.height:'sin dimensiones'):'';
+    const current=data.state==='running'&&fresh&&Array.isArray(data.detections)?data.detections:[];
+    if(!latestSignal||latestSignal.runtime_id!==data.runtime_id||Number(data.sequence)>=latestSignal.frame_sequence)list('detections',current.map(d=>detectionText(d,data.last_frame_at)),'Sin detecciones actuales.');
+    el('instrumentation').textContent=JSON.stringify(data.instrumentation,null,2);
+    showEvents(data.events||[]);
+    notifications.update(data);
+  }catch(error){el('state').textContent='Sin conexión';el('state').dataset.state='offline';el('worker-status').textContent='Telemetría no disponible; consulte el canal de alertas.';el('error').textContent=error.message;for(const id of ['fps','processing','latency','frames','cpu','rss'])el(id).textContent='—';stopVideo('No se puede confirmar una imagen actual.');notifications.unavailable();}
+  finally{clearTimeout(timeout);setTimeout(update,1500);}
+}
+async function mutate(path,body){
+  if(busy)return null;busy=true;
+  for(const button of document.querySelectorAll('#setup button'))button.disabled=true;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),16000);
+  try{
+    const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Setup-Token':setupToken},body:JSON.stringify(body),signal:controller.signal});
+    const data=await response.json();
+    if(path==='/camera-test'){
+      el('camera-result').hidden=false;el('camera-result').dataset.ok=String(data.ok===true);
+      el('camera-result').textContent=(data.name||'Cámara')+' · '+(data.device||el('source').value)+'\nEstado: '+(data.state||response.status)+(data.resolution?' · '+data.resolution.width+' × '+data.resolution.height:'')+'\n'+(data.error||'Se obtuvo un fotograma.')+'\n'+(data.restore_error?'Error al restaurar: '+data.restore_error:data.runtime_restored?'El runtime anterior se está reanudando; consulte su estado.':'No había un runtime configurado que reanudar.')+'\nSelección de prueba no guardada.';
+    }
+    if(!response.ok)throw Error(data.error||'No se completó la operación');
+    el('notice').textContent=path==='/camera-test'?'Prueba finalizada; pulse Guardar solo si desea cambiar la fuente.':'Operación completada.';
+    if(path!=='/camera-test'){populated=false;stopVideo('Actualizando procesamiento.');}
+    return data;
+  }catch(error){el('notice').textContent=error.name==='AbortError'?'La operación tardó demasiado. Consulte el estado antes de reintentar.':error.message;return null;}
+  finally{clearTimeout(timeout);busy=false;for(const button of document.querySelectorAll('#setup button'))button.disabled=false;}
+}
+async function cameras(){
+  if(!el('camera-choice'))return;
+  try{
+    const response=await fetch('/cameras',{cache:'no-store'});if(!response.ok)throw Error('No se pudo enumerar cámaras');const data=await response.json();
+    const select=el('camera-choice');select.replaceChildren();const manual=document.createElement('option');manual.value='';manual.textContent='Entrada manual / elegir dispositivo';select.append(manual);
+    for(const camera of data.cameras||[]){const option=document.createElement('option');option.value=camera.device;option.textContent=camera.name+' · '+camera.device+' · '+(camera.readable&&camera.writable?'permisos disponibles':'revisar permisos');select.append(option);}
+    el('camera-list-note').textContent=(data.cameras||[]).length?'La enumeración no abre los dispositivos. Algunas entradas pueden no proporcionar vídeo.':'Sin /dev/video* enumerados; puede indicar una entrada manual o usar un vídeo local.';
+  }catch(error){el('camera-list-note').textContent=error.message+'; conserve la entrada manual.';}
+}
+if(el('configuration')){
+  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;mutate('/configure',body);});
+  el('camera-choice').addEventListener('change',event=>{if(event.target.value){el('source').value=event.target.value;el('source_kind').value='camera';}});
+  el('refresh-cameras').addEventListener('click',cameras);
+  el('probe-camera').addEventListener('click',()=>{if(el('source_kind').value!=='camera'){el('notice').textContent='Seleccione Cámara USB para probar un dispositivo.';return;}mutate('/camera-test',{source:el('source').value,width:Number(el('width').value),height:Number(el('height').value)});});
+  el('reset').addEventListener('click',()=>{if(window.confirm('¿Restablecer configuración y volver al bring-up? Modelo y vídeos se conservan.'))mutate('/factory-reset',{confirm:'RESET'});});
+}
+cameras();update();

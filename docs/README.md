@@ -1,0 +1,22 @@
+# Documentación de Linux Cam
+
+Para operar el prototipo, comenzar por el [manual de usuario](user_manual.md#inicio-rápido-persona-operadora). Desde la aplicación, la pestaña Proyecto muestra la misma guía antes del seguimiento CTX; Cámara contiene los controles.
+
+| Documento | Uso |
+|---|---|
+| [Manual de usuario y desarrollo](user_manual.md) | Inicio rápido, selección/prueba de fuente, audio, errores, bring-up/reset, servicio, diagnóstico y evaluación |
+| [Descripción del sistema](system_description.md) | Propósito, funcionamiento y límites conocidos |
+| [Arquitectura](architecture.md) | Módulos, flujo de vídeo/eventos y responsabilidades |
+| [Requisitos](requirements.md) | Criterios de aceptación de la implementación |
+| [Matriz de verificación](verification_matrix.md) | Pruebas, herramientas, resultados y escenarios pendientes |
+| [Integrantes y aportes](team_contributions.md) | Registro por completar con información confirmada |
+| [Uso de IA](ai_usage.md) | Asistencia utilizada, mecanismos de verificación y límites |
+| [Historia documental](history/README.md) | Antecedentes preservados, separados del estado vigente |
+
+Las rutas fijas `/documents/index`, `/documents/manual`, `/documents/requirements`, `/documents/verification`, `/documents/system`, `/documents/architecture`, `/documents/team`, `/documents/ai` y `/documents/history` sirven únicamente estos archivos Markdown como texto. La lista es cerrada: no se aceptan rutas o consultas para leer otros archivos. Heredan la autenticación de la aplicación. Los enlaces Markdown relativos se resuelven al leer los archivos en el repositorio; en el dashboard utilice los enlaces de Proyecto.
+
+## Organización
+
+Los módulos Python permanecen en la raíz para conservar los imports locales de `python app.py`. `templates/` y `static/` mantienen las rutas esperadas por Flask; `tests/` contiene pruebas; `deployment/` solo ejemplos de despliegue; `docs/` agrupa documentación. El modelo y el estado local no se trasladan como parte de esta organización.
+
+La fuente común de los pasos, estados y problemas frecuentes del manual rápido y la pestaña Proyecto está en `project_catalog.py`. Cuando se edite esa guía, actualizar también su sección Markdown: las pruebas comprueban que no diverjan. Los registros de pruebas son evidencia técnica; no implican validación humana ni precisión de detección acreditada.

@@ -1,131 +1,223 @@
-# Manual de desarrollo y operación
+# Manual de usuario y desarrollo
 
-Este manual separa la preparación técnica del uso actual. Las instrucciones históricas se originaron para una Raspberry Pi/Linux, pero no certifican compatibilidad con una placa o versión concreta. Los procedimientos de bring-up integrado, configuración persistente, autoarranque y reset aún no están definidos.
+## Inicio rápido (persona operadora)
 
-## 1. Preparación del despliegue (desarrollador/administrador)
+Esta guía corresponde a los controles actuales de la pestaña Cámara y también aparece completa en Proyecto, antes de los CTX. La preparación técnica posterior es para quien instala o administra; no necesita ejecutarla para usar un servicio que ya responde.
 
-### 1.1 Componentes y estructura
+1. **Abrir la aplicación.** Abra http://127.0.0.1:3001 en el navegador del mismo equipo y pulse la pestaña «Cámara». Si la página ya responde, no lance otra instancia. Si no abre, solicite al administrador comprobar el servicio. En una instalación con otro puerto use la dirección indicada por él.
 
-Se requieren `app.py`, `templates/index.html` y pesos compatibles denominados `best.pt` en el mismo directorio que `app.py`. El directorio de la plantilla debe llamarse `templates`. La estructura de ejecución mínima es:
+2. **Abrir la selección de fuente.** Despliegue «Configuración y mantenimiento». En «Tipo de fuente» elija «Cámara USB» o «Archivo de vídeo local». Si ya aparece «Procesando» y solo desea observar, puede ir directamente al paso 7.
 
-```text
-yolo_webcam/
-├── app.py
-├── best.pt                 # archivo de modelo; su política de distribución debe acordarse
-└── templates/
-    └── index.html
-```
+3. **Elegir USB o vídeo.** Para USB, conecte la cámara, pulse «Actualizar cámaras» y elija su nombre en «Cámaras USB enumeradas»; revise «Índice o ruta local». /dev/videoN puede cambiar al reconectar o reiniciar: actualice la lista y vuelva a identificar el dispositivo por su nombre. Para vídeo, escriba la ruta de un archivo existente en el equipo que ejecuta la aplicación, no en otro ordenador.
 
-El repositorio no incluye un `requirements.txt` ni versiones fijadas. No se proporciona una ruta de usuario, nombre de host ni credencial de ejemplo.
+4. **Probar la cámara sin guardar.** Solo para USB, pulse «Probar cámara sin guardar» y espere nombre, estado y resolución efectiva. La prueba pausa temporalmente el procesamiento e intenta restaurar la configuración anterior; no guarda la cámara elegida. Si falla, revise la solución de problemas antes de guardar. Para archivo de vídeo omita esta prueba.
 
-Para preparar directorios en el equipo de destino cuando aún no existan:
+5. **Confirmar modelo y opciones.** Revise «Archivo local del modelo»: normalmente ya muestra el modelo best.pt preparado por el equipo. Mantenga los demás valores inicialmente; no elija un archivo desconocido. Para vídeo puede activar «Repetir vídeo al finalizar». Si falta el modelo, solicite al administrador corregir su ubicación.
+
+6. **Guardar y comenzar.** Pulse «Guardar e iniciar». Espere «Iniciando» y después «Procesando»; el guardado no garantiza que la cámara o el modelo hayan cargado. Si aparece «Error» o «Reconectando cámara», lea el mensaje y siga la solución de problemas.
+
+7. **Comprobar que está funcionando.** Compruebe que el vídeo y la hora de «Último fotograma» se actualizan y que «Fotogramas procesados» aumenta. Revise «Detecciones actuales» y «Historial de eventos». «Sin detecciones» significa que el modelo no produjo cajas en ese resultado, no que haya fallado la cámara ni que se garantice ausencia de objetos.
+
+8. **Activar o desactivar audio.** Espere que se habilite «Activar sonido» y púlselo expresamente. Revise volumen del equipo y permisos del sitio. «Desactivar sonido» lo silencia sin ocultar señales visuales. El tono puede sonar ante una detección actual reciente al activarlo; después se deduplican cambios de clase y hay un máximo de un tono cada 15 segundos. No se repite por cada fotograma ni se reproduce todo el historial.
+
+9. **Cambiar de cámara o de archivo.** Vuelva a «Configuración y mantenimiento», seleccione la nueva fuente y, si es USB, actualice la lista y pruebe sin guardar. Pulse «Guardar e iniciar» para aplicar el cambio. La prueba sola no cambia la selección guardada; el procesamiento anterior se reemplaza al guardar.
+
+10. **Volver a configuración inicial.** Pulse «Restablecer configuración» dentro de «Configuración y mantenimiento» y confirme el diálogo. Espere «Configuración inicial». Se detiene el procesamiento y se limpian configuración e historial; el modelo y los vídeos se conservan. Para volver a operar repita los pasos 2 a 8.
+
+### Estados de la pantalla
+
+| Estado | Qué significa y qué hacer |
+|---|---|
+| Configuración inicial | Falta guardar una fuente; siga los pasos 2 a 6. |
+| Iniciando | El modelo y la fuente están preparando el procesamiento; espere o lea el error si aparece. |
+| Procesando | La fuente entrega datos al worker. Confirme además hora y contador recientes. |
+| Probando cámara | La prueba temporal tiene el acceso a cámara; espere el resultado y la reanudación. |
+| Reconectando cámara | No llegan fotogramas; se reintenta automáticamente. Revise cable, dispositivo, permisos y otras aplicaciones. |
+| Vídeo finalizado | El archivo llegó al final. Active repetición y guarde, o guarde de nuevo para iniciarlo otra vez. |
+| Error | Lea el mensaje. Puede fallar fuente, modelo o procesamiento; corrija el dato y guarde de nuevo. |
+| Detenido / Sin conexión | No hay actividad o el navegador no puede confirmar el estado. Actualice la página; si persiste solicite revisar el servicio. |
+
+### Solución de problemas frecuentes
+
+**No se pudo abrir la fuente.** Pulse «Actualizar cámaras», identifique de nuevo el nombre y seleccione su ruta actual: el número /dev/videoN puede haber cambiado. Cierre otras aplicaciones que usen esa cámara y compruebe conexión USB. Un mismo nombre puede tener varios nodos y alguno no entregar vídeo; pruebe otra entrada del mismo dispositivo. Si persiste, pida al administrador comprobar permisos. Use «Probar cámara sin guardar» y solo después «Guardar e iniciar»; no haga reset como primer diagnóstico.
+
+**Vídeo ausente o desactualizado.** Revise estado y hora del último fotograma. Si la fuente es un archivo, confirme que existe en el equipo del servicio. Si finalizó, guarde de nuevo o habilite repetición. Para USB revise conexión, selección y prueba; si persiste copie el mensaje de error para el administrador.
+
+**Modelo inexistente o error de carga.** Confirme con el administrador el archivo local del modelo, permisos y compatibilidad del entorno. No descargue ni sustituya pesos por un archivo desconocido.
+
+**No suena.** Pulse «Activar sonido» después de abrir Cámara, compruebe volumen/permisos y el indicador del canal de alertas. El audio puede ser bloqueado o suspendido por el navegador; volver de Proyecto exige activarlo otra vez. El mismo conjunto de clases sostenido no produce otro tono por cada fotograma, y los tonos están separados por al menos 15 segundos.
+
+**No hay cajas, o una caja parece incorrecta.** Observe imagen, confianza y escena; las predicciones pueden omitir objetos o confundirlos. No interprete la confianza como precisión validada ni reduzca umbrales al azar. El equipo debe evaluar con datos etiquetados; no se promete detección perfecta ni latencia cero.
+
+**La prueba no restauró la imagen.** Compruebe el estado del worker: reanudar puede volver a cargar el modelo. Si el error dice que no se pudo detener la fuente, no abra otro proceso contra la misma cámara; solicite al administrador revisar el servicio. No se puede garantizar recuperación de un controlador nativo bloqueado.
+
+En la aplicación, Proyecto ofrece «Leer manual completo (.md)» e «Índice de documentos». Son lecturas fijas de los archivos del repositorio; no permiten explorar otros archivos. Cambiar a Proyecto no detiene el procesamiento ni habilita controles de cámara allí.
+
+## 1. Preparación local
+
+Esta sección prepara una instalación nueva. Si la página de Cámara ya responde o un servicio usa esa cámara, no lanzar otro `python app.py`; comenzar por Inicio rápido.
+
+Se necesita PC Linux, Python compatible con Flask/OpenCV/Ultralytics, un modelo local `.pt` confiable con etiquetas `knife` y `pistol`, y una cámara USB V4L2 o un archivo de vídeo local. No se descarga un modelo automáticamente. La compatibilidad del hardware y la calidad del modelo deben comprobarse por separado.
+
+El entorno local utilizado es `.venv` con Python 3.12; no es una restricción a esa versión si otra combinación de Python y dependencias resulta compatible. Para PC Linux en CPU, desde el repositorio:
 
 ```bash
-mkdir -p ~/yolo_webcam/templates
-cd ~/yolo_webcam
-```
-
-### 1.2 Acceso remoto y transferencia (si aplica)
-
-Desde una estación autorizada, se puede acceder por SSH y transferir el modelo con `scp`. En PowerShell, la forma general de conexión es `ssh <usuario>@<host>`; utilizar una cuenta y destino definidos por el administrador, sin publicar claves. Si SSH informa que cambió una clave de host, verificar primero la identidad del equipo por un canal confiable. Solo después de confirmar el cambio legítimo, retirar la clave anterior con `ssh-keygen -R <host>` y volver a conectar.
-
-Plantilla de transferencia desde una terminal compatible:
-
-```bash
-scp "/ruta/local/al/modelo.pt" usuario@equipo:~/yolo_webcam/best.pt
-```
-
-En PowerShell puede emplearse la misma sintaxis de `scp` con una ruta local entre comillas, por ejemplo `scp "<ruta-local>\best.pt" <usuario>@<host>:~/yolo_webcam/best.pt`.
-
-Comprobar en el equipo de destino:
-
-```bash
-ls -lh ~/yolo_webcam/best.pt
-```
-
-### 1.3 Dependencias del sistema y entorno Python
-
-Las instrucciones históricas para Debian/Ubuntu/Raspberry Pi indicaban:
-
-```bash
-sudo apt update
-sudo apt install -y python3-venv python3-pip libgl1 libglib2.0-0
-cd ~/yolo_webcam
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip
-pip install flask ultralytics opencv-python-headless
-```
-
-`torch` y `numpy` normalmente se instalan como dependencias de Ultralytics. La instalación puede depender de arquitectura, versión de Python y disponibilidad de paquetes binarios; no hay versiones garantizadas en este proyecto.
-
-### 1.4 Comprobación de estructura y cámara
-
-```bash
-cd ~/yolo_webcam
-ls -lah
-ls -lah templates
-ls /dev/video*
-```
-
-El código usa índice de cámara `0` y backend V4L2. La correspondencia entre `/dev/video*` e índice se debe confirmar localmente. Cambiar `CAMERA_INDEX` o los valores de rendimiento supone modificar código y queda fuera de este manual. No se debe cambiar hardware ni conexión eléctrica sin un diseño aprobado.
-
-Prueba puntual histórica de captura, desde el entorno Python activo:
-
-```bash
-python - <<'PY'
-import cv2
-
-cap = cv2.VideoCapture(0, cv2.CAP_V4L2)
-print("Cámara abierta:", cap.isOpened())
-ret, frame = cap.read()
-print("Fotograma leído:", ret)
-cap.release()
-PY
-```
-
-Esta comprobación no sustituye la prueba integrada con la aplicación y no se ha ejecutado como parte de esta documentación.
-
-## 2. Operación de la aplicación actualmente disponible
-
-La aplicación requiere simultáneamente el archivo `best.pt` y una cámara que pueda abrirse. El arranque carga el modelo y abre la cámara; en ausencia de cualquiera, falla durante la inicialización. El procesamiento de imágenes se produce dentro del generador solicitado por `/video_feed`, por lo que no debe suponerse operación autónoma sin navegador.
-
-Activar el entorno y ejecutar:
-
-```bash
-cd ~/yolo_webcam
-source .venv/bin/activate
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
 python app.py
 ```
 
-El servidor configura escucha en `0.0.0.0:3001`. Desde un navegador con acceso de red, abrir `http://<dirección-del-equipo>:3001`. La dirección y el nombre de host dependen de la red configurada. La disponibilidad depende también de las reglas de firewall.
+Instalar primero las variantes CPU evita descargar dependencias CUDA para este entorno. `requirements.txt` utiliza `opencv-python`, coincidiendo con la dependencia de Ultralytics; no combinarlo con `opencv-python-headless`, porque ambas distribuciones proporcionan `cv2`.
 
-La página solicita `/video_feed` (MJPEG) y consulta `/status` periódicamente. El endpoint JSON ofrece ruta de modelo, índice de cámara, confianza, tamaño de imagen, FPS, tiempo de inferencia y último error. Para detener el proceso, usar `Ctrl+C` en la terminal que lo ejecuta. Tras reiniciar el equipo, repetir manualmente los comandos de activación y ejecución.
+El archivo predeterminado de modelo está en `../best.pt`; no es necesario copiarlo. Las rutas relativas introducidas en configuración se resuelven desde esta carpeta de aplicación, independientemente del directorio de ejecución. Los pesos son artefactos de confianza: cargar `.pt` utiliza el mecanismo de deserialización del framework.
 
-## 3. Diagnóstico de la implementación actual
+Variables de proceso:
 
-| Síntoma | Acción de diagnóstico |
-|---|---|
-| No se encuentra el modelo | Confirmar que `best.pt` está junto a `app.py`, existe y el proceso puede leerlo. |
-| No abre la cámara | Revisar conexión, permisos y dispositivos con `ls /dev/video*`; confirmar el índice configurado. No alterar pines o alimentación por ensayo. |
-| `TemplateNotFound: index.html` | Comprobar que `index.html` está en `templates/index.html` relativo a `app.py`. |
-| No se accede desde otro equipo | Confirmar la dirección actual, conectividad, puerto 3001 y firewall del entorno. |
-| No aparece vídeo / error de lectura | Revisar la salida de la terminal y `last_error` en `/status`; determinar la causa antes de cambiar configuración. |
-| Dependencia no instalable | Registrar Python, sistema operativo y arquitectura; comprobar compatibilidad de los paquetes sin asumir versiones. |
+| Variable | Valor predeterminado | Uso |
+|---|---|---|
+| `HOST` | `127.0.0.1` | Dirección de escucha. |
+| `PORT` | `3001` | Puerto HTTP. |
+| `MODEL_PATH` | `../best.pt` resuelto junto al contenedor | Modelo por defecto antes de configurar o al reset. No sobrescribe una configuración guardada. |
+| `APP_STATE_DIR` | `.runtime/` junto a la aplicación | Carpeta local para `config.json`; escritura atómica con permisos privados. |
+| `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD` | Sin valor | Ambas obligatorias al escuchar fuera de loopback; no se guardan ni se muestran. |
 
-Si la plantilla fue colocada accidentalmente en el directorio del proyecto en vez de `templates/`, se puede reubicar con `mkdir -p templates` y `mv index.html templates/index.html`; confirmar primero que no se sobrescribe un archivo existente. Reiniciar el proceso después del arreglo.
+## 2. Bring-up: configuración inicial
 
-La guía histórica proponía bajar `IMG_SIZE`, `FRAME_WIDTH` y `FRAME_HEIGHT` para mejorar rendimiento. No es un cambio validado ni se recomienda aplicarlo sin medir y revisar el efecto; los valores actuales observados son 416, 640 × 480 y confianza 0,50.
+1. Iniciar el proceso y abrir `http://127.0.0.1:3001` desde el mismo equipo. Debe mostrar «Configuración inicial» si nunca se configuró.
+2. Abrir «Configuración y mantenimiento». Elegir cámara USB o archivo de vídeo local.
+3. Para USB indicar índice `0` o dispositivo real como `/dev/video0`; confirmar permisos del usuario sobre el dispositivo. Para vídeo indicar la ruta al archivo existente.
+   El selector «Cámaras USB enumeradas» muestra el nombre/dispositivo y permisos observados. Enumerar no abre cámaras; algunas entradas del mismo equipo pueden ser metadatos en lugar de vídeo. «Actualizar cámaras» refresca la lista sin guardar ni abrir la selección.
+4. Confirmar ruta del modelo. Ajustar confianza, tamaño de inferencia, resolución solicitada y límite de procesamiento. Conservar inicialmente los valores predeterminados. La resolución solicitada no garantiza la que entregue la cámara.
+5. Para vídeo, elegir si se repetirá. El límite FPS controla el procesamiento; no reproduce necesariamente los tiempos originales del archivo ni procesa audio.
+6. Pulsar «Guardar e iniciar». El sistema guarda configuración e inicia el worker. Comprobar estado «Procesando», contador de fotogramas creciente y vídeo anotado. Si hay error de modelo o fuente, leerlo y corregir la configuración; guardar no garantiza que un runtime de terceros pueda cargar los artefactos.
+7. Cerrar el navegador y volver a abrirlo: el contador debe haber avanzado si sigue disponible la fuente. Reiniciar el proceso: con configuración guardada, el procesamiento se inicia sin abrir la página.
 
-## 4. Procedimientos de sistema integrado todavía pendientes
+Registrar plataforma, versiones, configuración, modelo, fuente y evidencia de estos pasos para acreditar la prueba real.
 
-Los siguientes no son procedimientos de usuario disponibles hoy. Deben diseñarse, aprobarse y probarse con hardware definido antes de publicarse como instrucciones operativas:
+### Probar una cámara antes de guardar
 
-- Bring-up y secuencia de encendido de SBC, ESP, cámara y periféricos.
-- Configuración persistente, restauración y política de almacenamiento.
-- Autoarranque y supervisión de procesos.
-- Procesamiento autónomo sin navegador.
-- Factory reset, alcance de datos eliminados y recuperación posterior.
-- Recuperación de errores de comunicación o periféricos.
+Elegir «Cámara USB», un dispositivo enumerado o índice/ruta manual, y pulsar «Probar cámara sin guardar». Se aceptan índices 0–255 o rutas exactas `/dev/videoN`; no URLs ni otras rutas. La respuesta muestra nombre, dispositivo, estado, resolución efectiva y error, si existe.
 
-No ejecutar un reset ni energizar un montaje integrado basándose únicamente en esta documentación.
+La operación toma exclusión con configuración/reset, solicita detener el worker y liberar V4L2, abre la selección en un subproceso y espera un fotograma. El subproceso tiene timeout de cinco segundos; al terminar o fallar se solicita restaurar el runtime configurado previamente, con sus valores originales. No se modifica `config.json`; los contadores del nuevo worker comienzan otra vez y el vídeo se reconecta por su nuevo `runtime_id`. La restauración indicada significa inicio solicitado, no cámara/modelo ya listos: comprobar el estado posterior. No hay prueba paralela con otra operación y se exige una espera mínima de dos segundos entre pruebas.
+
+Si una llamada nativa impide parar el worker en cinco segundos, se rechaza la prueba antes de abrir otra cámara. La interfaz informa el problema; diagnosticar el bloqueo y detener/reiniciar manualmente el servicio si procede. Ninguna API puede garantizar recuperación de un controlador nativo bloqueado. Un cierre de la aplicación durante la prueba impide reiniciar el worker. La vía de prueba está deshabilitada para escucha externa y requiere token local y JSON (`POST /camera-test`).
+
+## 3. Operación
+
+La navegación compartida presenta enlaces «Cámara» (`/`) y «Proyecto» (`/project`) e identifica la sección seleccionada. Cámara es la única página operativa: vídeo anotado, señal visual/sonora, detecciones, historial destacado, métricas, selector/prueba de cámara, configuración y reset. Consulta telemetría `/status` aproximadamente cada 1,5 segundos, recibe señales por SSE y consume el mismo `/video_feed`, sin abrir otro dispositivo. Una imagen con más de diez segundos sin actualizar se oculta; el flujo se reconecta con espera controlada.
+
+Proyecto organiza instrucciones y los 16 CTX en objetivos/equipo, requisitos mínimos y entregables. Cada elemento despliega evidencia, siguiente paso y responsables. «Leído por mí» guarda una marca personal del navegador, sin completar requisitos ni cambiar archivos/configuración. El resumen fechado se mantiene en `project_catalog.py`. Esta página no ejecuta polling, vídeo ni audio. Cambiar de sección no detiene el worker autónomo; al volver a Cámara el sonido requiere activación explícita otra vez. Ninguna sección instala o reinicia servicios.
+
+El dashboard muestra último fotograma, hora y dimensiones observadas, clase/confianza y eventos recientes. Cero cajas se presenta como «Sin detecciones». La confianza no es una medida validada de precisión. Los resultados sirven para demostración y requieren evaluación con escenas representativas.
+
+Cámara muestra la señal de clases, hora y confianza al recibir SSE, independientemente de la actualización de métricas. El worker publica cambios del conjunto de clases, incluyendo paso a cero detecciones, justo después de inferencia/anotación y antes de JPEG. Mantener la misma clase en muchos fotogramas no genera señales repetidas. El historial queda separado de la señal actual.
+
+El sonido está apagado inicialmente. «Activar sonido» crea/reanuda AudioContext con preferencia interactive; si existe una detección actual reciente puede programar un tono inmediatamente como consecuencia de ese clic. «Desactivar sonido» mantiene la señal visual. El tono breve/moderado no usa destellos y se programa en el tiempo actual del contexto. Deduplicación por ID y cooldown de 15 segundos evitan repeticiones: audio silenciado, replay, supresión o programación rechazada no consumen ni prolongan el cooldown. Con almacenamiento disponible se coordina también entre pestañas. Las políticas del navegador pueden bloquear/suspender audio; la percepción física no está validada.
+
+`GET /events` usa text/event-stream, cursor y buffer de 100 entradas. Una suscripción nueva empieza en el cursor actual, sin tocar el historial; las señales creadas antes del primer envío pero después de suscribir no se pierden. Reconexión usa Last-Event-ID y marca los eventos recuperados como replay (sin tono); un cursor demasiado antiguo o de otro proceso resincroniza el estado. Hay keepalive cada 15 segundos y el cierre de la aplicación despierta a consumidores en espera. SSE requiere una conexión/hilo por cliente y no ejecuta Monitor ni captura. El indicador informa canal directo o respaldo por consulta; si SSE falla, EventSource reintenta y `/status` sirve de respaldo. No hay garantía de entrega ilimitada después de exceder el buffer ni de latencia cero de cámara/modelo/red/audio.
+
+Los estados adicionales `testing_camera`, `worker_alive` y `source_status` distinguen la pausa de prueba, actividad del hilo y conexión/cierre de la fuente. La instrumentación expone `cpu_interval_seconds` y fecha de muestra para interpretar porcentajes entre consultas; esos intervalos fluctúan con los clientes conectados.
+
+Estados: `needs_setup` espera configuración; `starting` inicia; `running` procesa; `reconnecting` reintenta USB con esperas crecientes de 0,25 a 5 segundos; `completed` indica fin de archivo sin repetición; `error` identifica fallo de modelo, vídeo o procesamiento; `stopped` confirma parada. Para repetir un archivo finalizado o reintentar un error, guardar de nuevo la configuración. Un vídeo vacío o ilegible produce error y no un ciclo infinito.
+
+Los eventos permanecen en memoria hasta 100 entradas y las detecciones se registran por transición de clases. Reiniciar pierde el historial; reset lo limpia sin reutilizar IDs dentro del proceso. No se guarda vídeo ni fotografías. Al finalizar vídeo se muestra el estado final y no debe interpretarse una imagen retenida como captura actual.
+
+## 4. Factory reset y retorno al bring-up
+
+1. Desde el acceso local, abrir el panel de configuración y pulsar «Restablecer configuración».
+2. Confirmar el diálogo. La operación HTTP es `POST /factory-reset` con confirmación explícita y token de sesión de la página; GET no ejecuta reset.
+3. El sistema solicita detener el worker antes de modificar la configuración. Si la fuente no se detiene en cinco segundos, la operación devuelve error y no continúa con el reset; detener/reiniciar el servicio y diagnosticar el bloqueo.
+4. Al completarse se restauran los valores por defecto y `configured=false`. Se vacía el historial temporal y se registra únicamente el evento de reset. Se conservan modelo, archivos de vídeo, código, credenciales ambientales y configuración del sistema operativo.
+5. La interfaz muestra «Configuración inicial». Repetir los pasos del bring-up y confirmar operación. Reiniciar en este estado mantiene `needs_setup`.
+
+Este es un reset de **configuración de aplicación**; no reinstala Linux ni restaura una imagen de disco. Si `config.json` está dañado, el arranque informa error en terminal: detener el proceso, respaldar ese archivo para diagnóstico y retirarlo manualmente de `APP_STATE_DIR` antes de un nuevo bring-up. No eliminar archivos de modelo o vídeo.
+
+## 5. Instrumentación y diagnóstico
+
+- CPU: porcentaje del proceso respecto a un núcleo entre consultas, puede superar 100% si usa varios hilos; primera consulta sin muestra previa devuelve `null`.
+- Memoria: RSS del proceso y memoria disponible del sistema en bytes.
+- Red: contadores acumulados RX/TX por interfaz del equipo, incluyen otros procesos; comparar muestras para obtener tráfico en un intervalo. No son bytes exclusivos de la aplicación.
+- Puertos: sockets TCP/UDP encontrados por inode entre `/proc/self/fd` y tablas de red, con puerto local y estado hexadecimal.
+- Periféricos: rutas `/dev/video*` y permisos observados, más descriptores de vídeo abiertos por este proceso. No comprueba todos los accesos del kernel.
+- `unavailable` enumera categorías inaccesibles. Ausencia de información no equivale a cero uso.
+
+Ante modelo inexistente revisar ruta; ante error de carga registrar Python/Ultralytics/PyTorch y arquitectura. Para USB revisar dispositivo/permisos y `last_error`. Cambiar fuente detiene el worker previo antes de crear otro. Los tiempos publicados incluyen inferencia/anotación y, para latencia, también JPEG; excluyen captura, transporte y renderizado del navegador.
+
+Detener con `Ctrl+C`; el modo CLI maneja también SIGTERM y solicita liberar la fuente. Las llamadas nativas bloqueadas pueden exceder el tiempo de parada; no se abre una segunda fuente si la anterior no confirma cierre.
+
+## 6. Servicio opcional y acceso web
+
+Existe [ejemplo de servicio de usuario](../deployment/linux-cam.service.example). Sustituir todas las rutas `/REEMPLAZAR/...`, confirmar entorno y bring-up manual antes de instalarlo en el gestor de servicios del usuario. `ExecStart` debe usar el Python del entorno virtual. El servicio se reinicia ante caída del proceso; un error de inferencia visible en el dashboard no termina necesariamente el proceso. La activación al encender sin sesión depende de la configuración local del gestor de usuarios; no se modifica automáticamente.
+
+Estado local registrado el 2026-12-04: existe una instancia `linux-cam.service` instalada en `~/.config/systemd/user`, enabled y active en `127.0.0.1:3001`. Se configuró por HTTP y quedó `running` con `/dev/video0`; `.runtime/` local conserva esa configuración y está ignorado por Git. La plantilla del repositorio sigue siendo un ejemplo separado de la unidad instalada. No volver a lanzar `python app.py` contra la misma cámara mientras esa instancia esté procesando. Las pruebas y muestras de la [matriz](verification_matrix.md) no acreditan reinicio tras reboot ni estabilidad de dos horas.
+
+La unidad real está en `~/.config/systemd/user/linux-cam.service`; el ejemplo versionado no se instaló. Comandos de operación de esa instancia:
+
+```bash
+systemctl --user status linux-cam.service
+systemctl --user start linux-cam.service
+systemctl --user stop linux-cam.service
+journalctl --user -u linux-cam.service -f
+```
+
+La unidad está habilitada con `enable`: queda vinculada al inicio de la sesión del usuario; no se verificó persistencia después de reiniciar el equipo ni se afirma arranque previo al login. Al cierre se observaron aproximadamente 6–7 minutos de prueba de humo continua, `running`, `configured=true`, 2763 fotogramas, 7,72 FPS y `last_error=null`. No equivale al ensayo de dos horas.
+
+La instancia activa utiliza `app.run` con Flask/Werkzeug de desarrollo y es solo un prototipo en loopback. Antes de producto o acceso externo, sustituir el servidor por WSGI de producción con un solo worker y revisar exposición y transporte. Un HOST externo requiere ambas credenciales ambientales y deshabilita configuración/reset; esto no convierte por sí solo el servidor de desarrollo en una instalación de producto. Basic Auth sobre HTTP no cifra: se requiere red confiable o terminación TLS apropiada. No configurar credenciales desde un dashboard externo. No se publicó el proyecto ni se realizó despliegue externo.
+
+## 7. Desarrollo y alcance SBC
+
+Ejecutar `python -m unittest discover -s tests -v` desde el repositorio. Los adaptadores de pruebas sustituyen cámara/modelo y permiten validar lifecycle, EOF, reset y errores sin hardware. Los casos web requieren Flask. Validar aparte la combinación real con cámara, archivos, modelo y rendimiento sostenido; fijar umbrales antes del ensayo.
+
+Para una SBC, confirmar arquitectura, sistema, disponibilidad de dependencias, carga del modelo y recursos antes de copiar o instalar. No se promete que el modelo PyTorch funcione en Lichee/RISC-V ni que alcance tiempo real. Se descargaron dependencias de PyTorch CPU y PyPI a `.venv` y se instaló el servicio local de usuario descrito arriba; no hubo Git remoto, transferencia del proyecto, operación de hardware remoto ni publicación.
+
+El nuevo campo persistente `inference_threads` acepta 0 (automático, predeterminado para preservar PC) o 1–64 hilos. Si se fija un valor positivo, se aplica a PyTorch y OpenCV antes de procesar. Para un primer ensayo de menor carga se puede elegir 1 hilo, FPS 5, `image_size=320`, cámara 640×480 y JPEG 60. Medir antes de subir resolución/carga; un worker compartido y un solo proceso WSGI evitan multiplicar inferencia por cliente. No se convierten ni descargan modelos automáticamente. La prueba de estos valores en una SBC sigue pendiente.
+
+## 8. Doctor de prerequisitos
+
+```bash
+source .venv/bin/activate
+python doctor.py --json
+```
+
+Salida JSON con Python/arquitectura, versiones por metadata, presencia/hash del modelo, lectura de configuración, cámaras/permisos, estado de `linux-cam.service` y memoria. Código de salida 0 si no se detectan errores básicos, 1 si faltan dependencias/modelo o hay configuración dañada. No instala paquetes, cambia permisos, modifica servicios, inicia el runtime ni abre cámaras. La memoria corresponde al doctor, no al servicio. La prueba de captura se realiza explícitamente desde la interfaz local para coordinar exclusión.
+
+## 9. Evaluación con dataset etiquetado
+
+No existe un dataset etiquetado de referencia en el proyecto. El evaluador se preparó y se probó con dobles de la API; no se atribuyen métricas de detección reales sin ejecutar un conjunto válido.
+
+Estructura local requerida (imágenes reales y anotaciones revisadas por el equipo):
+
+```text
+dataset/
+  data.yaml
+  images/train/...
+  images/val/ejemplo.jpg
+  images/test/...         # opcional, si se evalúa --split test
+  labels/val/ejemplo.txt
+  labels/test/...
+```
+
+`data.yaml`:
+
+```yaml
+path: .
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: knife
+  1: pistol
+```
+
+Cada imagen del split evaluado debe tener un `.txt` con el mismo nombre/ruta relativa bajo `labels/`. Para un negativo, el archivo debe estar explícitamente vacío. Cada caja ocupa una línea `clase x_centro y_centro ancho alto`, coordenadas normalizadas a [0,1], ancho/alto positivos y caja dentro de la imagen. Clases: 0 cuchillo, 1 pistola. Las anotaciones son de detección rectangular, no segmentación. Se rechazan filas inválidas, imágenes sin etiqueta explícita, URLs, hooks `download` y splits sin ninguna caja de referencia. Se advierte si una clase no tiene ground truth o faltan negativos. No añadir imágenes del entrenamiento al conjunto de evaluación.
+
+```bash
+python evaluate.py --data /ruta/dataset/data.yaml --model ../best.pt \
+  --output /ruta/nueva-evaluacion --split val --imgsz 416 --batch 1 --threads 2
+```
+
+La carpeta de salida debe ser nueva. El CLI bloquea conexiones de red, normaliza el YAML local y usa la API `YOLO.val(data=..., split=..., device='cpu', workers=0, plots=False)` instalada. No entrena ni sobrescribe el modelo. `PyYAML` debe estar disponible junto a Ultralytics; está declarado explícitamente en requirements. No instalar dependencias de otro Python en el entorno activo.
+
+Exporta JSON con hashes de modelo/dataset, parámetros, advertencias, métricas agregadas oficiales y resumen por clase; CSV agregado y por clase. Se reportan precisión, recall y mAP según Ultralytics, no una cifra genérica de «accuracy». mAP50 usa IoU 0,50; mAP50–95 integra IoU 0,50 a 0,95 en pasos de 0,05. Precisión/recall corresponden al punto operativo seleccionado por el framework, no a una matriz de confusión a confianza fija 0,5. El umbral de validación `conf=0.001` permite construir las curvas; NMS usa IoU 0,7. No inferir conteos absolutos de falsos positivos a partir del promedio de precisión ni interpretar una clase ausente del ground truth como calidad cero o perfecta.

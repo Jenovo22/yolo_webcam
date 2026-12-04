@@ -1,86 +1,20 @@
-# Arquitectura
+# Arquitectura implementada
 
-## Lectura del diagrama
+| Módulo | Responsabilidad |
+|---|---|
+| `app.py` | Fábrica Flask, endpoints, autenticación, controller y reemplazo ordenado del runtime. |
+| `config.py` | Validación de valores, resolución de rutas, escritura JSON atómica y defaults/reset. |
+| `pipeline.py` | Worker único, fuentes USB/archivo, reconexión, EOF, JPEG compartido y eventos acotados. |
+| `inference.py` | Carga local YOLO, verificación de etiquetas y extracción de cajas/clase/confianza. |
+| `monitoring.py` | CPU, RSS, interfaces, puertos y accesos de vídeo mediante `/proc`. |
+| `templates/index.html` | Configuración local, seguimiento, reset y presentación de errores. |
 
-La imagen del repositorio representa una arquitectura objetivo; no constituye evidencia de que los componentes de hardware estén conectados o funcionen. La arquitectura actual verificable se limita al código Flask, al navegador, al modelo local y a la cámara V4L2.
+Flujo: configuración guardada → controller inicia worker → fuente local → YOLO → anotación/JPEG → último fotograma compartido → consumidores MJPEG. `/status` consulta métricas, configuración y eventos; no inicia la captura. Sin configuración el worker no abre hardware. No se importa OpenCV ni Ultralytics hasta utilizar los adaptadores.
 
-![Arquitectura objetivo](images/architecture.png)
+La señal por transición de clases se publica al terminar predict (inferencia y anotación), antes de JPEG. Events utiliza Condition, IDs con época/secuencia y deque acotada. `/events` suscribe SSE con cursor antes de generar la primera respuesta, sin mantener locks durante envíos ni consultar instrumentación. Apertura no reproduce historial; backfill de reconexión se etiqueta, retención insuficiente resincroniza y cierre despierta esperas. Cámara consume SSE y polling separado para telemetría; Proyecto solo contiene documentación/marcas personales, con base y navegación compartidas. Audio únicamente en Cámara, opt-in y con cooldown confirmado tras programar tono.
 
-## Arquitectura general actual
+`POST /configure` valida entrada, confirma archivos locales, detiene worker, persiste y crea otro. `POST /factory-reset` detiene, restaura defaults, marca `configured=false` y limpia eventos. Cada runtime es de un solo uso. Un bloqueo nativo que impide cierre impide reemplazarlo por otro; se informa error. El CLI solicita cierre al recibir SIGTERM o interrupción.
 
-```mermaid
-flowchart LR
-  Camera[Cámara V4L2] -->|fotogramas| App[Aplicación monolítica Flask + OpenCV + YOLO]
-  Weights[best.pt local] --> App
-  App -->|HTML /| Browser[Navegador]
-  App -->|MJPEG /video_feed| Browser
-  Browser -->|GET /status| App
-  App -->|JSON de estado| Browser
-```
+El servidor de un solo proceso escucha loopback por defecto; requiere credenciales ambientales para otro enlace. Mutaciones requieren loopback, token de la página, JSON y confirmación para reset; no están disponibles en escucha externa. Host local también se valida. No se permite configuración de URLs de red como fuente ni modelo.
 
-## Flujo de imágenes actual
-
-```mermaid
-sequenceDiagram
-  participant B as Navegador
-  participant F as Flask
-  participant C as Cámara V4L2
-  participant Y as Modelo YOLO
-  B->>F: GET /video_feed
-  F->>C: Leer fotograma (bloqueo)
-  C-->>F: Fotograma
-  F->>Y: predict(conf=0.50, imgsz=416)
-  Y-->>F: Resultado
-  F->>F: Anotar, medir y codificar JPEG
-  F-->>B: Parte multipart MJPEG
-```
-
-El endpoint `/status` publica el último estado global observado. Las métricas dependen del flujo de imágenes y no son resultados de verificación.
-
-## SBC–ESP: arquitectura objetivo por definir
-
-```mermaid
-flowchart LR
-  Camera[Cámara: modelo por confirmar] --> SBC[SBC: modelo por confirmar]
-  SBC -. "Interfaz, protocolo y mensajes: desconocidos" .-> ESP[ESP: modelo por confirmar]
-  SBC --> Browser[Cliente web / red: configuración por confirmar]
-```
-
-La línea discontinua marca una relación objetivo sin interfaz confirmada. No se conoce si la comunicación es serial, inalámbrica u otra; tampoco se conocen firmware, formato de mensajes, frecuencia, pines ni mecanismo de recuperación.
-
-### Límites físicos y de integración
-
-Los diagramas no especifican montaje físico. Deben definirse componentes y revisiones, alimentación y protecciones, distribución eléctrica, nivel lógico, cableado, conectores, periféricos, montaje/carcasa, ventilación y acceso de mantenimiento. La cámara es el único periférico visible en el código; la conexión física y los restantes periféricos son desconocidos. La aplicación configura HTTP en el puerto 3001 y escucha en todas las interfaces; no se dispone de inventario de puertos físicos ni política aprobada de red. No hay umbrales de consumo, rendimiento o estabilidad acordados.
-
-## Ciclo de vida actual
-
-```mermaid
-flowchart TD
-  Start[Ejecutar app.py] --> Check{Existe best.pt?}
-  Check -- No --> Fail[Error de inicialización]
-  Check -- Sí --> Load[Cargar modelo YOLO]
-  Load --> Open[Abrir cámara V4L2]
-  Open --> CameraOK{Cámara abierta?}
-  CameraOK -- No --> FailCamera[Error de inicialización]
-  CameraOK -- Sí --> Serve[Servir Flask en puerto 3001]
-  Serve --> Stop[Detención manual del proceso]
-```
-
-No se documenta reinicio automático ni cierre coordinado de recursos más allá del comportamiento visible en el código. El comportamiento de encendido y recuperación del sistema SBC–ESP queda pendiente de diseño y prueba.
-
-## Ciclo objetivo de fábrica y operación (pendiente)
-
-```mermaid
-flowchart TD
-  Power[Alimentación / condiciones por definir] --> Init[Bring-up: secuencia pendiente]
-  Init --> Check[Comprobaciones de SBC, ESP, cámara y periféricos pendientes]
-  Check --> Run[Operación integrada pendiente]
-  Run --> Fault{Fallo detectado?}
-  Fault -- No --> Run
-  Fault -- Sí --> Recover[Recuperación según diseño pendiente]
-  Recover --> Check
-  Run --> Reset[Factory reset según alcance pendiente]
-  Reset --> Init
-```
-
-Este diagrama expresa necesidades por especificar, no funciones disponibles. La relación del reset con el estado de bring-up requiere definición y verificación en el sistema físico.
+Este prototipo utiliza servidor de desarrollo Flask/Werkzeug local y memoria por proceso; no soporta varios workers WSGI compartiendo la fuente. La instancia `linux-cam.service` del usuario está instalada en `~/.config/systemd/user`, enabled y active en `127.0.0.1:3001`, configurada para `/dev/video0` y observada en `running` el 2026-12-04. La plantilla del repositorio sigue siendo un ejemplo separado de esa instancia local. Esto no certifica un servicio de producto ni prueba reinicio tras reboot; antes de producto o exposición externa se requiere WSGI de producción con un solo worker y revisar autenticación/transporte. La [matriz](verification_matrix.md) registra pruebas y muestras puntuales, sin benchmark sostenido ni despliegue SBC validado. El diagrama de imagen preexistente se conserva como antecedente, no como arquitectura de esta versión.

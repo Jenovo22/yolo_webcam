@@ -1,117 +1,69 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Raspberry Pi - YOLO en tiempo real</title>
-
-    <style>
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #111;
-            color: #f5f5f5;
-            text-align: center;
-        }
-
-        header {
-            padding: 20px;
-            background: #1f1f1f;
-            border-bottom: 1px solid #333;
-        }
-
-        h1 {
-            margin: 0;
-            font-size: 28px;
-        }
-
-        .subtitle {
-            color: #aaa;
-            margin-top: 8px;
-        }
-
-        .container {
-            padding: 24px;
-        }
-
-        .video-box {
-            display: inline-block;
-            background: #222;
-            padding: 12px;
-            border-radius: 12px;
-            border: 1px solid #444;
-        }
-
-        img {
-            width: 90vw;
-            max-width: 960px;
-            border-radius: 8px;
-        }
-
-        .info {
-            margin-top: 18px;
-            color: #ccc;
-            font-size: 15px;
-        }
-
-        .status {
-            margin-top: 12px;
-            color: #8ee88e;
-            font-size: 14px;
-        }
-
-        code {
-            background: #222;
-            padding: 3px 6px;
-            border-radius: 4px;
-            color: #ddd;
-        }
-    </style>
-</head>
-
-<body>
-    <header>
-        <h1>Detección en tiempo real con YOLO</h1>
-        <div class="subtitle">Raspberry Pi + Cámara + Modelo .pt</div>
-    </header>
-
-    <div class="container">
-        <div class="video-box">
-            <img src="{{ url_for('video_feed') }}" alt="Video en tiempo real">
-        </div>
-
-        <div class="info">
-            <p>Modelo cargado desde: <code>best.pt</code></p>
-            <p>Confianza: <code>{{ confidence }}</code> | Tamaño de inferencia: <code>{{ img_size }}</code></p>
-            <p>Servidor: <code>http://IP_DE_LA_RASPBERRY:{{ port }}</code></p>
-        </div>
-
-        <div class="status" id="status">
-            Cargando estado...
-        </div>
-    </div>
-
-    <script>
-        async function updateStatus() {
-            try {
-                const response = await fetch("/status");
-                const data = await response.json();
-
-                const status = document.getElementById("status");
-
-                status.innerHTML = `
-                    FPS: ${data.fps} |
-                    Inferencia: ${data.inference_ms} ms |
-                    Cámara: ${data.camera_index}
-                    ${data.last_error ? "<br>Error: " + data.last_error : ""}
-                `;
-            } catch (error) {
-                document.getElementById("status").innerText =
-                    "No se pudo obtener el estado del sistema.";
-            }
-        }
-
-        setInterval(updateStatus, 1000);
-        updateStatus();
-    </script>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Linux Cam · Cámara{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">CENTRO DE SUPERVISIÓN</p><h1>Cámara</h1><p class="muted">Fuente, detecciones y operación del dispositivo en un solo lugar.</p></div><span id="state" class="state-badge" role="status">Conectando</span></div>
+<p id="worker-status" class="worker-state" role="status">Consultando worker y fuente…</p>
+<div class="operation-grid">
+  <section class="panel video-panel" aria-labelledby="video-heading">
+    <div class="panel-heading"><h2 id="video-heading">Vista de la fuente</h2><span class="live-label">MJPEG · YOLO</span></div>
+    <div class="video-stage"><p id="placeholder">Complete la configuración inicial para empezar.</p><img id="video" alt="Cámara con cajas, clases y confianza anotadas por el modelo"></div>
+    <p id="error" class="error-text" role="alert"></p><p id="frame-info" class="muted compact"></p>
+  </section>
+  <aside class="signal-column">
+    <section class="panel alert-panel" id="model-alert" data-alert="false" aria-labelledby="alert-heading">
+      <p class="eyebrow">DETECCIÓN DEL MODELO</p><h2 id="alert-heading">Señal de supervisión</h2>
+      <p id="model-alert-text" class="alert-copy" role="status">Esperando lectura del detector.</p>
+      <p id="alerts-transport" class="transport-label">Conectando canal de alertas…</p>
+      <button id="sound-toggle" type="button" class="button primary" aria-pressed="false">Activar sonido</button>
+      <small>Sonido opcional, sin destellos. Máximo un tono cada 15 segundos; solo se cuenta cuando se programa el tono.</small>
+    </section>
+    <section class="panel"><h2>Detecciones actuales</h2><ul id="detections" class="data-list"><li>Sin lectura actual.</li></ul><p class="muted compact">La lista y el vídeo pueden corresponder a fotogramas cercanos. Confianza no equivale a precisión validada.</p></section>
+  </aside>
+</div>
+<section class="metric-strip" aria-label="Métricas del proceso">
+  <div><span>FPS instantáneos</span><strong id="fps">—</strong></div>
+  <div><span>Inferencia + anotación</span><strong id="processing">—</strong><small>ms</small></div>
+  <div><span>Procesamiento + JPEG</span><strong id="latency">—</strong><small>ms</small></div>
+  <div><span>Fotogramas procesados</span><strong id="frames">—</strong></div>
+  <div><span>CPU del proceso</span><strong id="cpu">—</strong><small>% de un núcleo</small></div>
+  <div><span>Memoria RSS</span><strong id="rss">—</strong><small>MiB</small></div>
+</section>
+<section class="panel history-panel" aria-labelledby="history-heading">
+  <div class="panel-heading"><div><p class="eyebrow">TRAZABILIDAD DE LA SESIÓN</p><h2 id="history-heading">Historial de eventos</h2></div><span class="muted compact">Últimos 8 · Buffer de 100</span></div>
+  <ul id="events" class="event-list"><li>Esperando historial.</li></ul>
+  <p class="muted compact">Se registran cambios del conjunto de clases, no cada fotograma. Un evento histórico no indica una detección actual.</p>
+</section>
+<section class="panel settings-panel">
+<details id="setup"><summary><span>Configuración y mantenimiento</span><small>Fuente · Modelo · Prueba · Reset</small></summary>
+{% if local_setup %}
+<p class="muted">Guardar reemplaza el procesamiento actual. Probar cámara es temporal y conserva la configuración guardada.</p>
+<form id="configuration" class="settings-grid">
+<div class="full"><label for="camera-choice">Cámaras USB enumeradas</label><select id="camera-choice"><option value="">Entrada manual / elegir dispositivo</option></select><p id="camera-list-note" class="muted compact">La enumeración no abre dispositivos.</p></div>
+<div><label for="source_kind">Tipo de fuente</label><select id="source_kind" name="source_kind"><option value="camera">Cámara USB</option><option value="video">Archivo de vídeo local</option></select></div>
+<div><label for="source">Índice o ruta local</label><input id="source" name="source" required placeholder="0, /dev/video0 o /ruta/video.mp4"></div>
+<div class="full"><label for="model_path">Archivo local del modelo</label><input id="model_path" name="model_path" required></div>
+<div><label for="confidence">Confianza mínima</label><input id="confidence" name="confidence" type="number" min="0" max="1" step="0.01" required></div>
+<div><label for="image_size">Tamaño de inferencia</label><input id="image_size" name="image_size" type="number" min="32" max="2048" required></div>
+<div><label for="width">Ancho solicitado</label><input id="width" name="width" type="number" min="16" max="4096" required></div>
+<div><label for="height">Alto solicitado</label><input id="height" name="height" type="number" min="16" max="4096" required></div>
+<div><label for="fps-input">Límite de procesamiento (FPS)</label><input id="fps-input" name="fps" type="number" min="1" max="60" required></div>
+<div><label for="jpeg_quality">Calidad JPEG</label><input id="jpeg_quality" name="jpeg_quality" type="number" min="1" max="100" required></div>
+<div><label for="inference_threads">Hilos (0: automático)</label><input id="inference_threads" name="inference_threads" type="number" min="0" max="64" value="0" required></div>
+<div class="check-field"><label><input id="loop_video" name="loop_video" type="checkbox"> Repetir vídeo al finalizar</label></div>
+<div class="full actions"><button id="save" type="submit" class="button primary">Guardar e iniciar</button></div>
+</form>
+<div class="camera-actions actions"><button id="refresh-cameras" type="button" class="button">Actualizar cámaras</button><button id="probe-camera" type="button" class="button">Probar cámara sin guardar</button></div>
+<p class="muted compact">Probar libera temporalmente la cámara y después intenta reanudar el runtime anterior.</p>
+<p id="camera-result" class="camera-probe-result" role="status" hidden></p>
+<div class="reset-box"><div><h3>Volver a configuración inicial</h3><p>El reset conserva modelo y vídeos; detiene el procesamiento y limpia configuración e historial.</p></div><button class="button danger" id="reset" type="button">Restablecer configuración</button></div>
+{% else %}<p>Configuración, prueba y reset disponibles solo en la escucha local del equipo. Esta sesión permite supervisión.</p>{% endif %}
+<p id="notice" class="notice" role="status"></p>
+</details>
+</section>
+<section class="panel"><details><summary><span>Instrumentación detallada</span><small>CPU · Memoria · Interfaces · Puertos · Periféricos</small></summary><p class="muted compact">CPU respecto a un núcleo puede superar 100%. Tráfico de interfaz acumulado incluye otros procesos. Las muestras no son un benchmark sostenido.</p><pre id="instrumentation">Esperando datos…</pre></details></section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='alerts.js') }}"></script>
+<script>const setupToken={{ setup_token|tojson }};</script>
+<script src="{{ url_for('static', filename='operation.js') }}"></script>
+{% endblock %}

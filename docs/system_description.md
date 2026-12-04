@@ -1,69 +1,15 @@
 # Descripción del sistema
 
-## Introducción
+Linux Cam procesa imágenes en un PC Linux y presenta detección local de cuchillos (`knife`) y pistolas (`pistol`). La entrada es una cámara USB V4L2 o vídeo local; la salida comprende MJPEG anotado, detecciones estructuradas y métricas por HTTP. El operador utiliza una página para configuración inicial, seguimiento y restauración de configuración.
 
-YOLO Webcam es un proyecto de aplicación web que captura imágenes de una cámara y las procesa mediante un modelo Ultralytics YOLO. Este documento presenta el producto observado en el código y diferencia sus capacidades actuales del sistema objetivo aún pendiente de integración.
+La configuración persiste en JSON. Un worker único carga el modelo y procesa sin depender del navegador. Los consumidores comparten el último fotograma. Al reconfigurar se detiene el worker antes de reemplazarlo. El reset devuelve a `needs_setup`, conserva pesos y vídeos y borra el historial temporal. Los eventos se limitan a 100, sin registro persistente de imágenes ni acciones físicas.
 
-## Contexto del proyecto
+La cámara aporta sensado visual. El 2026-12-04 se comprobó captura real desde `/dev/video0` en PC Linux; la aceptación académica de ese sensado, la carcasa y la caracterización completa del hardware permanecen pendientes. La SBC es una opción futura sujeta a compatibilidad y recursos.
 
-El repositorio contiene una aplicación Flask monolítica (`app.py`) y una plantilla web (`templates/index.html`). La aplicación utiliza OpenCV con V4L2 y pesos locales `best.pt`. El contexto académico contempla además una SBC y una ESP; no se confirmó hardware específico ni integración física o lógica entre ellas.
+El archivo local `../best.pt` declara `knife` y `pistol`; además de inspección estática, el detector lo cargó en el entorno local y expuso `{0: knife, 1: pistol}`. SHA-256: `1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d`. La inferencia en una imagen sintética negra devolvió `[]`; la prueba inicial de cámara también terminó sin detecciones. En una sesión posterior apareció `knife` con confianza 0,5115 sin ground truth: no se clasifica como acierto. No hay imágenes o vídeos de referencia de cuchillos/pistolas en el proyecto, por lo que no se han medido precisión, recall o falsos positivos con escenas reales etiquetadas. Cargar el modelo y procesar imágenes no demuestra su calidad.
 
-## Objetivo general
+En `.venv` Python 3.12 con PyTorch `2.15.0+cpu` (CUDA False), Flask `3.1.3`, OpenCV `4.14.0` y Ultralytics `8.4.226` pasaron 14/14 tests. El pipeline USB procesó un fotograma 640 × 480 y generó JPEG de 39.184 bytes, con `inference_ms=1139.6`, estado `running`, sin error y cierre confirmado. Esa medición puntual no es rendimiento sostenido. Un vídeo temporal MJPG de tres fotogramas 320 × 240 terminó `completed` sin error. El proceso real sirvió HTTP/MJPEG y el ciclo HTTP de configuración → cámara/modelo en ejecución → reset retornó a `needs_setup`; SIGTERM terminó con código 0. Ver [matriz](verification_matrix.md).
 
-Desarrollar y documentar un sistema capaz de capturar imágenes, procesarlas con YOLO y ofrecer una forma de observar los resultados, manteniendo trazabilidad entre requisitos y verificaciones. La arquitectura objetivo con SBC y ESP debe completarse a partir de hardware e interfaces aprobados.
+La primera muestra de instrumentación fue fuera del servicio y sin inferencia. Después se observó el servicio procesando 143 fotogramas: 7,83 FPS, processing_ms 22,13, latency_ms 23,04, CPU 184,93% de un núcleo, RSS 484.065.280 B y memoria disponible 6.967.472.128 B, `/dev/video0` abierto, TCP 3001 listening/conexión y `unavailable=[]`. Es una observación corta sin carga/periodo controlados, no benchmark; la red incluye otras aplicaciones.
 
-## Objetivos específicos
-
-- Capturar fotogramas desde una cámara compatible y someterlos a inferencia YOLO.
-- Presentar el vídeo anotado y el estado disponible mediante una interfaz web.
-- Especificar la integración física y de comunicación SBC–ESP sin asumir componentes ni protocolos no confirmados.
-- Definir procedimientos verificables para puesta en marcha, persistencia, reset, operación y recuperación del sistema integrado.
-- Mantener documentación, responsabilidades y evidencias de verificación sin atribuir resultados no obtenidos.
-
-Los puntos que exceden el código actual son objetivos de desarrollo, no capacidades existentes confirmadas.
-
-## Alcance
-
-El alcance implementado e inspeccionable comprende inicialización de Flask, carga de pesos locales, apertura de una cámara V4L2, generación de fotogramas anotados y publicación de página, MJPEG y JSON de estado. No se documentan clases de detección específicas porque el contenido del modelo no se caracterizó.
-
-El alcance objetivo incluye una SBC, cámara y ESP; su modelo, revisión, firmware, conexión, protocolo, alimentación y comportamiento conjunto permanecen por definir. No se presupone control de actuadores ni telemetría adicional.
-
-## Descripción del producto
-
-### Entradas, salidas y usuarios
-
-| Elemento | Descripción / estado |
-|---|---|
-| Entrada visual | Fotogramas de cámara V4L2; el código solicita 640 × 480. |
-| Entrada del modelo | Pesos locales `best.pt`; artefacto, etiquetas y entrenamiento no caracterizados aquí. |
-| Entrada de control actual | Solicitudes HTTP a `/`, `/video_feed` y `/status`; no se confirmó interfaz web para cambiar parámetros. |
-| Salidas | Vídeo JPEG anotado por MJPEG; HTML; JSON de estado y errores disponibles. |
-| Usuario actual | Persona que accede desde un navegador con conectividad al servidor. |
-| Usuario objetivo | Operador o revisor del sistema SBC–ESP por definir; perfiles y permisos no especificados. |
-
-### Componentes y características funcionales
-
-La implementación actual se compone de Flask, OpenCV/V4L2, Ultralytics YOLO, los pesos locales y una plantilla HTML/CSS/JavaScript. Sus características observables en código son captura, inferencia, anotación, métricas de FPS/tiempo de inferencia y publicación web. Cada consumidor de `/video_feed` ejecuta su propio generador de captura e inferencia; la lectura de cámara está protegida por un bloqueo.
-
-No se afirma almacenamiento persistente de vídeo, procesamiento independiente del navegador, gestión de usuarios ni control del ESP.
-
-## Operación general
-
-Al iniciar `app.py`, la aplicación comprueba que exista `best.pt`, carga el modelo y abre la cámara con V4L2 e índice 0. Si falta el modelo o la cámara no abre, la inicialización falla. Con el proceso activo, `/` sirve HTML, `/video_feed` produce partes JPEG en una respuesta MJPEG y `/status` devuelve JSON con ruta del modelo, índice de cámara, parámetros, FPS, tiempo de inferencia y último error.
-
-El servidor configura `0.0.0.0:3001`. La captura/inferencia se activa mediante el generador solicitado por `/video_feed`; por tanto, no se debe asumir que el procesamiento actual continúa sin cliente de vídeo. Autoarranque y operación autónoma son requisitos objetivo pendientes.
-
-## Sistema objetivo e integración física
-
-La futura arquitectura física debe identificar modelos y revisiones de SBC, ESP, cámara, almacenamiento y fuente; distribución y protecciones de alimentación; cableado, buses, pines y niveles eléctricos; periféricos; montaje/carcasa, ventilación y acceso de mantenimiento. Actualmente se desconocen tensiones/corrientes, diseño mecánico, almacenamiento y periféricos aparte de la cámara. No se debe inferir conexión eléctrica a partir de diagramas lógicos.
-
-Tampoco se confirmaron interfaz de red del destino, puertos físicos, protocolo SBC–ESP, dirección o formato de mensajes ni firmware. La aplicación configura HTTP en el puerto 3001 y escucha en todas las interfaces; la exposición permitida dependerá de una política de despliegue todavía pendiente.
-
-## Restricciones técnicas y estado
-
-- Se requiere un modelo compatible llamado `best.pt` junto a `app.py` y una cámara accesible mediante V4L2.
-- No hay versiones fijadas ni evidencia de compatibilidad con una SBC específica.
-- No se han definido umbrales de rendimiento, consumo, estabilidad o disponibilidad.
-- No existe diseño verificado de carcasa, fuente, sistema térmico o cableado integrado.
-- Bring-up, persistencia, autoarranque, funcionamiento autónomo, factory reset y recuperación integrada permanecen pendientes de diseño y prueba.
-- La integración con ESP no aparece implementada o confirmada en el código inspeccionado.
+El servicio de usuario quedó installed/enabled/active en loopback 127.0.0.1:3001 y configurado para cámara; la plantilla del repositorio sigue siendo ejemplo. `app.run` usa Werkzeug de desarrollo: un producto o escucha externa requiere WSGI de producción con un solo worker. No se ha probado reconexión física USB, dos horas de estabilidad, rendimiento sostenido, usuarios representativos ni SBC. Carcasa y entregables finales siguen pendientes.

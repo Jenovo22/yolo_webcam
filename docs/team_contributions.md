@@ -17,7 +17,7 @@ Completar con información confirmada por cada integrante y adjuntar evidencia r
 | Área | Responsable | Estado / evidencia |
 |---|---|---|
 | Aplicación y modelo | Pendiente | Sin asignar |
-| Integración SBC, ESP y periféricos | Pendiente | Sin asignar |
+| Plataforma Linux, cámara y periféricos | Pendiente | Sin asignar |
 | Verificación y resultados | Pendiente | Sin asignar |
 | Manuales y documentación académica | Pendiente | Sin asignar |
 | Revisión independiente | Pendiente | Sin asignar |
