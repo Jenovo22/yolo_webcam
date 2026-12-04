@@ -19,6 +19,8 @@ const char* lc_ncnn_error() { return last_error; }
 const char* lc_ncnn_target() {
 #ifdef LC_TARGET_C906
  return "c906-xtheadvector-rvv0.7.1";
+#elif defined(LC_TARGET_SCALAR)
+ return "riscv64-scalar";
 #else
  return "host-cpu";
 #endif

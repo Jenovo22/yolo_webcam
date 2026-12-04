@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
+import signal
 from pathlib import Path
 import shutil
 import subprocess
@@ -120,10 +122,16 @@ def calibrate(directory, images, output, table_tool, int8_tool):
 
 
 def native_probe(directory, library):
-    from ncnn_backend import NativeRuntime
+    # This function is called only by the explicit worker CLI path.
+    import resource
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    print("stage: numpy-import", file=sys.stderr, flush=True)
     import numpy as np
+    print("stage: native-library-and-model", file=sys.stderr, flush=True)
+    from ncnn_backend import NativeRuntime
     runtime = NativeRuntime(directory, library)
     started = time.perf_counter()
+    print("stage: native-inference", file=sys.stderr, flush=True)
     raw = runtime.infer(np.zeros((3, runtime.size, runtime.size), dtype=np.float32))
     if not np.isfinite(raw).all():
         raise RuntimeError("Salida nativa no finita.")
@@ -131,6 +139,54 @@ def native_probe(directory, library):
               "shape": list(raw.shape), "first_inference_ms": (time.perf_counter()-started)*1000,
               "scope": "Carga/inferencia sintética; no precisión ni FPS sostenidos."}
     runtime.close()
+    return report
+
+
+def isolated_import(module, timeout=120):
+    if module not in {"numpy", "cv2"}:
+        raise ValueError("Solo se comprueban numpy y cv2.")
+    code = ("import resource; resource.setrlimit(resource.RLIMIT_CORE,(0,0)); "
+            "import importlib,json; m=importlib.import_module("+repr(module)+"); "
+            "print(json.dumps({'version':getattr(m,'__version__','unknown')}))")
+    try:
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                                timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "exit_code": None, "error": "Import timeout", "signal": None}
+    report = {"ok": result.returncode == 0, "exit_code": result.returncode,
+              "signal": None, "stderr_tail": result.stderr[-1500:]}
+    if result.returncode < 0:
+        try: report["signal"] = signal.Signals(-result.returncode).name
+        except ValueError: report["signal"] = f"signal_{-result.returncode}"
+    if result.returncode == 0:
+        try: report.update(json.loads(result.stdout))
+        except ValueError: report["stdout_tail"] = result.stdout[-1500:]
+    return report
+
+
+def diagnose_system(directory=None, library=None):
+    """Read kernel metadata; isolate imports and optionally the requested native model."""
+    def read(path, limit=16384):
+        try: return Path(path).read_bytes()[:limit].replace(b"\0",b"\n").decode(errors="replace")
+        except OSError as exc: return f"unavailable: {exc}"
+    report = {"architecture": platform.machine(), "kernel": platform.release(),
+              "device_tree_compatible": read("/proc/device-tree/compatible"),
+              "cpuinfo": read("/proc/cpuinfo"),
+              "ghostwrite": read("/sys/devices/system/cpu/vulnerabilities/ghostwrite"),
+              "imports": {}, "native": None,
+              "scope": "Diagnóstico local. SIGILL por sí solo no confirma bloqueo de RVV ni su causa."}
+    config = read(f"/boot/config-{platform.release()}", 2_000_000)
+    report["kernel_config"] = [line for line in config.splitlines()
+        if "RISCV_ISA_XTHEADVECTOR" in line or "ERRATA_THEAD_GHOSTWRITE" in line]
+    for module in ("numpy", "cv2"):
+        print(f"Comprobando importación aislada de {module}...",file=sys.stderr,flush=True)
+        report["imports"][module] = isolated_import(module)
+    if bool(directory) != bool(library):
+        raise ValueError("Indique juntos --model-dir y --library para probar el modelo.")
+    if directory and library:
+        from ncnn_backend import probe_report
+        report["native"] = probe_report(directory, library)
+    report["ok"] = all(item["ok"] for item in report["imports"].values()) and (report["native"] is None or report["native"]["ok"])
     return report
 
 
@@ -238,8 +294,10 @@ def main(argv=None):
     p.add_argument("--output",required=True);p.add_argument("--table-tool",required=True);p.add_argument("--int8-tool",required=True)
     for name in ("probe","compare"):
         p=sub.add_parser(name);p.add_argument("--model-dir",required=True);p.add_argument("--library",required=True)
+        if name=="probe": p.add_argument("--worker",action="store_true",help=argparse.SUPPRESS)
         if name=="compare":
             p.add_argument("--model",required=True);p.add_argument("--image");p.add_argument("--runs",type=int,default=3)
+    p=sub.add_parser("diagnose");p.add_argument("--model-dir");p.add_argument("--library")
     p=sub.add_parser("benchmark");p.add_argument("--model-dir",required=True);p.add_argument("--library",required=True)
     p.add_argument("--image");p.add_argument("--runs",type=int,default=5);p.add_argument("--warmup",type=int,default=1)
     p=sub.add_parser("capture");p.add_argument("--source",default="0");p.add_argument("--output",required=True)
@@ -248,11 +306,18 @@ def main(argv=None):
     try:
         if args.command=="export": report=export_model(args.model,args.output,args.size,args.ncnn_commit,args.precision)
         elif args.command=="calibrate": report=calibrate(args.model_dir,args.images,args.output,args.table_tool,args.int8_tool)
-        elif args.command=="probe": report=native_probe(args.model_dir,args.library)
+        elif args.command=="probe":
+            if args.worker: report=native_probe(args.model_dir,args.library)
+            else:
+                from ncnn_backend import probe_report
+                report=probe_report(args.model_dir,args.library)
+        elif args.command=="diagnose": report=diagnose_system(args.model_dir,args.library)
         elif args.command=="compare": report=compare(args.model_dir,args.library,args.model,args.image,args.runs)
         elif args.command=="benchmark": report=benchmark_native(args.model_dir,args.library,args.image,args.runs,args.warmup)
         else: report=capture(args.source,args.output,args.count,args.interval)
         print(json.dumps(report,indent=2,ensure_ascii=False))
+        if args.command in {"probe", "diagnose"} and not report["ok"]:
+            return 1
         if args.command=="compare" and report["precision"]=="fp32" and not report["fp32_parity_rtol1e-3_atol1e-3"]:
             return 1
         return 0

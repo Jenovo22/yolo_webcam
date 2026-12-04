@@ -177,6 +177,83 @@ Añadir `--image /ruta/escena.jpg` para una escena real. Sin ella el resultado d
 
 El tamaño de inferencia guardado debe coincidir con `input_size` del manifest, por defecto 160. Para exportar otro tamaño hay que aplicar ese mismo valor a la configuración. `doctor.py` y `performance.py benchmark` comprueban la instalación base de PyTorch; para el runtime nativo usar `ncnn_tools.py probe` y `ncnn_tools.py benchmark`. La cámara sigue siendo la guardada en el dashboard. El estado y la línea de operación muestran `Motor: ncnn fp32/fp16/int8`. El `.pt` configurado se conserva como ruta de respaldo para el modo original, pero el modo ncnn usa exclusivamente el directorio indicado y sus hashes.
 
+## Si la variante C906 termina con SIGILL
+
+Se han reportado dos terminaciones `SIGILL` al probar la biblioteca C906 en la
+Lichee. Eso confirma que el binario no ejecutó la prueba completa en esa
+instalación; **no identifica por sí solo la causa**. Puede depender del ISA
+realmente habilitado, de una instrucción emitida por el compilador o de otra
+biblioteca. No se presenta la variante vectorial como validada en esa placa.
+
+El comando público `probe` ahora ejecuta el trabajo nativo en un hijo con core
+dumps desactivados y devuelve JSON, por ejemplo `signal: "SIGILL"`. Su
+`stderr_tail` distingue la última etapa: `numpy-import`,
+`native-library-and-model` o `native-inference`. Así también se puede localizar
+un fallo en NumPy antes de cargar el backend. Flask usa el mismo mecanismo y no
+habilita una prueba fallida.
+
+Recopilar diagnóstico sin cambiar librerías ni kernel:
+
+```bash
+python ncnn_tools.py diagnose \
+  --model-dir "$PWD/models/ncnn160-fp32" \
+  --library "$PWD/native/lib/c906/liblinux_cam_ncnn.so"
+```
+
+Este comando lee CPU, device tree, configuración y mitigación Ghostwrite e
+importa NumPy/OpenCV en procesos separados. Las importaciones y el resultado
+nativo se muestran por separado; no se deduce un bloqueo de RVV únicamente a
+partir de la señal.
+
+### Alternativa escalar RV64GC
+
+La biblioteca adicional `native/lib/riscv64-scalar/liblinux_cam_ncnn.so` está
+compilada para **RV64GC**, sin RVV, XTheadVector, ZFH ni instrucciones BF16. Usa
+libstdc++ y libgcc dinámicas de la placa en lugar de incrustar sus archivos
+precompilados del SDK. Su objetivo es comprobar compatibilidad de la ruta ncnn
+sin exigir las extensiones vectoriales; **no promete superar los FPS de
+PyTorch ni confirma por sí sola la causa del fallo de la variante C906**.
+
+Con la aplicación detenida y el perfil160 aplicado:
+
+```bash
+python ncnn_tools.py probe \
+  --model-dir "$PWD/models/ncnn160-fp32" \
+  --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so"
+```
+
+Continuar solo si `ok` es `true`. Para usarla con la misma cámara y modelo FP32:
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+LINUX_CAM_PROFILE=lichee-d1 LINUX_CAM_BACKEND=ncnn \
+NCNN_MODEL_DIR="$PWD/models/ncnn160-fp32" \
+NCNN_LIBRARY="$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" \
+MODEL_PATH="$PWD/best.pt" python app.py
+```
+
+El estado del backend identifica `target: "riscv64-scalar"`. Mantener FP32 como
+referencia inicial; no confundir esta alternativa con INT8 ni con aceleración
+vectorial. Medir con la aplicación detenida:
+
+```bash
+python ncnn_tools.py benchmark \
+  --model-dir "$PWD/models/ncnn160-fp32" \
+  --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" --runs 5 --warmup 1
+```
+
+Para reproducir la compilación en el PC con el mismo SDK:
+
+```bash
+bash native/build.sh riscv64-scalar .runtime/native-build/ncnn .runtime/native-build
+```
+
+El script exige desactivar `NCNN_RUNTIME_CPU`, `RVV`, `XTHEADVECTOR`, `ZFH`,
+`ZVFH`, `BF16`, `ZVFBFMIN` y `ZVFBFWMA`; no usa `-mtune=c906` ni flags de
+extensiones T-Head. La compilación y los requisitos dinámicos de la biblioteca
+se registran en su `build-info.json`. Si falla tanto escalar como vectorial,
+conservar ambos diagnósticos antes de atribuirlo a una extensión concreta.
+
 ## Capturar y cuantizar INT8
 
 Si faltan imágenes, detener la aplicación antes de capturar; el comando abre la cámara **solo al invocarlo explícitamente**:

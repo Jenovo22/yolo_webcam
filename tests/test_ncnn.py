@@ -1,5 +1,7 @@
 """Native backend guards and real preprocessing/NMS; no camera or ncnn needed."""
 import json
+import contextlib
+import io
 import os
 from pathlib import Path
 import subprocess
@@ -8,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
-from ncnn_backend import digest, load_manifest, postprocess, preprocess, probe
+from ncnn_backend import digest, load_manifest, postprocess, preprocess, probe, probe_report
 from ncnn_tools import calibration_images
 
 
@@ -67,6 +69,54 @@ class NCNNTests(unittest.TestCase):
     def test_sigill_probe_fails_with_actionable_error(self):
         with patch('ncnn_backend.subprocess.run',return_value=subprocess.CompletedProcess([], -4, '', '')):
             with self.assertRaisesRegex(RuntimeError,'SIGILL'):probe('/model','/library.so')
+
+    def test_public_probe_returns_signal_json_without_numpy_in_parent(self):
+        from ncnn_tools import main
+        child = subprocess.CompletedProcess([], -4, '', 'stage: numpy-import\n')
+        output = io.StringIO()
+        with patch('ncnn_backend.subprocess.run', return_value=child) as run, \
+             patch.dict('sys.modules', {'numpy': None}), contextlib.redirect_stdout(output):
+            status = main(['probe', '--model-dir', '/model', '--library', '/library.so'])
+        self.assertEqual(status, 1)
+        result = json.loads(output.getvalue())
+        self.assertFalse(result['ok'])
+        self.assertEqual(result['signal'], 'SIGILL')
+        self.assertIn('numpy-import', result['stderr_tail'])
+        self.assertIn('--worker', run.call_args.args[0])
+        self.assertNotIn('bloqueo de RVV confirmado', result['error'])
+
+    def test_probe_timeout_returns_structured_failure(self):
+        with patch('ncnn_backend.subprocess.run', side_effect=subprocess.TimeoutExpired('probe',120)):
+            result = probe_report('/model','/library.so')
+        self.assertFalse(result['ok'])
+        self.assertIsNone(result['signal'])
+        self.assertIn('Timeout',result['error'])
+
+    def test_native_detector_reports_scalar_library_target_without_vector_claim(self):
+        from config import Settings
+        from ncnn_backend import NativeDetector
+        from types import SimpleNamespace
+        runtime = SimpleNamespace(lib=SimpleNamespace(lc_ncnn_target=lambda:b'riscv64-scalar'))
+        with patch.dict(os.environ,{'NCNN_MODEL_DIR':'/scalar-model','NCNN_LIBRARY':'/scalar-library.so'}), \
+             patch('ncnn_backend.load_manifest',return_value=(Path('/scalar-model'),{'input_size':160,'precision':'fp32'})), \
+             patch('ncnn_backend.probe',return_value={'ok':True}), \
+             patch('ncnn_backend.NativeRuntime',return_value=runtime):
+            detector=NativeDetector(Settings(image_size=160),lambda frame,boxes:frame)
+            detector.initialize()
+        self.assertEqual(detector.description['target'],'riscv64-scalar')
+        self.assertEqual(detector.description['precision'],'fp32')
+
+    def test_diagnose_keeps_import_and_native_failures_separate(self):
+        from ncnn_tools import diagnose_system
+        with patch('ncnn_tools.isolated_import',side_effect=[{'ok':True,'version':'test'},
+                                                           {'ok':False,'signal':'SIGILL'}]), \
+             patch('ncnn_backend.probe_report',return_value={'ok':False,'signal':'SIGILL'}):
+            result=diagnose_system('/model','/library.so')
+        self.assertFalse(result['ok'])
+        self.assertTrue(result['imports']['numpy']['ok'])
+        self.assertFalse(result['imports']['cv2']['ok'])
+        self.assertEqual(result['native']['signal'],'SIGILL')
+        self.assertIn('no confirma',result['scope'])
 
     def test_calibration_requires_real_image_files_before_output(self):
         with tempfile.TemporaryDirectory() as folder:

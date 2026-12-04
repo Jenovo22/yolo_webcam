@@ -25,3 +25,8 @@ https://www.gnu.org/licenses/gcc-exception-3.1.html
 YOLO model weights and the original Ultralytics software retain their original licensing.
 Exporting a model to ncnn does not change those terms or create a new accuracy claim.
 The project-owned C ABI wrapper, scripts and Python adapter do not vendor ncnn source.
+
+The additional `riscv64-scalar` bridge links the target system's libstdc++ and
+libgcc dynamically. It deliberately avoids static vendor runtime archives and
+uses only `-march=rv64gc -mabi=lp64d`; it is not labelled as vector accelerated.
+The same ncnn BSD notices still accompany it.

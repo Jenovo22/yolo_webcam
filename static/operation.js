@@ -29,7 +29,7 @@ async function update() {
     if(!response.ok)throw Error('Estado HTTP '+response.status);
     const data=await response.json(), m=data.metrics||{};
     el('state').textContent=stateLabels[data.state]||data.state;el('state').dataset.state=data.state;
-    el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'');
+    el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'');
     el('error').textContent=data.last_error||'';
     el('fps').textContent=m.fps??'—';el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
     const instrument=data.instrumentation||{};

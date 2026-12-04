@@ -6,9 +6,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import signal
 import sys
 
-import numpy as np
 
 
 def digest(path):
@@ -41,6 +41,7 @@ def load_manifest(directory):
 def preprocess(frame, size):
     """Ultralytics-compatible fixed square letterbox, RGB CHW [0,1]."""
     import cv2
+    import numpy as np
     if frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8:
         raise ValueError("Se requiere imagen BGR uint8 H×W×3.")
     height, width = frame.shape[:2]
@@ -61,6 +62,7 @@ def preprocess(frame, size):
 def postprocess(raw, transform, confidence, iou=0.7, max_det=300):
     """Decode already-decoded YOLOv8 outputs and apply class-aware native NMS."""
     import cv2
+    import numpy as np
     if raw.ndim != 2 or raw.shape[0] != 6 or not np.isfinite(raw).all():
         raise ValueError("Salida YOLOv8 inválida; se esperaba [6,N] finita.")
     gain, left, top, width, height = transform
@@ -91,6 +93,7 @@ def postprocess(raw, transform, confidence, iou=0.7, max_det=300):
 class NativeRuntime:
     """One ncnn context; C++ exceptions are returned as errors across the ABI."""
     def __init__(self, directory, library, threads=1):
+        import numpy as np
         self.directory, self.manifest = load_manifest(directory)
         self.handle = None
         self.lib = ct.CDLL(str(Path(library).expanduser().resolve()))
@@ -117,6 +120,7 @@ class NativeRuntime:
         self.output = np.empty((6, anchors), dtype=np.float32)
 
     def infer(self, tensor):
+        import numpy as np
         if tensor.shape != (3, self.size, self.size) or tensor.dtype != np.float32 or not tensor.flags.c_contiguous:
             raise ValueError("Tensor debe ser CHW float32 contiguo del tamaño exportado.")
         if not self.handle:
@@ -139,15 +143,44 @@ class NativeRuntime:
         self.close()
 
 
-def probe(directory, library, timeout=120):
-    """Run native code in a child first; SIGILL never reaches Flask during this check."""
-    result = subprocess.run([sys.executable, str(Path(__file__).with_name("ncnn_tools.py")),
-        "probe", "--model-dir", str(Path(directory).resolve()), "--library", str(Path(library).resolve())],
-        capture_output=True, text=True, timeout=timeout, check=False)
+def probe_report(directory, library, timeout=120):
+    """Return a structured child result, including signals; parent imports no NumPy."""
+    command = [sys.executable, str(Path(__file__).with_name("ncnn_tools.py")),
+        "probe", "--worker", "--model-dir", str(Path(directory).expanduser().resolve()),
+        "--library", str(Path(library).expanduser().resolve())]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        return {"ok": False, "exit_code": None, "signal": None, "error": "Timeout en prueba nativa.",
+                "stderr_tail": (exc.stderr or "")[-1500:] if isinstance(exc.stderr, str) else ""}
+    report = {"ok": False, "exit_code": result.returncode, "signal": None,
+              "stderr_tail": result.stderr[-1500:], "stdout_tail": result.stdout[-1500:]}
+    if result.returncode < 0:
+        try:
+            report["signal"] = signal.Signals(-result.returncode).name
+        except ValueError:
+            report["signal"] = f"signal_{-result.returncode}"
+        report["error"] = "El proceso hijo terminó por señal; la causa ISA/kernel/biblioteca aún no está confirmada."
+        return report
     if result.returncode:
-        raise RuntimeError(f"Prueba NCNN falló (código {result.returncode}; -4 indica SIGILL). "
-                           f"No se habilita backend. {result.stderr[-1500:]}")
-    return json.loads(result.stdout)
+        report["error"] = "Falló la carga/inferencia nativa; no se habilita backend."
+        return report
+    try:
+        native = json.loads(result.stdout)
+        if not isinstance(native, dict) or native.get("ok") is not True:
+            raise ValueError("Respuesta sin ok=true.")
+        report.update(native)
+    except (ValueError, TypeError) as exc:
+        report["error"] = f"Respuesta de prueba inválida: {exc}"
+    return report
+
+
+def probe(directory, library, timeout=120):
+    """Raise an actionable error for Flask; a failed native child never enables it."""
+    report = probe_report(directory, library, timeout)
+    if not report["ok"]:
+        raise RuntimeError("Prueba NCNN falló: " + json.dumps(report, ensure_ascii=False))
+    return report
 
 
 class NativeDetector:
