@@ -146,9 +146,10 @@ class Controller:
                 "metrics": {"frames_processed": 0}, "last_error": None}
             if self.activity:
                 state = {**state, "state": self.activity, "worker_alive": False, "source_status": "testing"}
-            return {**state, "configured": self.configured, "settings": asdict(self.settings),
-                "instrumentation": self.monitor.snapshot(), "events": self.events.snapshot(),
-                "camera_test": self.last_camera_test}
+            payload = {**state, "configured": self.configured, "settings": asdict(self.settings),
+                       "events": self.events.snapshot(), "camera_test": self.last_camera_test}
+        payload["instrumentation"] = self.monitor.snapshot()
+        return payload
 
     def stop(self):
         with self.lock:

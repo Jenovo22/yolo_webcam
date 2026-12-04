@@ -227,6 +227,44 @@ class ProductTests(unittest.TestCase):
         self.assertIsNone(result["process_rss_bytes"])
         self.assertIn("network", result["unavailable"])
 
+    def test_monitor_caches_snapshot_within_window(self):
+        calls = 0
+        def sample():
+            nonlocal calls
+            calls += 1
+            return {"count": calls}
+        cached = Monitor(Path("/definitely-absent-proc"), cache_seconds=5.0)
+        cached._sample = sample
+        first = cached.snapshot()
+        first["count"] = 99
+        second = cached.snapshot()
+        self.assertEqual(calls, 1)
+        self.assertEqual(second["count"], 1)
+
+        uncached = Monitor(Path("/definitely-absent-proc"), cache_seconds=0)
+        uncached._sample = sample
+        self.assertEqual(uncached.snapshot()["count"], 2)
+        self.assertEqual(uncached.snapshot()["count"], 3)
+
+    def test_controller_status_samples_monitor_outside_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            controller = Controller(ConfigStore(Path(directory) / "state"))
+            acquired = []
+            def probe_lock():
+                def check():
+                    got = controller.lock.acquire(blocking=False)
+                    acquired.append(got)
+                    if got:
+                        controller.lock.release()
+                thread = threading.Thread(target=check)
+                thread.start()
+                thread.join(timeout=1)
+                return {"ok": True}
+            controller.monitor.snapshot = probe_lock
+            status = controller.status()
+            self.assertEqual(acquired, [True])
+            self.assertEqual(status["instrumentation"], {"ok": True})
+
 
 if __name__ == "__main__":
     unittest.main()

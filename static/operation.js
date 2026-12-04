@@ -4,7 +4,7 @@ const el = id => document.getElementById(id);
 const notifications = window.CamAlerts.mount();
 const stateLabels = {needs_setup:'Configuración inicial',starting:'Iniciando',running:'Procesando',reconnecting:'Reconectando cámara',completed:'Vídeo finalizado',error:'Error',stopped:'Detenido',testing_camera:'Probando cámara'};
 let populated = false, busy = false, streamKey = null, sequence = null, retryAt = 0;
-let latestSignal = null, recentEvents = [], manualImageKey = null, detecting = false;
+let latestSignal = null, recentEvents = [], manualImageKey = null, detecting = false, statusFailures = 0;
 function list(id, items, fallback) { el(id).replaceChildren(); for (const text of items.length ? items : [fallback]) { const li=document.createElement('li');li.textContent=text;el(id).append(li); } }
 function detectionText(d, timestamp) {return (d.label==='knife'?'Cuchillo':d.label==='pistol'?'Pistola':String(d.label))+' · '+(d.confidence*100).toFixed(1)+'% · '+new Date(timestamp).toLocaleTimeString('es')+' · xyxy ['+(Array.isArray(d.xyxy)?d.xyxy.map(n=>Number(n).toFixed(1)).join(', '):'sin dato')+']';}
 function showEvents(items) {recentEvents=items.slice(0,8);list('events',recentEvents.map(e=>new Date(e.time).toLocaleString('es')+' · '+e.kind+' · '+e.message+(e.detections?' · '+e.detections.map(d=>d.label+' '+Math.round(d.confidence*100)+'%').join(', '):'')),'Sin eventos.');}
@@ -49,11 +49,12 @@ function showManual(data){
   el('processing').textContent=job.inference_ms??'—';el('latency').textContent=job.total_ms??'—';
 }
 async function update() {
-  const controller = new AbortController(), timeout=setTimeout(()=>controller.abort(),5000);
+  const controller = new AbortController(), timeout=setTimeout(()=>controller.abort(),15000);
   try {
     const response=await fetch('/status',{signal:controller.signal,cache:'no-store'});
     if(!response.ok)throw Error('Estado HTTP '+response.status);
     const data=await response.json(), m=data.metrics||{};
+    statusFailures=0;
     el('state').textContent=stateLabels[data.state]||data.state;el('state').dataset.state=data.state;
     el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'');
     el('error').textContent=data.last_error||'';
@@ -62,7 +63,7 @@ async function update() {
     el('cpu').textContent=Number.isFinite(instrument.process_cpu_percent_one_core)?instrument.process_cpu_percent_one_core.toFixed(1):'—';
     el('rss').textContent=Number.isFinite(instrument.process_rss_bytes)?(instrument.process_rss_bytes/1048576).toFixed(1):'—';
     if(!populated&&el('configuration')){for(const[key,value]of Object.entries(data.settings)){const input=el('configuration').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=value;else input.value=value;}}populated=true;el('setup').open=!data.configured;}
-    const fresh=Date.now()-Date.parse(data.last_frame_at||'')<10000;
+    const fresh=Date.now()-Date.parse(data.last_frame_at||'')<20000;
     const key=data.runtime_id||JSON.stringify(data.settings);
     if(data.state==='running'&&fresh&&data.sequence>0){
       if(sequence!==null&&data.sequence<sequence)stopVideo('Procesamiento reiniciado.');
@@ -76,8 +77,17 @@ async function update() {
     el('instrumentation').textContent=JSON.stringify(data.instrumentation,null,2);
     showEvents(data.events||[]);
     notifications.update(data);
-  }catch(error){el('state').textContent='Sin conexión';el('state').dataset.state='offline';el('worker-status').textContent='Telemetría no disponible; consulte el canal de alertas.';el('error').textContent=error.message;for(const id of ['fps','processing','latency','frames','cpu','rss'])el(id).textContent='—';stopVideo('No se puede confirmar una imagen actual.');notifications.unavailable();}
-  finally{clearTimeout(timeout);setTimeout(update,1500);}
+  }catch(error){
+    statusFailures+=1;
+    const message=error.name==='AbortError'?'Tiempo de espera agotado consultando el estado.':error.message;
+    if(statusFailures<3&&streamKey){
+      el('worker-status').textContent='Telemetría demorada ('+statusFailures+'/3); manteniendo vista previa…';
+      el('error').textContent='';
+    }else{
+      el('state').textContent='Sin conexión';el('state').dataset.state='offline';el('worker-status').textContent='Telemetría no disponible; consulte el canal de alertas.';el('error').textContent=message;for(const id of ['fps','processing','latency','frames','cpu','rss'])el(id).textContent='—';stopVideo('No se puede confirmar una imagen actual.');notifications.unavailable();
+    }
+  }
+  finally{clearTimeout(timeout);setTimeout(update,2500);}
 }
 async function mutate(path,body){
   if(busy)return null;busy=true;

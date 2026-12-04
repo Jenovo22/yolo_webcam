@@ -8,12 +8,19 @@ from pathlib import Path
 
 
 class Monitor:
-    def __init__(self, proc=Path("/proc")):
+    def __init__(self, proc=Path("/proc"), cache_seconds=5.0):
         self.proc, self.previous, self.lock = proc, None, threading.Lock()
+        self.cache_seconds = cache_seconds
+        self._cached, self._cached_at = None, float("-inf")
 
     def snapshot(self):
         with self.lock:
-            return self._sample()
+            now = time.monotonic()
+            if self._cached is not None and self.cache_seconds > 0 and now - self._cached_at < self.cache_seconds:
+                return dict(self._cached)
+            sample = self._sample()
+            self._cached, self._cached_at = sample, now
+            return dict(sample)
 
     def _sample(self):
         result = {"process_cpu_percent_one_core": None, "process_rss_bytes": None,
