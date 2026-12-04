@@ -6,6 +6,7 @@ Para operar el prototipo, comenzar por el [manual de usuario](user_manual.md#ini
 |---|---|
 | [Manual de usuario y desarrollo](user_manual.md) | Inicio rápido, selección/prueba de fuente, audio, errores, bring-up/reset, servicio, diagnóstico y evaluación |
 | [Optimización para Lichee RV Dock D1](lichee_optimization.md) | Perfil CPU optativo, benchmark, comprobación INT8 y límites de hardware |
+| [Detección manual de capturas](manual_detection.md) | Vista previa limpia, botón de análisis, tiempos y resultado separado; perfil manual para la Lichee |
 | [Descripción del sistema](system_description.md) | Propósito, funcionamiento y límites conocidos |
 | [Arquitectura](architecture.md) | Módulos, flujo de vídeo/eventos y responsabilidades |
 | [Requisitos](requirements.md) | Criterios de aceptación de la implementación |

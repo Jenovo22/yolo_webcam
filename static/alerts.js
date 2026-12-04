@@ -67,7 +67,7 @@
       if(!event.replayed) {
         if(event.kind==='detection' || event.kind==='detection_clear') {
           current={detections:event.detections||[],time:event.time,runtime_id:event.runtime_id,frame_sequence:event.frame_sequence};
-          render(current.detections,current.time);
+          render(current.detections,event.captured_at||current.time,event.detection_mode==='manual'?'Captura analizada · ':'');
           current={...current,runtime_id:event.runtime_id,frame_sequence:event.frame_sequence};
         } else if(event.kind==='runtime_state' && ['error','stopped','reconnecting','completed'].includes(event.state) || ['factory_reset','configuration','camera_test'].includes(event.kind)) {
           current=null;banner.dataset.alert='false';text.textContent='Procesamiento actualizado; consulte el estado del worker.';
@@ -106,6 +106,12 @@
         const fresh=data.state==='running' && Date.now()-Date.parse(data.last_frame_at||'')<10000;
         // Do not overwrite an earlier SSE inference signal with a pre-JPEG snapshot.
         if(current && current.runtime_id===data.runtime_id && Number(data.sequence)<current.frame_sequence) return;
+        if(data.settings&&data.settings.detection_mode==='manual'){
+          const job=data.manual||{};
+          if(job.state==='completed'){render(Array.isArray(job.detections)?job.detections:[],job.captured_at,'Captura analizada · ');if(!job.detections||!job.detections.length)text.textContent='Captura analizada sin detecciones; no describe el vídeo actual.';}
+          else{banner.dataset.alert='false';text.textContent=job.busy?'Analizando una captura; la vista previa no se analiza.':'Modo manual: pulse Detectar ahora. La vista previa no se analiza.';current=null;}
+          return;
+        }
         if(fresh)render(Array.isArray(data.detections)?data.detections:[],data.last_frame_at);
         else if(!current || !live){banner.dataset.alert='false';text.textContent='Sin lectura activa del detector.';current=null;}
       },

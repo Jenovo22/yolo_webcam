@@ -142,6 +142,10 @@ class Pipeline:
         self.metrics = {"fps": 0.0, "processing_ms": 0.0, "latency_ms": 0.0, "frames_processed": 0}
         self.dimensions, self.last_frame_at = None, None
         self.backend_info = {"name": "pending"}
+        self.manual_session = None
+        if self.settings.detection_mode == "manual":
+            from manual_pipeline import ManualSession
+            self.manual_session = ManualSession(self)
 
     def start(self):
         with self.condition:
@@ -152,13 +156,19 @@ class Pipeline:
             self.thread.start()
 
     def stop(self, timeout=5.0):
+        started = time.monotonic()
         self.stop_event.set()
+        if self.manual_session is not None:
+            self.manual_session.cancel()
         with self.condition:
             self.condition.notify_all()
         if self.thread is not None:
             self.thread.join(timeout)
-            return not self.thread.is_alive()
-        return True
+            capture_stopped = not self.thread.is_alive()
+        else:
+            capture_stopped = True
+        job_stopped = self.manual_session.join(timeout-(time.monotonic()-started)) if self.manual_session else True
+        return capture_stopped and job_stopped
 
     def status(self):
         with self.condition:
@@ -166,6 +176,8 @@ class Pipeline:
                 "runtime_id": self.runtime_id, "worker_alive": bool(self.thread and self.thread.is_alive()),
                 "source_status": self.source_status, "backend": dict(self.backend_info),
                 "detections": list(self.detections), "metrics": dict(self.metrics),
+                "detection_mode": self.settings.detection_mode,
+                "manual": self.manual_session.status() if self.manual_session else None,
                 "dimensions": self.dimensions, "last_frame_at": self.last_frame_at,
                 "source": {"kind": self.settings.source_kind, "value": self.settings.source}}
 
@@ -188,7 +200,17 @@ class Pipeline:
             self.events.add("runtime_state", "Estado del procesamiento: " + state,
                             state=state, error=error, runtime_id=self.runtime_id)
 
+    def request_detection(self):
+        if self.manual_session is None:
+            raise RuntimeError("Seleccione modo manual antes de solicitar una captura.")
+        return self.manual_session.request()
+
+    def detection_result(self, job_id):
+        return self.manual_session.result(job_id) if self.manual_session else None
+
     def _run(self):
+        if self.manual_session is not None:
+            return self.manual_session.run()
         source = None
         try:
             detector = self.detector_factory(self.settings)

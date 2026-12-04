@@ -34,6 +34,7 @@ class Settings:
     jpeg_quality: int = 75
     loop_video: bool = False
     inference_threads: int = 0
+    detection_mode: str = "continuous"
 
     @classmethod
     def parse(cls, values):
@@ -42,6 +43,8 @@ class Settings:
         if set(values) - {f.name for f in fields(cls)}:
             raise ValueError("La configuración contiene campos desconocidos.")
         result = cls(**values)
+        if not isinstance(result.detection_mode, str) or result.detection_mode not in {"continuous", "manual"}:
+            raise ValueError("detection_mode debe ser continuous o manual.")
         if not isinstance(result.source_kind, str) or result.source_kind not in {"camera", "video"}:
             raise ValueError("source_kind debe ser camera o video.")
         for name in ("source", "model_path"):

@@ -5,7 +5,7 @@
 <p id="worker-status" class="worker-state" role="status">Consultando worker y fuente…</p>
 <div class="operation-grid">
   <section class="panel video-panel" aria-labelledby="video-heading">
-    <div class="panel-heading"><h2 id="video-heading">Vista de la fuente</h2><span class="live-label">MJPEG · YOLO</span></div>
+    <div class="panel-heading"><h2 id="video-heading">Vista de la fuente</h2><span id="video-mode-label" class="live-label">MJPEG · YOLO</span></div>
     <div class="video-stage"><p id="placeholder">Complete la configuración inicial para empezar.</p><img id="video" alt="Cámara con cajas, clases y confianza anotadas por el modelo"></div>
     <p id="error" class="error-text" role="alert"></p><p id="frame-info" class="muted compact"></p>
   </section>
@@ -17,14 +17,22 @@
       <button id="sound-toggle" type="button" class="button primary" aria-pressed="false">Activar sonido</button>
       <small>Sonido opcional, sin destellos. Máximo un tono cada 15 segundos; solo se cuenta cuando se programa el tono.</small>
     </section>
-    <section class="panel"><h2>Detecciones actuales</h2><ul id="detections" class="data-list"><li>Sin lectura actual.</li></ul><p class="muted compact">La lista y el vídeo pueden corresponder a fotogramas cercanos. Confianza no equivale a precisión validada.</p></section>
+    <section class="panel"><h2 id="detections-heading">Detecciones actuales</h2><ul id="detections" class="data-list"><li>Sin lectura actual.</li></ul><p id="detections-note" class="muted compact">La lista y el vídeo pueden corresponder a fotogramas cercanos. Confianza no equivale a precisión validada.</p></section>
   </aside>
 </div>
+<section id="manual-panel" class="panel manual-panel" hidden aria-labelledby="manual-heading">
+  <div class="panel-heading"><div><p class="eyebrow">ANÁLISIS A PETICIÓN</p><h2 id="manual-heading">Captura analizada</h2></div>{% if local_setup %}<button id="detect-now" type="button" class="button primary" disabled>Detectar ahora</button>{% endif %}</div>
+  <p>La vista previa muestra la cámara sin analizar. Detectar ahora toma una copia y analiza solo esa imagen; las cajas no se superponen al vídeo en vivo.</p>
+  <p id="manual-status" role="status">Esperando una solicitud.</p>
+  <p id="manual-time" class="muted compact"></p>
+  <img id="manual-result" class="manual-result" alt="Resultado de una captura puntual; no corresponde al vídeo actual" hidden>
+  <ul id="manual-detections" class="data-list"><li>Sin captura analizada.</li></ul>
+</section>
 <section class="metric-strip" aria-label="Métricas del proceso">
-  <div><span>FPS instantáneos</span><strong id="fps">—</strong></div>
-  <div><span>Inferencia + anotación</span><strong id="processing">—</strong><small>ms</small></div>
-  <div><span>Procesamiento + JPEG</span><strong id="latency">—</strong><small>ms</small></div>
-  <div><span>Fotogramas procesados</span><strong id="frames">—</strong></div>
+  <div><span id="fps-label">FPS instantáneos</span><strong id="fps">—</strong></div>
+  <div><span id="processing-label">Inferencia + anotación</span><strong id="processing">—</strong><small>ms</small></div>
+  <div><span id="latency-label">Procesamiento + JPEG</span><strong id="latency">—</strong><small>ms</small></div>
+  <div><span id="frames-label">Fotogramas procesados</span><strong id="frames">—</strong></div>
   <div><span>CPU del proceso</span><strong id="cpu">—</strong><small>% de un núcleo</small></div>
   <div><span>Memoria RSS</span><strong id="rss">—</strong><small>MiB</small></div>
 </section>
@@ -42,6 +50,7 @@
 <div><label for="source_kind">Tipo de fuente</label><select id="source_kind" name="source_kind"><option value="camera">Cámara USB</option><option value="video">Archivo de vídeo local</option></select></div>
 <div><label for="source">Índice o ruta local</label><input id="source" name="source" required placeholder="0, /dev/video0 o /ruta/video.mp4"></div>
 <div class="full"><label for="model_path">Archivo local del modelo</label><input id="model_path" name="model_path" required></div>
+<div class="full"><label for="detection_mode">Modo de detección</label><select id="detection_mode" name="detection_mode"><option value="continuous">Continuo: analizar cada fotograma</option><option value="manual">Manual: vista previa y botón Detectar ahora</option></select><p class="muted compact">En manual, 416 ofrece más detalle que 160; 640 puede tardar más. Ningún tamaño garantiza precisión.</p></div>
 <div><label for="confidence">Confianza mínima</label><input id="confidence" name="confidence" type="number" min="0" max="1" step="0.01" required></div>
 <div><label for="image_size">Tamaño de inferencia</label><input id="image_size" name="image_size" type="number" min="32" max="2048" required></div>
 <div><label for="width">Ancho solicitado</label><input id="width" name="width" type="number" min="16" max="4096" required></div>

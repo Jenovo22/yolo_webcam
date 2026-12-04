@@ -128,6 +128,18 @@ class Controller:
                                 device=result.get("device"), ok=result.get("ok"), restore_error=restore_error)
             return result
 
+    def detect(self, values):
+        if values != {}:
+            raise ValueError("La solicitud de captura debe ser un objeto vacío.")
+        with self.operation(), self.lock:
+            if self.runtime is None:
+                raise RuntimeError("Complete la configuración antes de detectar.")
+            return self.runtime.request_detection()
+
+    def detection_result(self, job_id):
+        with self.lock:
+            return self.runtime.detection_result(job_id) if self.runtime is not None else None
+
     def status(self):
         with self.lock:
             state = self.runtime.status() if self.runtime is not None else {"state": "needs_setup", "detections": [],
@@ -237,6 +249,24 @@ def create_app(store=None, pipeline_factory=Pipeline, host=None, probe_runner=No
             return jsonify(error=str(exc)), 400
         except (RuntimeError, OSError) as exc:
             return jsonify(error=str(exc)), 409
+
+    @app.post("/detect")
+    def detect():
+        try:
+            return jsonify(controller.detect(request.get_json())), 202
+        except (ValueError, TypeError) as exc:
+            return jsonify(error=str(exc)), 400
+        except (RuntimeError, OSError) as exc:
+            return jsonify(error=str(exc)), 409
+
+    @app.get("/detection-result.jpg")
+    def detection_result():
+        if set(request.args) != {"id"}:
+            abort(404)
+        jpeg = controller.detection_result(request.args["id"])
+        if jpeg is None:
+            abort(404)
+        return Response(jpeg, mimetype="image/jpeg")
 
     @app.post("/configure")
     def configure():

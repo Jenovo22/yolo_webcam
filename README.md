@@ -4,6 +4,8 @@ Aplicación de detección local desarrollada inicialmente en PC Linux y posterio
 
 El equipo está integrado por Jerónimo Novoa (modelo y lógica/pipeline), Sergio Gil (plataforma Linux embebida e instrumentación) y Sebastián Torres (interfaz y carcasa). El equipo confirma que Sebastián diseñó y materializó físicamente la carcasa; las fotografías están pendientes de incorporación. El video permanece **En elaboración — pendiente de publicación e incorporación del enlace**.
 
+Para vista previa con análisis únicamente al pulsar **Detectar ahora**, ver [detección manual de capturas](docs/manual_detection.md). Este modo carga YOLO al solicitarlo y separa el resultado del vídeo en vivo.
+
 ## Preparación y ejecución
 
 El entorno local utilizado es `.venv` con Python 3.12; otras versiones pueden servir si son compatibles con las dependencias. Para PC Linux con inferencia en CPU, instalar primero PyTorch y Torchvision desde el índice oficial CPU y después el resto de dependencias:

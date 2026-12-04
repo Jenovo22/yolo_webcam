@@ -4,7 +4,7 @@ const el = id => document.getElementById(id);
 const notifications = window.CamAlerts.mount();
 const stateLabels = {needs_setup:'Configuración inicial',starting:'Iniciando',running:'Procesando',reconnecting:'Reconectando cámara',completed:'Vídeo finalizado',error:'Error',stopped:'Detenido',testing_camera:'Probando cámara'};
 let populated = false, busy = false, streamKey = null, sequence = null, retryAt = 0;
-let latestSignal = null, recentEvents = [];
+let latestSignal = null, recentEvents = [], manualImageKey = null, detecting = false;
 function list(id, items, fallback) { el(id).replaceChildren(); for (const text of items.length ? items : [fallback]) { const li=document.createElement('li');li.textContent=text;el(id).append(li); } }
 function detectionText(d, timestamp) {return (d.label==='knife'?'Cuchillo':d.label==='pistol'?'Pistola':String(d.label))+' · '+(d.confidence*100).toFixed(1)+'% · '+new Date(timestamp).toLocaleTimeString('es')+' · xyxy ['+(Array.isArray(d.xyxy)?d.xyxy.map(n=>Number(n).toFixed(1)).join(', '):'sin dato')+']';}
 function showEvents(items) {recentEvents=items.slice(0,8);list('events',recentEvents.map(e=>new Date(e.time).toLocaleString('es')+' · '+e.kind+' · '+e.message+(e.detections?' · '+e.detections.map(d=>d.label+' '+Math.round(d.confidence*100)+'%').join(', '):'')),'Sin eventos.');}
@@ -15,13 +15,39 @@ window.addEventListener('camera-signal',event=>{
   if(signal.replayed)return;
   if(signal.kind==='detection'||signal.kind==='detection_clear'){
     latestSignal=signal;
-    list('detections',(signal.detections||[]).map(d=>detectionText(d,signal.time)),'Sin detecciones actuales.');
+    list('detections',(signal.detections||[]).map(d=>detectionText(d,signal.captured_at||signal.time)),'Sin detecciones actuales.');
   }else if(['runtime_state','factory_reset','configuration','camera_test'].includes(signal.kind)){
     latestSignal=null;list('detections',[],'Consulte el estado actualizado de la fuente.');
   }
 });
 function stopVideo(message) { streamKey=null;el('video').removeAttribute('src');el('video').style.display='none';el('placeholder').hidden=false;el('placeholder').textContent=message; }
 el('video').addEventListener('error', () => { if (!streamKey) return;stopVideo('Vídeo temporalmente no disponible; reintentando.');retryAt=Date.now()+3000; });
+function showManual(data){
+  const manual=data.settings&&data.settings.detection_mode==='manual', job=data.manual||{};
+  el('manual-panel').hidden=!manual;
+  el('video-mode-label').textContent=manual?'VISTA PREVIA · SIN ANÁLISIS':'MJPEG · YOLO';
+  el('fps-label').textContent=manual?'FPS vista previa':'FPS instantáneos';
+  el('processing-label').textContent=manual?'Análisis de captura':'Inferencia + anotación';
+  el('latency-label').textContent=manual?'Total de la solicitud':'Procesamiento + JPEG';
+  el('frames-label').textContent=manual?'Fotogramas de vista previa':'Fotogramas procesados';
+  el('detections-heading').textContent=manual?'Última captura analizada':'Detecciones actuales';
+  el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'La lista y el vídeo pueden corresponder a fotogramas cercanos. Confianza no equivale a precisión validada.';
+  if(el('detect-now'))el('detect-now').disabled=!manual||detecting||job.busy||data.state!=='running';
+  if(!manual){el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;return;}
+  const labels={idle:'Pulse Detectar ahora para analizar una captura.',loading:'Cargando modelo por primera vez. La vista previa continúa; puede tardar.',processing:'Analizando la captura. Espere; no se encolan solicitudes.',completed:'Análisis terminado.',error:'Error al analizar: '+(job.error||'sin detalle'),cancelled:'Análisis cancelado o procesamiento detenido.'};
+  el('manual-status').textContent=labels[job.state]||'Esperando una captura.';
+  el('manual-time').textContent=job.captured_at?'Capturada: '+new Date(job.captured_at).toLocaleString('es')+' · Solicitud: '+String(job.id||'')+(job.inference_ms!==null&&job.inference_ms!==undefined?' · Análisis: '+job.inference_ms+' ms':'')+(job.total_ms!==null&&job.total_ms!==undefined?' · Total (incluye carga inicial): '+job.total_ms+' ms':''):'';
+  const completed=job.state==='completed'&&job.id;
+  if(completed){
+    const key=String(data.runtime_id)+':'+job.id;
+    if(key!==manualImageKey){manualImageKey=key;el('manual-result').src='/detection-result.jpg?id='+encodeURIComponent(job.id);}
+    el('manual-result').hidden=false;
+  }else{manualImageKey=null;el('manual-result').hidden=true;el('manual-result').removeAttribute('src');}
+  const detections=completed&&Array.isArray(job.detections)?job.detections:[];
+  list('manual-detections',detections.map(d=>detectionText(d,job.captured_at)),completed?'Sin detecciones en esta captura.':'Sin resultado de la solicitud actual.');
+  list('detections',detections.map(d=>detectionText(d,job.captured_at)),completed?'Sin detecciones en esta captura.':'No hay una captura analizada disponible.');
+  el('processing').textContent=job.inference_ms??'—';el('latency').textContent=job.total_ms??'—';
+}
 async function update() {
   const controller = new AbortController(), timeout=setTimeout(()=>controller.abort(),5000);
   try {
@@ -46,6 +72,7 @@ async function update() {
     el('frame-info').textContent=data.last_frame_at?'Último fotograma: '+new Date(data.last_frame_at).toLocaleString('es')+' · '+(data.dimensions?data.dimensions.width+' × '+data.dimensions.height:'sin dimensiones'):'';
     const current=data.state==='running'&&fresh&&Array.isArray(data.detections)?data.detections:[];
     if(!latestSignal||latestSignal.runtime_id!==data.runtime_id||Number(data.sequence)>=latestSignal.frame_sequence)list('detections',current.map(d=>detectionText(d,data.last_frame_at)),'Sin detecciones actuales.');
+    showManual(data);
     el('instrumentation').textContent=JSON.stringify(data.instrumentation,null,2);
     showEvents(data.events||[]);
     notifications.update(data);
@@ -65,7 +92,7 @@ async function mutate(path,body){
     }
     if(!response.ok)throw Error(data.error||'No se completó la operación');
     el('notice').textContent=path==='/camera-test'?'Prueba finalizada; pulse Guardar solo si desea cambiar la fuente.':'Operación completada.';
-    if(path!=='/camera-test'){populated=false;stopVideo('Actualizando procesamiento.');}
+    if(path!=='/camera-test'&&path!=='/detect'){populated=false;stopVideo('Actualizando procesamiento.');}
     return data;
   }catch(error){el('notice').textContent=error.name==='AbortError'?'La operación tardó demasiado. Consulte el estado antes de reintentar.':error.message;return null;}
   finally{clearTimeout(timeout);busy=false;for(const button of document.querySelectorAll('#setup button'))button.disabled=false;}
@@ -81,6 +108,13 @@ async function cameras(){
 }
 if(el('configuration')){
   el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;mutate('/configure',body);});
+  if(el('detect-now'))el('detect-now').addEventListener('click',async()=>{
+    if(detecting)return;detecting=true;el('detect-now').disabled=true;
+    el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;
+    el('manual-status').textContent='Solicitando una captura para análisis…';
+    try{const result=await mutate('/detect',{});if(!result)el('manual-status').textContent='No se aceptó la solicitud; consulte el aviso y el estado.';}
+    finally{detecting=false;}
+  });
   el('camera-choice').addEventListener('change',event=>{if(event.target.value){el('source').value=event.target.value;el('source_kind').value='camera';}});
   el('refresh-cameras').addEventListener('click',cameras);
   el('probe-camera').addEventListener('click',()=>{if(el('source_kind').value!=='camera'){el('notice').textContent='Seleccione Cámara USB para probar un dispositivo.';return;}mutate('/camera-test',{source:el('source').value,width:Number(el('width').value),height:Number(el('height').value)});});
