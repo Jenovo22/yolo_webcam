@@ -1,0 +1,103 @@
+# Runtime C++ nativo
+
+## Qué ejecuta el servicio
+
+El proceso de operación es linux_cam_daemon, escrito en C++17. Carga los modelos ncnn directamente desde sus archivos param/bin; Flask, Ultralytics y PyTorch no forman parte del runtime de cámara. Las herramientas offline de entrenamiento, exportación, calibración y evaluación pueden seguir usando Python.
+
+El default es models/best_map_ncnn_320, FP32 320 × 320 y un hilo. El runtime acepta FP16 cuando el build ncnn anuncia un backend compatible; el build RISC-V scalar actual tiene NCNN_ZFH=OFF y lo rechaza. Acepta INT8 solo si el build incluye NCNN_INT8 y el manifest cumple la validación de calibración. No se cambia el default FP32. No se afirma precisión validada ni rendimiento en Lichee. La cámara objetivo es USB/V4L2. Los archivos de vídeo locales no están implementados: source_kind=video devuelve HTTP 422.
+
+## Compilar y ejecutar en PC Linux
+
+Se necesita un compilador C++17 y una instalación de ncnn que CMake pueda encontrar. Si el árbol de build del host ya está configurado:
+
+~~~bash
+cmake --build .runtime/native-build/bridge-host -j2
+./.runtime/native-build/bridge-host/linux_cam_daemon serve \
+  --root "$PWD" \
+  --model-dir "$PWD/models/best_map_ncnn_320" \
+  --host 127.0.0.1 --port 3001
+~~~
+
+También se puede ejecutar native/run_daemon.sh; por defecto selecciona un binario que pase su prueba aislada de ncnn. Para una sesión sintética en PC se admite --synthetic; eso sirve para verificar el contrato de software y no sustituye una prueba con webcam.
+
+Abra http://127.0.0.1:3001. Si no existe configuración guardada, aparece bring-up sin abrir la cámara ni cargar el modelo. Seleccione una cámara USB, pruébela y pulse «Guardar e iniciar».
+
+La captura publica una vista previa JPEG limpia en su propio hilo. En modo manual, «Detectar ahora» toma el fotograma más reciente, carga el modelo al primer uso y publica el resultado anotado con un ID; IDs anteriores devuelven 404. En modo continuo, un worker independiente consume una sola ranura del fotograma más reciente. Si la inferencia tarda, reemplaza la entrada pendiente con el último frame y descarta los antiguos; no crea una cola atrasada ni dibuja cajas anteriores sobre el preview.
+
+fps controla captura/vista previa e inference_fps limita el inicio de inferencias continuas. El dashboard y /status separan preview_fps, captured_fps (se conserva fps para clientes antiguos) e inference_fps, que es el rendimiento real medido. /status informa también estado de worker, frame y fecha de la última inferencia, si corresponde al frame de preview actual, latencia de inferencia y si el modelo se cargó. Una configuración v1 antigua sin inference_fps hereda su fps; una configuración nueva parte de 5/5 FPS. En modo manual, inference_fps no aplica.
+
+## Persistencia y seguridad
+
+La configuración de versión 1 se guarda de forma atómica en .runtime/config.json, o en APP_STATE_DIR / --state-dir si se especifica. Factory reset guarda los valores predeterminados con configured=false, detiene y une los workers y conserva los modelos y medios.
+
+La escucha predeterminada es loopback. Las operaciones de configuración requieren el token aleatorio de la página y una conexión local. Si se enlaza a una dirección no loopback, deben definirse DASHBOARD_USERNAME y DASHBOARD_PASSWORD; el acceso externo usa HTTP Basic y las mutaciones permanecen bloqueadas. Basic Auth sobre HTTP no cifra el tráfico.
+
+/cameras enumera nodos y nombres mediante sysfs sin abrir /dev/video*. «Probar cámara» pausa al worker, obtiene una captura y trata de restaurar la configuración anterior. El reset no elimina la carpeta de modelos ni los vídeos.
+
+## Target y probes en Lichee RV Dock
+
+El build escalar RISC-V requiere el toolchain Linux glibc de Xuantie en RISCV_ROOT_PATH y el árbol de build .runtime/native-build/bridge-riscv64-scalar. El target scalar se compiló en el PC con el toolchain local extraído en .runtime/native-build/toolchain/Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.2.0:
+
+~~~bash
+RISCV_ROOT_PATH="$PWD/.runtime/native-build/toolchain/Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.2.0" \
+  cmake --build .runtime/native-build/bridge-riscv64-scalar -j2
+~~~
+
+Ese binario se compiló en el PC; no se ejecutó en una Lichee. native/run_daemon.sh mantiene por defecto el fallback automático c906 → c906-novec → scalar. Se puede solicitar una variante y el lanzador abortará si el binario falta o el probe falla, sin cambiar a otro target:
+
+~~~bash
+native/run_daemon.sh --target auto
+native/run_daemon.sh --target scalar
+native/run_daemon.sh --target c906-novec
+~~~
+
+Para explorar el soporte del target elegido, ejecute localmente en la placa el probe aislado:
+
+~~~bash
+native/lib/c906/linux_cam_daemon probe-isa \
+  --model-dir "$PWD/models/best_map_ncnn_320"
+native/lib/c906/linux_cam_daemon probe \
+  --model-dir "$PWD/models/best_map_ncnn_320"
+native/lib/c906/linux_cam_daemon benchmark \
+  --model-dir "$PWD/models/best_map_ncnn_320" --runs 10 --warmup 2
+~~~
+
+No interprete que seleccionar o cargar el binario c906 demuestra soporte RVV/XTheadVector. Antes de afirmar soporte vectorial inspeccione isa_probes.xtheadvector.ok y model_probe.ok; con FP16 revise también zfh.ok. Un fallo de ISA/modelo no debe reportarse como aceleración. El C906 ya había terminado previamente con Illegal instruction; no se presume que la prueba actual pase. La compilación y las mediciones en host no prueban captura USB, estabilidad, precisión, ISA RVV 0.7.1, aceleración vectorial ni consumo sostenido en la Lichee.
+
+## Medición pasiva del runtime en el dispositivo
+
+Con el daemon ya iniciado localmente en el dispositivo, ejecute el sampler desde la raíz del repo. No lanza ni detiene procesos, no cambia configuración y solo consulta GET /status, /proc, free -b (con fallback a /proc/meminfo) y sensores térmicos de sysfs. Acepta solo loopback y produce CSV más resumen JSON:
+
+~~~bash
+python3 native/measure_runtime.py \
+  --url http://127.0.0.1:3001 \
+  --duration 180 --interval 1 \
+  --output-dir .runtime/measurements
+~~~
+
+Si hay más de un daemon y la autodetección no puede elegir uno, indique su PID:
+
+~~~bash
+python3 native/measure_runtime.py --pid 1234 --duration 180 --interval 1
+~~~
+
+El resumen agrega mínimo, media, p95 y máximo para FPS, tiempo y latencia de inferencia, CPU de un núcleo, RSS, RAM disponible y temperatura. Describe únicamente esa ejecución y esa máquina; no se ha generado aquí una medición de Lichee.
+
+## Comparación local FP32/FP16 o FP32/INT8
+
+El runner verifica dimensiones 320 × 320, hashes de los archivos ncnn y que ambos manifests compartan source_pt_sha256 antes de ejecutar el binario C++ existente. El benchmark sintético negro sirve solo para tiempo/RSS y acuerdo entre salidas. Precisión/recall requiere --images con imágenes y --labels con etiquetas YOLO correspondientes:
+
+~~~bash
+python3 native/compare_models.py \
+  --model-dir-fp32 models/best_map_ncnn_320 \
+  --model-dir-candidate models/best_map_ncnn_320_fp16 \
+  --daemon .runtime/native-build/bridge-host/linux_cam_daemon \
+  --images /ruta/dataset/images --labels /ruta/dataset/labels \
+  --runs 3 --warmup 1 --output .runtime/native-build/ab-fp16.json
+~~~
+
+Sin dataset, omita --images y --labels; entonces se mide un frame negro sintético y no se informan métricas de calidad. Con etiquetas se reporta precisión/recall/F1 a confianza fija e IoU 0,50; no es COCO mAP. El resultado de host no predice la Lichee ni requiere detener o reconfigurar el servicio actual.
+
+En la comparación host ya registrada (40 inferencias medidas, 5 calentamientos, un hilo, frame negro 320×240), FP32 obtuvo mediana 18,10 ms y RSS 68.496 kB; FP16, 18,57 ms y 67.044 kB. En ese host FP16 fue ~2,6 % más lento y redujo el .bin de 12.049.608 a 6.048.328 bytes (~49,8 %). Coinciden en el hash de origen 1bd459…; ambos dieron cero detecciones sobre el frame negro. No es evaluación de exactitud ni resultado de la placa. La comparación numérica sintética contra FP32 tampoco pasó tolerancia estricta para FP16 (error absoluto máx. 0,600708; medio 0,01470), por lo que hace falta un conjunto etiquetado antes de elegirlo.
+
+INT8 queda como optimización secundaria. No hay artefacto calibrado del proyecto: el calibrador requiere al menos 30 imágenes representativas y recomienda 300 o más para estimar rangos de activación; las etiquetas no son necesarias para esa estimación. La evaluación etiquetada sí se necesita para medir calidad. Para calibrar localmente use ncnn_tools.py calibrate como se indica en ncnn_c906.md. No se creó ni se da por probado un modelo INT8.

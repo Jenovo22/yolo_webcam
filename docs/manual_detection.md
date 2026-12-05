@@ -1,14 +1,20 @@
 # Vista previa con detección manual de una captura
 
+> **Guía histórica del backend Python.** El runtime principal ahora es el daemon C++/ncnn. Para usar el dashboard vigente, configuración, límites de FPS separado, soporte de modelos y verificación consulte [manual de usuario](user_manual.md) y [Runtime C++ nativo](native_runtime.md). No siga los comandos Python de esta página para iniciar el daemon C++.
+
 Este modo mantiene la cámara en una vista previa limpia y ejecuta YOLO **solo al
 pulsar Detectar ahora**. El resultado anotado se muestra aparte, con fecha de
 captura, identificador y duración. Sus cajas describen esa imagen puntual, no
 los objetos que aparezcan después en el vídeo.
 
-Se usa el mismo `best.pt` y las librerías ya instaladas. Para la Lichee se inicia
-con **PyTorch**, que ya ejecutó el modelo en la placa; no necesita habilitar la
-biblioteca vectorial que produjo SIGILL. No se cuantiza, cambia ni reentrena el
-modelo para activar este modo.
+Conserva el mismo modelo fuente `best.pt`. En la Lichee, la ruta preferida es el
+backend **NCNN FP32 320×320**, que carga el export `.param/.bin` con una
+biblioteca nativa C++; úsala solo después de que el probe escalar ejecutado en
+la placa devuelva `ok: true`. Esa prueba física sigue pendiente, así que este
+documento no afirma que NCNN ya funcione allí. Consulta la [guía NCNN para la
+Lichee](ncnn_c906.md) para configurar el backend. Si el probe falla o falta una
+biblioteca compatible, usa como fallback PyTorch, que ya ejecutó el modelo en
+la placa. Ninguna ruta cuantiza ni reentrena los pesos fuente.
 
 ## Activar en la Lichee
 
@@ -21,6 +27,24 @@ git pull --ff-only origin main
 source .venv/bin/activate
 python performance.py manual-profile --model "$PWD/best.pt" --apply --app-stopped
 
+python ncnn_tools.py probe --model-dir "$PWD/models/best_map_ncnn_320" \
+  --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so"
+```
+
+Continúa con NCNN solo si ese comando, ejecutado en la Lichee, devuelve
+`"ok": true`:
+
+```bash
+LINUX_CAM_PROFILE=lichee-d1 LINUX_CAM_BACKEND=ncnn \
+NCNN_MODEL_DIR="$PWD/models/best_map_ncnn_320" \
+NCNN_LIBRARY="$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" \
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+MODEL_PATH="$PWD/best.pt" python app.py
+```
+
+Fallback si falla el probe escalar o no está disponible esa biblioteca:
+
+```bash
 env -u LINUX_CAM_PROFILE LINUX_CAM_BACKEND=torch \
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 MODEL_PATH="$PWD/best.pt" python app.py
@@ -28,11 +52,11 @@ MODEL_PATH="$PWD/best.pt" python app.py
 
 El comando de perfil conserva la fuente, confianza y estado de configuración;
 guarda un respaldo exacto de la configuración previa. Selecciona modo manual,
-tamaño de inferencia **416**, captura solicitada 640×480, vista previa limitada a
-5 FPS, JPEG 75 y un hilo. No garantiza que la cámara negocie esas dimensiones ni
-que la placa sostenga 5 FPS. La configuración guardada prevalece sobre valores
-iniciales. Para previsualizar el cambio sin escribir, omitir `--apply
---app-stopped`. Si el estado está en una carpeta personalizada, conservar
+tamaño de inferencia **320×320**, captura solicitada **320×240**, vista previa
+limitada a 5 FPS, JPEG 75 y un hilo. No garantiza que la cámara negocie esas
+dimensiones ni que la placa sostenga 5 FPS. La configuración guardada prevalece
+sobre valores iniciales. Para previsualizar el cambio sin escribir, omitir
+`--apply --app-stopped`. Si el estado está en una carpeta personalizada, conservar
 `APP_STATE_DIR` o añadir `--state-dir /ruta/estado`.
 
 Si no había una configuración válida, el perfil conserva `configured=false`:
@@ -76,9 +100,11 @@ reconexión antes de solicitar una captura reciente.
 
 ## Detalle y precisión
 
-416 conserva más detalle espacial que el perfil rápido 160; puede probarse 640
-cambiando **Tamaño de inferencia** y guardando la configuración. También puede
-aplicarse por CLI con la aplicación detenida:
+320 conserva más detalle espacial que 160. Se puede probar **640×640** cambiando
+**Tamaño de inferencia** y guardando la configuración. Con el backend PyTorch se
+usa el mismo `.pt`; si NCNN está activo, el tamaño debe coincidir con el manifest
+del modelo (el export compatible incluido es `models/best_map_ncnn_640`). También
+puede aplicarse por CLI con la aplicación detenida:
 
 ```bash
 python performance.py manual-profile --model "$PWD/best.pt" \

@@ -1,6 +1,8 @@
 # Descripción del sistema
 
-Linux Cam procesa imágenes y presenta detección local de cuchillos (`knife`) y pistolas (`pistol`). El desarrollo comenzó en PC Linux, con selección del modelo de IA, diseño de arquitectura de procesamiento, interfaz y validación inicial; posteriormente se adaptó/comprobó en una plataforma Lichee y se realizaron pruebas en caliente en ambas plataformas, según confirmación del equipo. La entrada del prototipo es cámara USB V4L2 o vídeo local; la salida comprende MJPEG anotado, detecciones estructuradas y métricas por HTTP. No se conocen el modelo exacto de Lichee, CPU, RAM, OS ni características eléctricas.
+**Runtime actual:** `linux_cam_daemon` en C++ carga directamente ncnn desde `models/best_map_ncnn_320`; el input operativo es cámara USB V4L2. Ofrece preview MJPEG, inferencia manual o continua, eventos y métricas HTTP. Fuente de vídeo local, carga `.pt` e INT8 no están implementados en ese runtime. Las mediciones Python y `.pt` descritas más abajo son evidencia histórica del pipeline anterior, no validación de esta implementación C++.
+
+Linux Cam procesa imágenes para detección local de cuchillos (`knife`) y pistolas (`pistol`). El desarrollo comenzó en PC Linux, con selección del modelo de IA, diseño de arquitectura de procesamiento, interfaz y validación inicial; posteriormente se adaptó/comprobó en una plataforma Lichee y se realizaron pruebas en caliente en ambas plataformas, según confirmación del equipo. No se conocen el modelo exacto de Lichee, CPU, RAM, OS ni características eléctricas.
 
 La configuración persiste en JSON. Un worker único carga el modelo y procesa sin depender del navegador. Los consumidores comparten el último fotograma. Al reconfigurar se detiene el worker antes de reemplazarlo. El reset devuelve a `needs_setup`, conserva pesos y vídeos y borra el historial temporal. Los eventos se limitan a 100, sin registro persistente de imágenes ni acciones físicas.
 

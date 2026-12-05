@@ -6,7 +6,7 @@
 <div class="operation-grid">
   <section class="panel video-panel" aria-labelledby="video-heading">
     <div class="panel-heading"><h2 id="video-heading">Vista de la fuente</h2><span id="video-mode-label" class="live-label">MJPEG · YOLO</span></div>
-    <div class="video-stage"><p id="placeholder">Complete la configuración inicial para empezar.</p><img id="video" alt="Cámara con cajas, clases y confianza anotadas por el modelo"></div>
+  <div class="video-stage"><p id="placeholder">Complete la configuración inicial para empezar.</p><img id="video" alt="Vista previa limpia de la cámara"></div>
     <p id="error" class="error-text" role="alert"></p><p id="frame-info" class="muted compact"></p>
   </section>
   <aside class="signal-column">
@@ -29,9 +29,10 @@
   <ul id="manual-detections" class="data-list"><li>Sin captura analizada.</li></ul>
 </section>
 <section class="metric-strip" aria-label="Métricas del proceso">
-  <div><span id="fps-label">FPS instantáneos</span><strong id="fps">—</strong></div>
-  <div><span id="processing-label">Inferencia + anotación</span><strong id="processing">—</strong><small>ms</small></div>
-  <div><span id="latency-label">Procesamiento + JPEG</span><strong id="latency">—</strong><small>ms</small></div>
+  <div><span id="fps-label">FPS cámara/vista previa</span><strong id="fps">—</strong></div>
+  <div><span>FPS inferencia real</span><strong id="inference-fps">—</strong></div>
+  <div><span id="processing-label">Inferencia</span><strong id="processing">—</strong><small>ms</small></div>
+  <div><span id="latency-label">Captura + JPEG</span><strong id="latency">—</strong><small>ms</small></div>
   <div><span id="frames-label">Fotogramas procesados</span><strong id="frames">—</strong></div>
   <div><span>CPU del proceso</span><strong id="cpu">—</strong><small>% de un núcleo</small></div>
   <div><span>Memoria RSS</span><strong id="rss">—</strong><small>MiB</small></div>
@@ -52,12 +53,13 @@
 <div class="full"><label for="model_path">Archivo local del modelo</label><input id="model_path" name="model_path" required></div>
 <div class="full"><label for="detection_mode">Modo de detección</label><select id="detection_mode" name="detection_mode"><option value="continuous">Continuo: analizar cada fotograma</option><option value="manual">Manual: vista previa y botón Detectar ahora</option></select><p class="muted compact">En manual, 416 ofrece más detalle que 160; 640 puede tardar más. Ningún tamaño garantiza precisión.</p></div>
 <div><label for="confidence">Confianza mínima</label><input id="confidence" name="confidence" type="number" min="0" max="1" step="0.01" required></div>
-<div><label for="image_size">Tamaño de inferencia</label><input id="image_size" name="image_size" type="number" min="32" max="2048" required></div>
+<div><label for="image_size">Tamaño de entrada del modelo (fijo)</label><input id="image_size" name="image_size" type="number" min="320" max="320" required></div>
 <div><label for="width">Ancho solicitado</label><input id="width" name="width" type="number" min="16" max="4096" required></div>
 <div><label for="height">Alto solicitado</label><input id="height" name="height" type="number" min="16" max="4096" required></div>
-<div><label for="fps-input">Límite de procesamiento (FPS)</label><input id="fps-input" name="fps" type="number" min="1" max="60" required></div>
+<div><label for="fps-input">Límite de cámara y vista previa (FPS)</label><input id="fps-input" name="fps" type="number" min="1" max="60" required></div>
+<div><label for="inference-fps-input">Límite de inferencia continua (FPS)</label><input id="inference-fps-input" name="inference_fps" type="number" min="1" max="60" required><p class="muted compact">Se analiza como máximo el fotograma más reciente a este ritmo. El modo manual sigue siendo a petición.</p></div>
 <div><label for="jpeg_quality">Calidad JPEG</label><input id="jpeg_quality" name="jpeg_quality" type="number" min="1" max="100" required></div>
-<div><label for="inference_threads">Hilos (0: automático)</label><input id="inference_threads" name="inference_threads" type="number" min="0" max="64" value="0" required></div>
+<div><label for="inference_threads">Hilos del runtime (fijo: 1)</label><input id="inference_threads" name="inference_threads" type="number" min="1" max="1" value="1" required></div>
 <div class="check-field"><label><input id="loop_video" name="loop_video" type="checkbox"> Repetir vídeo al finalizar</label></div>
 <div class="full actions"><button id="save" type="submit" class="button primary">Guardar e iniciar</button></div>
 </form>

@@ -15,14 +15,24 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def manifest_dimensions(data):
+    size = data.get("input_size")
+    width = data.get("input_width", size)
+    height = data.get("input_height", size)
+    for value in (size, width, height):
+        if type(value) is not int or not 32 <= value <= 2048 or value % 32:
+            raise ValueError("Dimensiones NCNN deben ser múltiplos de 32 entre 32 y 2048.")
+    if size != max(width, height):
+        raise ValueError("input_size debe coincidir con max(input_width, input_height).")
+    return width, height
+
+
 def load_manifest(directory):
     directory = Path(directory).expanduser().resolve()
     data = json.loads((directory / "manifest.json").read_text())
     if data.get("version") != 1 or data.get("format") != "yolov8-decoded-ncnn":
         raise ValueError("Manifest NCNN no compatible; exporte con ncnn_tools.py.")
-    size = data.get("input_size")
-    if type(size) is not int or not 32 <= size <= 2048 or size % 32:
-        raise ValueError("input_size debe ser múltiplo de 32 entre 32 y 2048.")
+    manifest_dimensions(data)
     if data.get("names") != ["knife", "pistol"] or data.get("precision") not in {"fp32", "fp16", "int8"}:
         raise ValueError("Manifest debe declarar knife/pistol y precisión conocida.")
     for key in ("param", "bin"):
@@ -39,21 +49,27 @@ def load_manifest(directory):
 
 
 def preprocess(frame, size):
-    """Ultralytics-compatible fixed square letterbox, RGB CHW [0,1]."""
+    """Ultralytics-compatible fixed square or rectangular letterbox, RGB CHW [0,1]."""
     import cv2
     import numpy as np
+    if isinstance(size, (tuple, list)):
+        if len(size) != 2:
+            raise ValueError("Tamaño objetivo debe ser entero o (width, height).")
+        target_w, target_h = int(size[0]), int(size[1])
+    else:
+        target_w = target_h = int(size)
     if frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8:
         raise ValueError("Se requiere imagen BGR uint8 H×W×3.")
     height, width = frame.shape[:2]
     if not height or not width:
         raise ValueError("Imagen vacía.")
-    gain = min(size / height, size / width)
+    gain = min(target_h / height, target_w / width)
     resized_w, resized_h = round(width * gain), round(height * gain)
-    left = round((size - resized_w) / 2 - 0.1)
-    top = round((size - resized_h) / 2 - 0.1)
+    left = round((target_w - resized_w) / 2 - 0.1)
+    top = round((target_h - resized_h) / 2 - 0.1)
     image = cv2.resize(frame, (resized_w, resized_h), interpolation=cv2.INTER_LINEAR)
-    image = cv2.copyMakeBorder(image, top, size - resized_h - top,
-                              left, size - resized_w - left, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+    image = cv2.copyMakeBorder(image, top, target_h - resized_h - top,
+                              left, target_w - resized_w - left, cv2.BORDER_CONSTANT, value=(114, 114, 114))
     tensor = np.ascontiguousarray(image[:, :, ::-1].transpose(2, 0, 1), dtype=np.float32)
     tensor *= 1 / 255
     return tensor, (gain, left, top, width, height)
@@ -110,18 +126,29 @@ class NativeRuntime:
                                           ct.POINTER(ct.c_float), ct.c_int, ct.POINTER(ct.c_int), ct.POINTER(ct.c_int)]
         self.lib.lc_ncnn_infer.restype = ct.c_int
         m = self.manifest
+        self.width, self.height = manifest_dimensions(m)
         self.size = m["input_size"]
-        self.handle = self.lib.lc_ncnn_create(str(self.directory / m["param"]).encode(),
-            str(self.directory / m["bin"]).encode(), m["input_blob"].encode(), m["output_blob"].encode(),
-            self.size, max(1, threads), int(m["precision"] == "fp16"))
+        if hasattr(self.lib, "lc_ncnn_create_rect"):
+            self.lib.lc_ncnn_create_rect.argtypes = [ct.c_char_p] * 4 + [ct.c_int] * 4
+            self.lib.lc_ncnn_create_rect.restype = ct.c_void_p
+            self.handle = self.lib.lc_ncnn_create_rect(
+                str(self.directory / m["param"]).encode(), str(self.directory / m["bin"]).encode(),
+                m["input_blob"].encode(), m["output_blob"].encode(),
+                self.width, self.height, max(1, threads), int(m["precision"] == "fp16"))
+        else:
+            if self.width != self.height:
+                raise ValueError("La biblioteca nativa cargada no soporta entrada rectangular.")
+            self.handle = self.lib.lc_ncnn_create(str(self.directory / m["param"]).encode(),
+                str(self.directory / m["bin"]).encode(), m["input_blob"].encode(), m["output_blob"].encode(),
+                self.size, max(1, threads), int(m["precision"] == "fp16"))
         if not self.handle:
             raise RuntimeError(self.lib.lc_ncnn_error().decode(errors="replace"))
-        anchors = sum((self.size // stride) ** 2 for stride in (8, 16, 32))
+        anchors = sum((self.width // stride) * (self.height // stride) for stride in (8, 16, 32))
         self.output = np.empty((6, anchors), dtype=np.float32)
 
     def infer(self, tensor):
         import numpy as np
-        if tensor.shape != (3, self.size, self.size) or tensor.dtype != np.float32 or not tensor.flags.c_contiguous:
+        if tensor.shape != (3, self.height, self.width) or tensor.dtype != np.float32 or not tensor.flags.c_contiguous:
             raise ValueError("Tensor debe ser CHW float32 contiguo del tamaño exportado.")
         if not self.handle:
             raise RuntimeError("Runtime NCNN cerrado.")
@@ -198,12 +225,14 @@ class NativeDetector:
             raise ValueError("image_size guardado debe coincidir con input_size del manifest NCNN.")
         probe(directory, library)
         self.runtime = NativeRuntime(directory, library, self.settings.inference_threads or 1)
+        w, h = manifest_dimensions(manifest)
         self.description = {"name": "ncnn", "target": self.runtime.lib.lc_ncnn_target().decode(),
-                            "precision": manifest["precision"], "input_size": manifest["input_size"]}
+                            "precision": manifest["precision"], "input_size": manifest["input_size"],
+                            "input_width": w, "input_height": h}
 
     def predict(self, frame):
         if self.runtime is None:
             raise RuntimeError("NCNN no inicializado.")
-        tensor, transform = preprocess(frame, self.runtime.size)
+        tensor, transform = preprocess(frame, (self.runtime.width, self.runtime.height))
         detections = postprocess(self.runtime.infer(tensor), transform, self.settings.confidence)
         return self.annotator(frame, detections), detections

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "format": "yolov8-decoded-ncnn",
+  "input_size": 320,
+  "names": [
+    "knife",
+    "pistol"
+  ],
+  "precision": "fp16",
+  "param": "model.ncnn.param",
+  "bin": "model.ncnn.bin",
+  "input_blob": "in0",
+  "output_blob": "out0",
+  "sha256": {
+    "param": "4c23a79797a022aacf950388b8c0c9db79081b39deaf95e651ae647cebe51bed",
+    "bin": "d5aa426bd7f5979219109234521fbe0b4aad1032d102b92246bdaca6ba9d231a"
+  },
+  "source_pt_sha256": "1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d",
+  "export_versions": {
+    "ncnn": "1.0.20261020",
+    "pnnx": "20260526"
+  },
+  "pnnx_fp16": 0,
+  "fp32_convolution_layers_verified": 64,
+  "conversion": {
+    "tool": "ncnnoptimize",
+    "weight_storage_flag": 1,
+    "source_model": "best_map_ncnn_320",
+    "source_param_sha256": "734147eba8ead9280c9c21f1f0f83e35bad7a8440f73fc736747450af9a6018c",
+    "source_bin_sha256": "fb784e855a182008ce2522333c2b460f8ea6fbfede6cbbf298eca3ba21847837",
+    "source_pt_sha256": "1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d"
+  },
+  "validation": "FP16 weights converted from the matched FP32 320x320 export; numerical/accuracy comparison pending."
+}

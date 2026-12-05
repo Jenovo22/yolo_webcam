@@ -25,7 +25,7 @@ def apply_profile(store, apply=False, app_stopped=False, model=None):
         settings = Settings.parse(asdict(replace(settings, model_path=str(Path(model).expanduser().resolve()))))
     report = {"profile": "lichee-d1", "applied": False, "configured": configured,
               "path": str(store.path), "settings": asdict(settings), "backup": None,
-              "warning": "160 reduce detalle y puede perder objetos pequeños; requiere evaluar precisión."}
+              "warning": "La entrada 320 conserva más detalle que 160, pero no garantiza precisión ni rendimiento en Lichee; evalúe escenas reales."}
     if apply:
         if store.path.exists():
             backup = store.path.with_name(f"config.before-lichee-{time.time_ns()}.json")
@@ -36,16 +36,16 @@ def apply_profile(store, apply=False, app_stopped=False, model=None):
     return report
 
 
-def apply_manual_profile(store, apply=False, app_stopped=False, model=None, image_size=416):
+def apply_manual_profile(store, apply=False, app_stopped=False, model=None, image_size=320):
     if apply and not app_stopped:
         raise ValueError("Detenga la aplicación y añada --app-stopped antes de --apply.")
     configured, old = store.load()
     settings = Settings.parse(asdict(replace(old, detection_mode="manual", image_size=image_size,
-        width=640, height=480, fps=5, jpeg_quality=75, inference_threads=1,
+        width=320, height=240, fps=5, jpeg_quality=75, inference_threads=1,
         model_path=str(Path(model).expanduser().resolve()) if model else old.model_path)))
     report = {"profile":"manual-snapshot", "applied":False, "configured":configured,
               "path":str(store.path), "settings":asdict(settings), "backup":None,
-              "warning":"416 conserva más detalle que 160; no garantiza precisión ni duración en la placa."}
+              "warning":"La inferencia está fijada por defecto en 320; evalúe precisión y duración en la Lichee con escenas reales."}
     if apply:
         if store.path.exists():
             backup=store.path.with_name(f"config.before-manual-{time.time_ns()}.json")
@@ -155,7 +155,7 @@ def main(argv=None):
     manual.add_argument("--app-stopped",action="store_true")
     manual.add_argument("--state-dir",type=Path)
     manual.add_argument("--model")
-    manual.add_argument("--image-size",type=int,default=416)
+    manual.add_argument("--image-size",type=int,default=320)
     commands.add_parser("capabilities", help="Comprobar backend Conv2d INT8 real")
     bench = commands.add_parser("benchmark", help="Medir inferencia sin abrir cámara")
     bench.add_argument("--model", default=str(Path(__file__).resolve().parent / "best.pt"))

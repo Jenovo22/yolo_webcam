@@ -1,26 +1,28 @@
 # Manual de usuario y desarrollo
 
+> **Runtime actual:** para cámara USB, el servicio es `linux_cam_daemon` en C++ y carga `models/best_map_ncnn_320` directamente por defecto. El modo manual carga el modelo al pulsar «Detectar ahora». El runtime C++ no admite archivos de vídeo; FP16 depende del backend compilado y el runtime scalar actual rechaza FP16; INT8 requiere manifest de calibración válido, sin que el repositorio tenga un artefacto INT8 calibrado. La sección de preparación Python más abajo describe el pipeline anterior y herramientas offline; no inicia este daemon. Consulte [Runtime C++ nativo](native_runtime.md) para build, mediciones y límites.
+
 ## Inicio rápido (persona operadora)
 
 Esta guía corresponde a los controles actuales de la pestaña Cámara y también aparece completa en Proyecto, antes de los CTX. La preparación técnica posterior es para quien instala o administra; no necesita ejecutarla para usar un servicio que ya responde.
 
 1. **Abrir la aplicación.** Abra http://127.0.0.1:3001 en el navegador del mismo equipo y pulse la pestaña «Cámara». Si la página ya responde, no lance otra instancia. Si no abre, solicite al administrador comprobar el servicio. En una instalación con otro puerto use la dirección indicada por él.
 
-2. **Abrir la selección de fuente.** Despliegue «Configuración y mantenimiento». En «Tipo de fuente» elija «Cámara USB» o «Archivo de vídeo local». Si ya aparece «Procesando» y solo desea observar, puede ir directamente al paso 7.
+2. **Abrir la selección de fuente.** Despliegue «Configuración y mantenimiento» y elija «Cámara USB». La opción de archivo de vídeo no está implementada en el daemon C++; al seleccionarla, el servidor devuelve HTTP 422. Si ya aparece «Procesando» y solo desea observar, puede ir directamente al paso 7.
 
-3. **Elegir USB o vídeo.** Para USB, conecte la cámara, pulse «Actualizar cámaras» y elija su nombre en «Cámaras USB enumeradas»; revise «Índice o ruta local». /dev/videoN puede cambiar al reconectar o reiniciar: actualice la lista y vuelva a identificar el dispositivo por su nombre. Para vídeo, escriba la ruta de un archivo existente en el equipo que ejecuta la aplicación, no en otro ordenador.
+3. **Elegir USB.** Conecte la cámara, pulse «Actualizar cámaras» y elija su nombre en «Cámaras USB enumeradas»; revise «Índice o ruta local». `/dev/videoN` puede cambiar al reconectar o reiniciar: actualice la lista y vuelva a identificar el dispositivo por su nombre. Enumerar cámaras consulta sysfs y no abre dispositivos.
 
-4. **Probar la cámara sin guardar.** Solo para USB, pulse «Probar cámara sin guardar» y espere nombre, estado y resolución efectiva. La prueba pausa temporalmente el procesamiento e intenta restaurar la configuración anterior; no guarda la cámara elegida. Si falla, revise la solución de problemas antes de guardar. Para archivo de vídeo omita esta prueba.
+4. **Probar la cámara sin guardar.** Pulse «Probar cámara sin guardar» y espere nombre, estado y resolución efectiva. La prueba pausa temporalmente el procesamiento e intenta restaurar la configuración anterior; no guarda la cámara elegida. Si falla, revise la solución de problemas antes de guardar.
 
-5. **Confirmar modelo y opciones.** Revise «Archivo local del modelo»: normalmente ya muestra el modelo best.pt preparado por el equipo. Mantenga los demás valores inicialmente; no elija un archivo desconocido. Para vídeo puede activar «Repetir vídeo al finalizar». Si falta el modelo, solicite al administrador corregir su ubicación.
+5. **Confirmar modelo y opciones.** El default es `models/best_map_ncnn_320`: archivos `.param` y `.bin`, 320 × 320 FP32. No seleccione `best.pt`. Existe `models/best_map_ncnn_320_fp16`, derivado del FP32 con el mismo hash de origen, pero su comparación sintética host fue 2,6 % más lenta y FP16 requiere evaluación etiquetada; el target scalar configurado no anuncia Zfh. No hay un artefacto INT8 calibrado en el repo. Mantenga FP32 como opción recomendada hasta validar el backend y la precisión del otro export.
 
 6. **Guardar y comenzar.** Pulse «Guardar e iniciar». Espere «Iniciando» y después «Procesando»; el guardado no garantiza que la cámara o el modelo hayan cargado. Si aparece «Error» o «Reconectando cámara», lea el mensaje y siga la solución de problemas.
 
-7. **Comprobar que está funcionando.** Compruebe que el vídeo y la hora de «Último fotograma» se actualizan y que «Fotogramas procesados» aumenta. Revise «Detecciones actuales» y «Historial de eventos». «Sin detecciones» significa que el modelo no produjo cajas en ese resultado, no que haya fallado la cámara ni que se garantice ausencia de objetos.
+7. **Comprobar que está funcionando.** Compruebe que el vídeo y la hora de «Último fotograma» se actualizan. «FPS de cámara/vista previa» y «FPS inferencia real» son métricas separadas: en continuo, «Fotogramas procesados» cuenta inferencias terminadas y el número de frame identifica el resultado mostrado. El preview está limpio; los resultados pueden pertenecer a un frame anterior mientras el worker procesa. Revise «Último resultado de inferencia» y «Historial de eventos». «Sin detecciones» significa que el modelo no produjo cajas en ese resultado, no que haya fallado la cámara ni que se garantice ausencia de objetos.
 
 8. **Activar o desactivar audio.** Espere que se habilite «Activar sonido» y púlselo expresamente. Revise volumen del equipo y permisos del sitio. «Desactivar sonido» lo silencia sin ocultar señales visuales. El tono puede sonar ante una detección actual reciente al activarlo; después se deduplican cambios de clase y hay un máximo de un tono cada 15 segundos. No se repite por cada fotograma ni se reproduce todo el historial.
 
-9. **Cambiar de cámara o de archivo.** Vuelva a «Configuración y mantenimiento», seleccione la nueva fuente y, si es USB, actualice la lista y pruebe sin guardar. Pulse «Guardar e iniciar» para aplicar el cambio. La prueba sola no cambia la selección guardada; el procesamiento anterior se reemplaza al guardar.
+9. **Cambiar de cámara.** Vuelva a «Configuración y mantenimiento», actualice la lista y pruebe la nueva cámara sin guardar. Pulse «Guardar e iniciar» para aplicar el cambio. La prueba sola no cambia la selección guardada; el procesamiento anterior se reemplaza al guardar.
 
 10. **Volver a configuración inicial.** Pulse «Restablecer configuración» dentro de «Configuración y mantenimiento» y confirme el diálogo. Espere «Configuración inicial». Se detiene el procesamiento y se limpian configuración e historial; el modelo y los vídeos se conservan. Para volver a operar repita los pasos 2 a 8.
 
@@ -53,9 +55,9 @@ Esta guía corresponde a los controles actuales de la pestaña Cámara y tambié
 
 En la aplicación, Proyecto ofrece «Leer manual completo (.md)» e «Índice de documentos». Son lecturas fijas de los archivos del repositorio; no permiten explorar otros archivos. Cambiar a Proyecto no detiene el procesamiento ni habilita controles de cámara allí.
 
-## 1. Preparación local
+## 1. Preparación local del pipeline Python anterior
 
-Esta sección prepara una instalación nueva. Si la página de Cámara ya responde o un servicio usa esa cámara, no lanzar otro `python app.py`; comenzar por Inicio rápido.
+Esta sección conserva instrucciones del pipeline Python/Flask anterior y sirve para reproducir herramientas y experimentos heredados. No ejecuta el daemon C++; no lanzar `python app.py` junto con `linux_cam_daemon` sobre la misma cámara.
 
 Se necesita PC Linux, Python compatible con Flask/OpenCV/Ultralytics, un modelo local `.pt` confiable con etiquetas `knife` y `pistol`, y una cámara USB V4L2 o un archivo de vídeo local. No se descarga un modelo automáticamente. La compatibilidad del hardware y la calidad del modelo deben comprobarse por separado.
 
@@ -149,13 +151,13 @@ Ante modelo inexistente revisar ruta; ante error de carga registrar Python/Ultra
 
 Detener con `Ctrl+C`; el modo CLI maneja también SIGTERM y solicita liberar la fuente. Las llamadas nativas bloqueadas pueden exceder el tiempo de parada; no se abre una segunda fuente si la anterior no confirma cierre.
 
-## 6. Servicio opcional y acceso web
+## 6. Servicio systemd del runtime C++ y registro histórico
 
-Existe [ejemplo de servicio de usuario](../deployment/linux-cam.service.example). Sustituir todas las rutas `/REEMPLAZAR/...`, confirmar entorno y bring-up manual antes de instalarlo en el gestor de servicios del usuario. `ExecStart` debe usar el Python del entorno virtual. El servicio se reinicia ante caída del proceso; un error de inferencia visible en el dashboard no termina necesariamente el proceso. La activación al encender sin sesión depende de la configuración local del gestor de usuarios; no se modifica automáticamente.
+La [plantilla de servicio](../deployment/linux-cam.service.example) corresponde al daemon C++/ncnn. Sustituya la ruta del repositorio, compile el target de la arquitectura y confirme el modelo antes de instalarla como servicio de usuario. `ExecStart` invoca `native/run_daemon.sh`; no requiere `.venv` ni ejecuta `app.py`. La unidad se enlaza a loopback y conserva su configuración en `APP_STATE_DIR`. La activación antes de iniciar sesión depende de la configuración local del gestor del usuario; no se modifica automáticamente. Consulte [Runtime C++ nativo](native_runtime.md) para sus credenciales y límites de acceso.
 
-Estado local registrado el 2026-12-04: existe una instancia `linux-cam.service` instalada en `~/.config/systemd/user`, enabled y active en `127.0.0.1:3001`. Se configuró por HTTP y quedó `running` con `/dev/video0`; `.runtime/` local conserva esa configuración y está ignorado por Git. La plantilla del repositorio sigue siendo un ejemplo separado de la unidad instalada. No volver a lanzar `python app.py` contra la misma cámara mientras esa instancia esté procesando. Las pruebas y muestras de la [matriz](verification_matrix.md) no acreditan reinicio tras reboot ni estabilidad de dos horas.
+**Registro histórico, 2026-12-04:** en esa fecha se observó una unidad `linux-cam.service` en `~/.config/systemd/user`, activa en `127.0.0.1:3001`, que ejecutaba el pipeline Python/Flask y usaba `/dev/video0`; `.runtime/` local conservaba su configuración. Ese registro describe la instancia anterior, no la plantilla C++ actual. No se modificó ni reinició el servicio instalado al actualizar esta plantilla. Antes de operar una unidad existente, compruebe su `ExecStart` y no lance otro runtime contra la misma cámara.
 
-La unidad real está en `~/.config/systemd/user/linux-cam.service`; el ejemplo versionado no se instaló. Comandos de operación de esa instancia:
+Los siguientes comandos se registran como operaciones de la unidad observada históricamente; verifique primero qué ejecuta la unidad local:
 
 ```bash
 systemctl --user status linux-cam.service
@@ -164,9 +166,9 @@ systemctl --user stop linux-cam.service
 journalctl --user -u linux-cam.service -f
 ```
 
-La unidad está habilitada con `enable`: queda vinculada al inicio de la sesión del usuario; no se verificó persistencia después de reiniciar el equipo ni se afirma arranque previo al login. Al cierre se observaron aproximadamente 6–7 minutos de prueba de humo continua, `running`, `configured=true`, 2763 fotogramas, 7,72 FPS y `last_error=null`. No equivale al ensayo de dos horas.
+El registro histórico indicaba que la unidad estaba habilitada con `enable` y vinculada al inicio de sesión del usuario; no verificó arranque después de reiniciar el equipo. Se observaron aproximadamente 6–7 minutos de prueba de humo continua, `running`, `configured=true`, 2763 fotogramas y 7,72 FPS; no equivale al ensayo de dos horas.
 
-La instancia activa utiliza `app.run` con Flask/Werkzeug de desarrollo y es solo un prototipo en loopback. Antes de producto o acceso externo, sustituir el servidor por WSGI de producción con un solo worker y revisar exposición y transporte. Un HOST externo requiere ambas credenciales ambientales y deshabilita configuración/reset; esto no convierte por sí solo el servidor de desarrollo en una instalación de producto. Basic Auth sobre HTTP no cifra: se requiere red confiable o terminación TLS apropiada. No configurar credenciales desde un dashboard externo. No se publicó el proyecto ni se realizó despliegue externo.
+La instancia Python histórica utilizaba `app.run` con Flask/Werkzeug de desarrollo. El daemon C++ actual tiene un servidor HTTP propio y bloquea mutaciones en enlaces externos; HTTP Basic no cifra el tráfico. Ninguno de esos datos acredita despliegue de producto, TLS, estabilidad en placa o comportamiento de una unidad systemd C++ instalada.
 
 ## 7. Desarrollo y alcance SBC
 
@@ -232,4 +234,4 @@ Exporta JSON con hashes de modelo/dataset, parámetros, advertencias, métricas 
 
 ## Detección manual de una captura
 
-En Configuración y mantenimiento puede elegir **Modo de detección → Manual** y guardar. La cámara muestra una vista previa sin análisis; **Detectar ahora** analiza una sola copia, que aparece en **Captura analizada** con fecha y duración. El primer análisis carga el modelo y puede tardar más; no se encolan solicitudes ni se dibujan esas cajas en el vídeo actual. Para activar el perfil manual de la Lichee y consultar errores, tiempos, restauración y modo continuo, seguir la [guía de detección manual](manual_detection.md).
+En Configuración y mantenimiento puede elegir **Modo de detección → Manual** y guardar. La cámara muestra una vista previa sin análisis; **Detectar ahora** analiza una sola copia, que aparece en **Captura analizada** con fecha y duración. El primer análisis carga el modelo y puede tardar más; no se encolan solicitudes ni se dibujan esas cajas en el vídeo actual. En continuo, el campo **FPS cámara/vista previa** controla captura y MJPEG; **FPS inferencia continua** limita el análisis y el worker siempre toma la captura más reciente. Si la inferencia es lenta, el preview sigue avanzando y las cajas se muestran como un resultado separado ligado a su número de fotograma. Para comandos de medición y target, consulte [Runtime C++ nativo](native_runtime.md).

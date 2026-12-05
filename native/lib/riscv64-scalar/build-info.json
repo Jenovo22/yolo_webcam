@@ -1,8 +1,11 @@
 {
-  "date": "2026-12-04",
+  "date": "2026-12-05",
   "file": "liblinux_cam_ncnn.so",
-  "sha256": "614d4f7970077cacd206678eb46af7a74dd50ee532ce416912be8295ca379ae7",
-  "bytes": 1060488,
+  "sha256": "475908783692b24c9913c5dc0b7b741a1e0eb11469cf1e33e9386cbe28d32f21",
+  "bytes": 1240240,
+  "daemon_file": "linux_cam_daemon",
+  "daemon_sha256": "16a704586cb241f336537bc906f7ff1945f83d34049e545f988872d169f1851e",
+  "daemon_bytes": 1779208,
   "target": "riscv64-scalar rv64gc lp64d",
   "ncnn_commit": "b764ebb660a108562bd2754911c0b76a607ac91b",
   "compiler": "XuantieV3.2.0 GCC14.1.1 B20250627",
@@ -12,20 +15,27 @@
     "CXXABI_1.3.9",
     "GCC_3.0",
     "GLIBCXX_3.4",
+    "GLIBCXX_3.4.9",
+    "GLIBCXX_3.4.11",
     "GLIBCXX_3.4.15",
+    "GLIBCXX_3.4.19",
     "GLIBCXX_3.4.21",
+    "GLIBCXX_3.4.22",
+    "GLIBCXX_3.4.26",
     "GLIBCXX_3.4.29",
+    "GLIBCXX_3.4.32",
     "GLIBC_2.27",
+    "GLIBC_2.30",
     "GLIBC_2.33"
   ],
-  "elf_attributes": "Attribute Section: riscv\nFile Attributes\n  Tag_RISCV_stack_align: 16-bytes\n  Tag_RISCV_arch: \"rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zmmul1p0_zaamo1p0_zalrsc1p0_zca1p0_zcd1p0\"\n",
   "needed_shared_libraries": [
+    "libpthread.so.0",
     "libstdc++.so.6",
     "libm.so.6",
     "libgcc_s.so.1",
-    "libc.so.6",
-    "ld-linux-riscv64-lp64d.so.1"
+    "libc.so.6"
   ],
+  "elf_attributes": "rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zmmul1p0_zaamo1p0_zalrsc1p0_zca1p0_zcd1p0",
   "options": {
     "NCNN_RUNTIME_CPU": false,
     "NCNN_RVV": false,
@@ -35,17 +45,17 @@
     "NCNN_BF16": false,
     "NCNN_ZVFBFMIN": false,
     "NCNN_ZVFBFWMA": false,
+    "NCNN_SIMPLEOCV": true,
     "static_libstdcxx": false,
     "static_libgcc": false
   },
-  "bridge_source_sha256": "4215a3d470ce34b80a6a8101f4360baeb0e13ef82df372adec91cc076ce236a0",
-  "cmake_source_sha256": "f48036ce2266445686f8b5ce9ed7c372a003e0b23598703a551b4ee2bdd021c8",
+  "bridge_source_sha256": "f95ccdd9ef54deca7f1495ead890e694847ef2b1bb59af8ee4241bf25d1e2544",
+  "cmake_source_sha256": "cf48399200c9d156aac8d05950f6f8d1e0f756474a9c8a00d8fcd6f9be5459ba",
   "toolchain_cmake_sha256": "512cf433c65b389d2399b3cdcea7331724f0fe5e84bcbf9361c8fd3c6552caa5",
   "verification": {
     "cross_compilation": "passed",
     "ELF_vendor_or_vector_extensions": "absent in ELF architecture attributes",
     "execution_on_lichee": "pending",
-    "FPS_on_lichee": "not measured",
-    "reported_c906_SIGILL_cause": "not determined; kernel and library diagnostics pending"
+    "FPS_on_lichee": "not measured"
   }
 }

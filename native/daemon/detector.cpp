@@ -1,0 +1,564 @@
+#include "detector.hpp"
+
+#include <mat.h>
+#include <simpleocv.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <vector>
+
+extern "C" int stbi_write_jpg_to_func(void (*func)(void*, void*, int), void* context,
+                                      int w, int h, int comp, const void* data, int quality);
+
+namespace lc {
+
+namespace {
+
+std::string read_text_file(const std::string& path, std::string& err) {
+    std::ifstream ifs(path);
+    if (!ifs.is_open()) {
+        err = "Failed to open file: " + path;
+        return {};
+    }
+    std::ostringstream oss;
+    oss << ifs.rdbuf();
+    return oss.str();
+}
+
+bool find_json_key_pos(const std::string& json, const std::string& key, size_t& colon_pos) {
+    const std::string quoted = "\"" + key + "\"";
+    size_t pos = 0;
+    while ((pos = json.find(quoted, pos)) != std::string::npos) {
+        size_t after = pos + quoted.size();
+        while (after < json.size() && std::isspace(static_cast<unsigned char>(json[after]))) {
+            ++after;
+        }
+        if (after < json.size() && json[after] == ':') {
+            colon_pos = after + 1;
+            return true;
+        }
+        pos = after;
+    }
+    return false;
+}
+
+bool json_get_string(const std::string& json, const std::string& key, std::string& out) {
+    size_t pos = 0;
+    if (!find_json_key_pos(json, key, pos)) {
+        return false;
+    }
+    while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos]))) {
+        ++pos;
+    }
+    if (pos >= json.size() || json[pos] != '"') {
+        return false;
+    }
+    ++pos;
+    std::string value;
+    while (pos < json.size()) {
+        char ch = json[pos++];
+        if (ch == '"') {
+            out = value;
+            return true;
+        }
+        if (ch == '\\' && pos < json.size()) {
+            char esc = json[pos++];
+            if (esc == '"' || esc == '\\' || esc == '/') {
+                value.push_back(esc);
+            } else if (esc == 'n') {
+                value.push_back('\n');
+            } else if (esc == 't') {
+                value.push_back('\t');
+            } else {
+                value.push_back(esc);
+            }
+        } else {
+            value.push_back(ch);
+        }
+    }
+    return false;
+}
+
+bool json_get_int(const std::string& json, const std::string& key, int& out) {
+    size_t pos = 0;
+    if (!find_json_key_pos(json, key, pos)) {
+        return false;
+    }
+    while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos]))) {
+        ++pos;
+    }
+    if (pos >= json.size() || (!std::isdigit(static_cast<unsigned char>(json[pos])) && json[pos] != '-')) {
+        return false;
+    }
+    char* endptr = nullptr;
+    long val = std::strtol(json.c_str() + pos, &endptr, 10);
+    if (endptr == json.c_str() + pos) {
+        return false;
+    }
+    out = static_cast<int>(val);
+    return true;
+}
+
+bool valid_relative_filename(const std::string& name) {
+    return !name.empty() && name != "." && name != ".." &&
+           name.find('/') == std::string::npos && name.find('\\') == std::string::npos;
+}
+
+bool valid_sha256(const std::string& value) {
+    return value.size() == 64 && std::all_of(value.begin(), value.end(), [](unsigned char c) {
+        return std::isxdigit(c) != 0;
+    });
+}
+
+bool json_get_object_array(const std::string& json, const std::string& key,
+                           std::vector<std::string>& objects) {
+    size_t pos = 0;
+    if (!find_json_key_pos(json, key, pos)) return false;
+    while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos]))) ++pos;
+    if (pos >= json.size() || json[pos++] != '[') return false;
+    objects.clear();
+    while (pos < json.size()) {
+        while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos]))) ++pos;
+        if (pos < json.size() && json[pos] == ']') return true;
+        if (pos >= json.size() || json[pos] != '{') return false;
+        const size_t start = pos;
+        int depth = 0;
+        bool in_string = false;
+        bool escaped = false;
+        for (; pos < json.size(); ++pos) {
+            const char c = json[pos];
+            if (in_string) {
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if (c == '"') in_string = false;
+                continue;
+            }
+            if (c == '"') in_string = true;
+            else if (c == '{') ++depth;
+            else if (c == '}' && --depth == 0) {
+                ++pos;
+                break;
+            }
+        }
+        if (depth != 0 || in_string) return false;
+        objects.push_back(json.substr(start, pos - start));
+        while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos]))) ++pos;
+        if (pos < json.size() && json[pos] == ',') { ++pos; continue; }
+        if (pos < json.size() && json[pos] == ']') return true;
+        return false;
+    }
+    return false;
+}
+
+bool file_is_nonempty(const std::string& path) {
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    return file.is_open() && file.tellg() > 0;
+}
+
+bool inspect_quantized_convolutions(const std::string& path, int& total, int& quantized) {
+    std::ifstream file(path);
+    if (!file) return false;
+    total = 0;
+    quantized = 0;
+    std::string line;
+    while (std::getline(file, line)) {
+        std::istringstream fields(line);
+        std::string layer;
+        if (!(fields >> layer) || (layer != "Convolution" && layer != "ConvolutionDepthWise")) continue;
+        ++total;
+        std::string field;
+        while (fields >> field) {
+            if (field.rfind("8=", 0) == 0 && field != "8=0") {
+                ++quantized;
+                break;
+            }
+        }
+    }
+    return total > 0;
+}
+
+bool valid_dim(int v) {
+    return v >= 32 && v <= 2048 && (v % 32) == 0;
+}
+
+float box_iou(const Detection& a, const Detection& b) {
+    const float xx1 = std::max(a.x1, b.x1);
+    const float yy1 = std::max(a.y1, b.y1);
+    const float xx2 = std::min(a.x2, b.x2);
+    const float yy2 = std::min(a.y2, b.y2);
+    const float w = std::max(0.0f, xx2 - xx1);
+    const float h = std::max(0.0f, yy2 - yy1);
+    const float inter = w * h;
+    if (inter <= 0.0f) {
+        return 0.0f;
+    }
+    const float area_a = std::max(0.0f, a.x2 - a.x1) * std::max(0.0f, a.y2 - a.y1);
+    const float area_b = std::max(0.0f, b.x2 - b.x1) * std::max(0.0f, b.y2 - b.y1);
+    const float denom = area_a + area_b - inter;
+    return denom > 0.0f ? inter / denom : 0.0f;
+}
+
+void jpeg_write_callback(void* context, void* data, int size) {
+    if (!context || !data || size <= 0) {
+        return;
+    }
+    auto* out = static_cast<std::vector<uint8_t>*>(context);
+    const auto* bytes = static_cast<const uint8_t*>(data);
+    out->insert(out->end(), bytes, bytes + size);
+}
+
+}  // namespace
+
+bool load_manifest(const std::string& model_dir, ModelManifest& out, std::string& err) {
+    std::string dir = model_dir;
+    while (dir.size() > 1 && dir.back() == '/') {
+        dir.pop_back();
+    }
+    const std::string manifest_text = read_text_file(dir + "/manifest.json", err);
+    if (manifest_text.empty()) {
+        return false;
+    }
+
+    ModelManifest m;
+    if (!json_get_int(manifest_text, "version", m.version) || m.version != 1) {
+        err = "Unsupported manifest version";
+        return false;
+    }
+    if (!json_get_string(manifest_text, "format", m.format) || m.format != "yolov8-decoded-ncnn") {
+        err = "Unsupported manifest format";
+        return false;
+    }
+    if (!json_get_int(manifest_text, "input_size", m.input_size)) {
+        err = "Manifest missing input_size";
+        return false;
+    }
+    if (!json_get_int(manifest_text, "input_width", m.input_width)) {
+        m.input_width = m.input_size;
+    }
+    if (!json_get_int(manifest_text, "input_height", m.input_height)) {
+        m.input_height = m.input_size;
+    }
+    if (!valid_dim(m.input_size) || !valid_dim(m.input_width) || !valid_dim(m.input_height) ||
+        m.input_size != std::max(m.input_width, m.input_height)) {
+        err = "Invalid manifest input dimensions";
+        return false;
+    }
+    if (!json_get_string(manifest_text, "precision", m.precision) ||
+        (m.precision != "fp32" && m.precision != "fp16" && m.precision != "int8")) {
+        err = "Invalid manifest precision";
+        return false;
+    }
+
+    std::string param_name, bin_name;
+    if (!json_get_string(manifest_text, "param", param_name) || !valid_relative_filename(param_name) ||
+        !json_get_string(manifest_text, "bin", bin_name) || !valid_relative_filename(bin_name)) {
+        err = "Invalid param/bin filename in manifest";
+        return false;
+    }
+    m.param_path = dir + "/" + param_name;
+    m.bin_path = dir + "/" + bin_name;
+
+    if (!json_get_string(manifest_text, "input_blob", m.input_blob) || m.input_blob.empty() ||
+        !json_get_string(manifest_text, "output_blob", m.output_blob) || m.output_blob.empty()) {
+        err = "Invalid input/output blob names in manifest";
+        return false;
+    }
+
+    if (m.precision == "int8") {
+#if !defined(NCNN_INT8)
+        err = "This ncnn runtime was built without NCNN_INT8 support";
+        return false;
+#else
+        std::string method, preprocessing;
+        int calibration_width = 0, calibration_height = 0;
+        size_t calibration_pos = 0;
+        const bool calibration_object = find_json_key_pos(manifest_text, "calibration", calibration_pos) &&
+            calibration_pos < manifest_text.size() && manifest_text[calibration_pos] == '{';
+        if (!calibration_object || !json_get_string(manifest_text, "method", method) || method != "kl" ||
+            !json_get_string(manifest_text, "preprocessing", preprocessing) ||
+            preprocessing != "same RGB float32 CHW letterbox114 /255 as runtime" ||
+            !json_get_int(manifest_text, "input_width", calibration_width) ||
+            !json_get_int(manifest_text, "input_height", calibration_height) ||
+            calibration_width != m.input_width || calibration_height != m.input_height ||
+            !json_get_int(manifest_text, "count", m.calibration_image_count) || m.calibration_image_count < 30 ||
+            !json_get_int(manifest_text, "quantized_convolutions", m.quantized_convolutions) ||
+            !json_get_int(manifest_text, "total_convolutions", m.total_convolutions) ||
+            m.quantized_convolutions < 1 || m.total_convolutions < m.quantized_convolutions) {
+            err = "INT8 manifest is missing valid calibration metadata";
+            return false;
+        }
+        if (!json_get_string(manifest_text, "param", param_name) ||
+            !json_get_string(manifest_text, "bin", bin_name)) {
+            err = "INT8 manifest is missing param/bin metadata";
+            return false;
+        }
+        size_t sha_pos = 0;
+        const std::string sha_key = "\"sha256\"";
+        sha_pos = manifest_text.find(sha_key);
+        if (sha_pos == std::string::npos) {
+            err = "INT8 manifest is missing artifact hashes";
+            return false;
+        }
+        const std::string sha_section = manifest_text.substr(sha_pos);
+        std::string declared_param_hash, declared_bin_hash;
+        if (!json_get_string(sha_section, "param", declared_param_hash) ||
+            !json_get_string(sha_section, "bin", declared_bin_hash) ||
+            !valid_sha256(declared_param_hash) || !valid_sha256(declared_bin_hash) ||
+            !file_is_nonempty(m.param_path) || !file_is_nonempty(m.bin_path)) {
+            err = "INT8 artifact files or SHA-256 metadata are invalid";
+            return false;
+        }
+        std::vector<std::string> image_provenance;
+        if (!json_get_object_array(manifest_text, "images", image_provenance) ||
+            image_provenance.size() != static_cast<size_t>(m.calibration_image_count)) {
+            err = "INT8 calibration image provenance does not match the declared count";
+            return false;
+        }
+        for (const auto& item : image_provenance) {
+            std::string image_path, image_hash;
+            if (!json_get_string(item, "file", image_path) || image_path.empty() ||
+                !json_get_string(item, "sha256", image_hash) || !valid_sha256(image_hash)) {
+                err = "INT8 calibration provenance contains an invalid image record";
+                return false;
+            }
+        }
+        int actual_total = 0, actual_quantized = 0;
+        if (!inspect_quantized_convolutions(m.param_path, actual_total, actual_quantized) ||
+            actual_total != m.total_convolutions || actual_quantized != m.quantized_convolutions) {
+            err = "INT8 calibration metadata does not match the quantized convolution layers";
+            return false;
+        }
+#endif
+    }
+    if (m.precision == "fp16") {
+#if !NCNN_ZFH && !NCNN_ARM82 && !NCNN_AVX512FP16
+        err = "This ncnn runtime was built without a supported FP16 backend";
+        return false;
+#endif
+    }
+
+    out = std::move(m);
+    return true;
+}
+
+const char* Detector::target_name() {
+#ifdef LC_TARGET_C906
+    return "c906-xtheadvector-rvv0.7.1";
+#elif defined(LC_TARGET_C906_NOVEC)
+    return "c906-xtheadc-novec";
+#elif defined(LC_TARGET_SCALAR)
+    return "riscv64-scalar";
+#else
+    return "host-cpu";
+#endif
+}
+
+bool Detector::load(const std::string& model_dir, int threads, std::string& err) {
+    loaded_ = false;
+    if (!load_manifest(model_dir, manifest_, err)) {
+        return false;
+    }
+
+    const int safe_threads = std::max(1, std::min(64, threads));
+    const bool use_fp16 = (manifest_.precision == "fp16");
+
+    net_.clear();
+    net_.opt.num_threads = safe_threads;
+    net_.opt.use_vulkan_compute = false;
+    net_.opt.lightmode = true;
+    net_.opt.use_fp16_packed = use_fp16;
+    net_.opt.use_fp16_storage = use_fp16;
+    net_.opt.use_fp16_arithmetic = use_fp16;
+    net_.opt.use_int8_inference = true;
+
+    if (net_.load_param(manifest_.param_path.c_str()) != 0 ||
+        net_.load_model(manifest_.bin_path.c_str()) != 0) {
+        err = "ncnn failed to load param/bin";
+        return false;
+    }
+
+    expected_anchors_ =
+        (manifest_.input_width / 8) * (manifest_.input_height / 8) +
+        (manifest_.input_width / 16) * (manifest_.input_height / 16) +
+        (manifest_.input_width / 32) * (manifest_.input_height / 32);
+    loaded_ = true;
+    return true;
+}
+
+bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_thresh,
+                         std::vector<Detection>& out, std::string& err) const {
+    out.clear();
+    if (!loaded_) {
+        err = "Detector not loaded";
+        return false;
+    }
+    if (!bgr || src_w <= 0 || src_h <= 0) {
+        err = "Invalid input frame";
+        return false;
+    }
+
+    const int target_w = manifest_.input_width;
+    const int target_h = manifest_.input_height;
+    const double gain = std::min(static_cast<double>(target_h) / src_h,
+                                 static_cast<double>(target_w) / src_w);
+    const int resized_w = static_cast<int>(std::llround(src_w * gain));
+    const int resized_h = static_cast<int>(std::llround(src_h * gain));
+    const int left = static_cast<int>(std::llround((target_w - resized_w) / 2.0 - 0.1));
+    const int top = static_cast<int>(std::llround((target_h - resized_h) / 2.0 - 0.1));
+    const int right = std::max(0, target_w - resized_w - left);
+    const int bottom = std::max(0, target_h - resized_h - top);
+
+    ncnn::Mat resized = ncnn::Mat::from_pixels_resize(
+        bgr, ncnn::Mat::PIXEL_BGR2RGB, src_w, src_h, resized_w, resized_h);
+    if (resized.empty()) {
+        err = "Failed to resize input frame";
+        return false;
+    }
+
+    ncnn::Mat input;
+    if (top > 0 || bottom > 0 || left > 0 || right > 0) {
+        ncnn::copy_make_border(resized, input, top, bottom, left, right, ncnn::BORDER_CONSTANT, 114.0f);
+    } else {
+        input = resized;
+    }
+
+    const float norm_vals[3] = {1.0f / 255.0f, 1.0f / 255.0f, 1.0f / 255.0f};
+    input.substract_mean_normalize(nullptr, norm_vals);
+
+    ncnn::Extractor ex = net_.create_extractor();
+    if (ex.input(manifest_.input_blob.c_str(), input) != 0) {
+        err = "ncnn input blob not found";
+        return false;
+    }
+
+    ncnn::Mat result;
+    if (ex.extract(manifest_.output_blob.c_str(), result) != 0 || result.empty()) {
+        err = "ncnn output extraction failed";
+        return false;
+    }
+    if (result.elempack != 1) {
+        ncnn::Mat unpacked;
+        ncnn::convert_packing(result, unpacked, 1);
+        result = unpacked;
+    }
+    if (result.elembits() == 16) {
+        ncnn::Mat cast;
+        ncnn::cast_float16_to_float32(result, cast);
+        result = cast;
+    }
+    if (result.dims != 2 || result.h != 6 || result.elembits() != 32 || result.w != expected_anchors_) {
+        err = "Unexpected output tensor shape";
+        return false;
+    }
+
+    const float* row_cx = result.row(0);
+    const float* row_cy = result.row(1);
+    const float* row_w = result.row(2);
+    const float* row_h = result.row(3);
+    const float* row_s0 = result.row(4);
+    const float* row_s1 = result.row(5);
+
+    std::vector<Detection> per_class[2];
+    for (int i = 0; i < result.w; ++i) {
+        const float s0 = row_s0[i];
+        const float s1 = row_s1[i];
+        const int cls = s1 > s0 ? 1 : 0;
+        const float score = cls == 1 ? s1 : s0;
+        const float bw = row_w[i];
+        const float bh = row_h[i];
+        if (!std::isfinite(score) || !std::isfinite(bw) || !std::isfinite(bh) ||
+            !std::isfinite(row_cx[i]) || !std::isfinite(row_cy[i])) {
+            err = "Non-finite model output";
+            return false;
+        }
+        if (score < conf_thresh || bw <= 0.0f || bh <= 0.0f) {
+            continue;
+        }
+        const float x = row_cx[i] - bw * 0.5f;
+        const float y = row_cy[i] - bh * 0.5f;
+        const float x1 = std::max(0.0f, std::min(static_cast<float>(src_w), static_cast<float>((x - left) / gain)));
+        const float y1 = std::max(0.0f, std::min(static_cast<float>(src_h), static_cast<float>((y - top) / gain)));
+        const float x2 = std::max(0.0f, std::min(static_cast<float>(src_w), static_cast<float>((x + bw - left) / gain)));
+        const float y2 = std::max(0.0f, std::min(static_cast<float>(src_h), static_cast<float>((y + bh - top) / gain)));
+        if (x2 > x1 && y2 > y1) {
+            per_class[cls].push_back({cls, cls == 0 ? "knife" : "pistol", score, x1, y1, x2, y2});
+        }
+    }
+
+    constexpr float kIouThreshold = 0.7f;
+    constexpr size_t kMaxDet = 300;
+    for (int cls = 0; cls < 2; ++cls) {
+        auto& cands = per_class[cls];
+        std::sort(cands.begin(), cands.end(), [](const Detection& a, const Detection& b) {
+            return a.confidence > b.confidence;
+        });
+        std::vector<bool> suppressed(cands.size(), false);
+        for (size_t i = 0; i < cands.size(); ++i) {
+            if (suppressed[i]) {
+                continue;
+            }
+            out.push_back(cands[i]);
+            for (size_t j = i + 1; j < cands.size(); ++j) {
+                if (!suppressed[j] && box_iou(cands[i], cands[j]) > kIouThreshold) {
+                    suppressed[j] = true;
+                }
+            }
+        }
+    }
+
+    std::sort(out.begin(), out.end(), [](const Detection& a, const Detection& b) {
+        return a.confidence > b.confidence;
+    });
+    if (out.size() > kMaxDet) {
+        out.resize(kMaxDet);
+    }
+    return true;
+}
+
+void annotate_bgr(std::vector<uint8_t>& bgr, int width, int height,
+                  const std::vector<Detection>& detections) {
+    if (detections.empty() || bgr.size() < static_cast<size_t>(width) * static_cast<size_t>(height) * 3) {
+        return;
+    }
+    cv::Mat img(height, width, CV_8UC3, bgr.data());
+    for (const auto& det : detections) {
+        const int left = std::max(0, std::min(width - 1, static_cast<int>(det.x1)));
+        const int top = std::max(0, std::min(height - 1, static_cast<int>(det.y1)));
+        const int right = std::max(0, std::min(width - 1, static_cast<int>(det.x2)));
+        const int bottom = std::max(0, std::min(height - 1, static_cast<int>(det.y2)));
+        const cv::Scalar color = det.label == "pistol" ? cv::Scalar(0, 70, 255) : cv::Scalar(0, 190, 255);
+        cv::rectangle(img, cv::Point(left, top), cv::Point(right, bottom), color, 2);
+        char label_buf[64];
+        std::snprintf(label_buf, sizeof(label_buf), "%s %.0f%%", det.label.c_str(), det.confidence * 100.0f);
+        cv::putText(img, label_buf, cv::Point(left, std::max(12, top - 5)),
+                    cv::FONT_HERSHEY_SIMPLEX, 0.45, color, 1);
+    }
+}
+
+bool encode_bgr_jpeg(const uint8_t* bgr, int width, int height, int quality,
+                     std::vector<uint8_t>& rgb_scratch, std::vector<uint8_t>& out_jpeg) {
+    if (!bgr || width <= 0 || height <= 0) {
+        return false;
+    }
+    const size_t pixels = static_cast<size_t>(width) * static_cast<size_t>(height);
+    rgb_scratch.resize(pixels * 3);
+    uint8_t* dst = rgb_scratch.data();
+    const uint8_t* src = bgr;
+    for (size_t i = 0; i < pixels; ++i) {
+        dst[0] = src[2];
+        dst[1] = src[1];
+        dst[2] = src[0];
+        dst += 3;
+        src += 3;
+    }
+    out_jpeg.clear();
+    const int clamped_q = std::max(10, std::min(100, quality));
+    return stbi_write_jpg_to_func(jpeg_write_callback, &out_jpeg, width, height, 3,
+                                  rgb_scratch.data(), clamped_q) != 0 && !out_jpeg.empty();
+}
+
+}  // namespace lc

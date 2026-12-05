@@ -151,7 +151,7 @@ class ManualTests(unittest.TestCase):
             configured,settings=store.load()
             self.assertTrue(configured)
             self.assertEqual((settings.source,settings.model_path,settings.confidence),(old.source,old.model_path,old.confidence))
-            self.assertEqual((settings.detection_mode,settings.image_size,settings.width,settings.height,settings.fps),('manual',416,640,480,5))
+            self.assertEqual((settings.detection_mode,settings.image_size,settings.width,settings.height,settings.fps),('manual',320,320,240,5))
         with tempfile.TemporaryDirectory() as folder:
             store=ConfigStore(Path(folder))
             apply_manual_profile(store,apply=True,app_stopped=True)

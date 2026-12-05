@@ -11,7 +11,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
 # Deliberately opt-in: existing saved settings always take precedence.
-LICHEE_D1_VALUES = {"image_size": 160, "width": 320, "height": 240,
+LICHEE_D1_VALUES = {"image_size": 320, "width": 320, "height": 240,
                    "fps": 5, "jpeg_quality": 55, "inference_threads": 1}
 
 

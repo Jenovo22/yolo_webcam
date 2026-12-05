@@ -1,17 +1,14 @@
-# Ejemplo opcional. Sustituir TODAS las rutas antes de instalar como servicio de usuario.
-# app.run usa Flask/Werkzeug de desarrollo. Solo prototipo en loopback.
-# Antes de producto o escucha externa, usar WSGI de producción con un solo worker.
-# La unidad local instalada es independiente de esta plantilla de ejemplo.
+# Plantilla de ejemplo para el daemon C++/ncnn. Sustituir rutas y compilar antes de instalar.
+# El launcher selecciona un binario nativo cuya prueba ncnn pase; no ejecuta Python.
+# Escucha en loopback por defecto. La instancia Python histórica es independiente.
 [Unit]
-Description=Linux Cam local
+Description=Linux Cam native camera runtime
 After=default.target
 
 [Service]
 Type=simple
 WorkingDirectory=/REEMPLAZAR/ruta/yolo_webcam
-ExecStart=/REEMPLAZAR/ruta/yolo_webcam/.venv/bin/python /REEMPLAZAR/ruta/yolo_webcam/app.py
-Environment=HOST=127.0.0.1
-Environment=PORT=3001
+ExecStart=/REEMPLAZAR/ruta/yolo_webcam/native/run_daemon.sh --host 127.0.0.1 --port 3001
 Environment=APP_STATE_DIR=/REEMPLAZAR/ruta/yolo_webcam/.runtime
 Restart=on-failure
 RestartSec=3

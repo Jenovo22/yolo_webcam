@@ -28,7 +28,7 @@ class PerformanceTests(unittest.TestCase):
             store.save(settings)
             with patch.dict(os.environ, {"LINUX_CAM_PROFILE": "lichee-d1"}):
                 profiled = ConfigStore(Path(directory))
-                self.assertEqual(profiled.defaults.image_size, 160)
+                self.assertEqual(profiled.defaults.image_size, 320)
                 self.assertEqual(profiled.defaults.model_path, str(BASE_DIR / "best.pt"))
                 self.assertEqual(profiled.load(), (True, settings))
 
@@ -58,7 +58,7 @@ class PerformanceTests(unittest.TestCase):
             self.assertEqual((settings.source, settings.model_path, settings.confidence),
                              (old.source, old.model_path, old.confidence))
             self.assertEqual((settings.image_size, settings.width, settings.height, settings.jpeg_quality),
-                             (160, 320, 240, 55))
+                             (320, 320, 240, 55))
 
     def test_invalid_profile_and_model_fail_before_write(self):
         with patch.dict(os.environ, {"LINUX_CAM_PROFILE": "nonexistent"}):

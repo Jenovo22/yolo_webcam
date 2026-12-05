@@ -1,0 +1,61 @@
+{
+  "built_at_utc": "2026-12-05",
+  "file": "liblinux_cam_ncnn.so",
+  "sha256": "144d129ae28f1a5530f40b1d666f05a768d29d406245731d76e0fab26cee4375",
+  "bytes": 1563032,
+  "daemon_file": "linux_cam_daemon",
+  "daemon_sha256": "c8e880b21c4996aa840d1b44e835e6d9c5d2ba6dee93b669c4c81a3f52a20891",
+  "daemon_bytes": 2125912,
+  "target": "Linux riscv64 lp64d C906 Zfh + XTheadC (no vector)",
+  "ncnn_commit": "b764ebb660a108562bd2754911c0b76a607ac91b",
+  "compiler": "riscv64-unknown-linux-gnu-g++ (Xuantie-900 linux-6.6.0 glibc gcc Toolchain V3.2.0 B-20250627) 14.1.1 20240710",
+  "required_versions": [
+    "CXXABI_1.3",
+    "CXXABI_1.3.8",
+    "CXXABI_1.3.9",
+    "GCC_3.0",
+    "GLIBCXX_3.4",
+    "GLIBCXX_3.4.9",
+    "GLIBCXX_3.4.11",
+    "GLIBCXX_3.4.15",
+    "GLIBCXX_3.4.19",
+    "GLIBCXX_3.4.21",
+    "GLIBCXX_3.4.22",
+    "GLIBCXX_3.4.26",
+    "GLIBCXX_3.4.29",
+    "GLIBCXX_3.4.32",
+    "GLIBC_2.27",
+    "GLIBC_2.30",
+    "GLIBC_2.33"
+  ],
+  "needed_shared_libraries": [
+    "libpthread.so.0",
+    "libstdc++.so.6",
+    "libm.so.6",
+    "libgcc_s.so.1",
+    "libc.so.6"
+  ],
+  "elf_riscv_attributes": "rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zmmul1p0_zaamo1p0_zalrsc1p0_zfh1p0_zfhmin1p0_zca1p0_zcd1p0_xtheadba1p0_xtheadbb1p0_xtheadbs1p0_xtheadc1p0_xtheadcmo1p0_xtheadcondmov1p0_xtheadfmemidx1p0_xtheadfmv1p0_xtheadmac1p0_xtheadmemidx1p0_xtheadmempair1p0_xtheadsync1p0",
+  "options": {
+    "NCNN_RUNTIME_CPU": false,
+    "NCNN_RVV": false,
+    "NCNN_XTHEADVECTOR": false,
+    "NCNN_ZFH": true,
+    "NCNN_ZVFH": false,
+    "NCNN_BF16": false,
+    "NCNN_ZVFBFMIN": false,
+    "NCNN_ZVFBFWMA": false,
+    "NCNN_SIMPLEOCV": true,
+    "static_libstdcxx": false,
+    "static_libgcc": false
+  },
+  "bridge_source_sha256": "f95ccdd9ef54deca7f1495ead890e694847ef2b1bb59af8ee4241bf25d1e2544",
+  "cmake_source_sha256": "cf48399200c9d156aac8d05950f6f8d1e0f756474a9c8a00d8fcd6f9be5459ba",
+  "toolchain_cmake_sha256": "92de55607bca0c934cf67c64ff5c6923c66d8adc911778cb0770f6eab049fc3e",
+  "verification": {
+    "cross_compilation": "passed",
+    "ELF_vector_extensions": "absent (no xtheadvector, no rvv, no zvfh)",
+    "execution_on_lichee": "pending; run probe-isa and probe on target",
+    "FPS_on_lichee": "not measured"
+  }
+}

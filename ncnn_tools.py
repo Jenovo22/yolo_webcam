@@ -14,11 +14,14 @@ import time
 NCNN_COMMIT = "b764ebb660a108562bd2754911c0b76a607ac91b"
 
 
-def export_model(model, output, size=160, ncnn_commit=NCNN_COMMIT, precision="fp32"):
+def export_model(model, output, size=160, ncnn_commit=NCNN_COMMIT, precision="fp32", height=None):
     if precision not in {"fp32", "fp16"}:
         raise ValueError("Exportar fp32 o fp16; INT8 requiere calibrate.")
-    if size < 32 or size > 2048 or size % 32:
-        raise ValueError("size debe ser múltiplo de 32 entre32 y2048.")
+    width = size
+    height = size if height is None else height
+    for dim in (width, height):
+        if type(dim) is not int or dim < 32 or dim > 2048 or dim % 32:
+            raise ValueError("width/height deben ser múltiplos de 32 entre 32 y 2048.")
     from ncnn_backend import digest
     # Ultralytics can auto-install export extras: refuse that; use an isolated tooling env.
     os.environ["YOLO_AUTOINSTALL"] = "false"
@@ -38,7 +41,8 @@ def export_model(model, output, size=160, ncnn_commit=NCNN_COMMIT, precision="fp
     if yolo.task != "detect" or [yolo.names[i] for i in sorted(yolo.names)] != ["knife", "pistol"]:
         raise ValueError("Se requiere YOLOv8 detect con knife/pistol en ese orden.")
     # INT8 is a separate calibrated conversion, never quantize=8 here.
-    result = Path(yolo.export(format="ncnn", imgsz=size, device="cpu", batch=1, nms=False, quantize=16 if precision == "fp16" else None))
+    imgsz = [height, width] if height != width else width
+    result = Path(yolo.export(format="ncnn", imgsz=imgsz, device="cpu", batch=1, nms=False, quantize=16 if precision == "fp16" else None))
     for filename in ("model.ncnn.param", "model.ncnn.bin"):
         shutil.copy2(result / filename, output / filename)
     net = ncnn.Net()
@@ -47,7 +51,8 @@ def export_model(model, output, size=160, ncnn_commit=NCNN_COMMIT, precision="fp
     inputs, outputs = list(net.input_names()), list(net.output_names())
     if len(inputs) != 1 or len(outputs) != 1:
         raise ValueError("Se requiere exactamente una entrada y una salida decodificada.")
-    manifest = {"version": 1, "format": "yolov8-decoded-ncnn", "input_size": size,
+    manifest = {"version": 1, "format": "yolov8-decoded-ncnn", "input_size": max(width, height),
+        "input_width": width, "input_height": height,
         "names": ["knife", "pistol"], "precision": precision, "param": "model.ncnn.param",
         "bin": "model.ncnn.bin", "input_blob": inputs[0], "output_blob": outputs[0],
         "sha256": {"param": digest(output / "model.ncnn.param"), "bin": digest(output / "model.ncnn.bin")},
@@ -67,10 +72,11 @@ def calibration_images(directory, minimum=30):
 
 
 def calibrate(directory, images, output, table_tool, int8_tool):
-    from ncnn_backend import digest, load_manifest, preprocess
+    from ncnn_backend import digest, load_manifest, manifest_dimensions, preprocess
     import cv2
     import numpy as np
     directory, manifest = load_manifest(directory)
+    width, height = manifest_dimensions(manifest)
     if manifest["precision"] != "fp32":
         raise ValueError("Partir del modelo NCNN FP32, no recuantizar un artefacto INT8/FP16.")
     files = calibration_images(images)
@@ -88,7 +94,7 @@ def calibrate(directory, images, output, table_tool, int8_tool):
         frame = cv2.imread(str(path))
         if frame is None:
             raise ValueError(f"Imagen ilegible: {path}")
-        tensor, _ = preprocess(frame, manifest["input_size"])
+        tensor, _ = preprocess(frame, (width, height))
         sample = samples / f"{index:06d}.npy"
         np.save(sample, tensor, allow_pickle=False)
         npy_files.append(str(sample))
@@ -96,9 +102,8 @@ def calibrate(directory, images, output, table_tool, int8_tool):
     filelist = output / "calibration-list.txt"
     filelist.write_text("\n".join(npy_files) + "\n")
     table = output / "calibration.table"
-    size = manifest["input_size"]
     table_args = [str(tools[0]), str(directory / manifest["param"]), str(directory / manifest["bin"]),
-                  str(filelist), str(table), f"shape=[{size},{size},3]", "type=1", "method=kl", "thread=1"]
+                  str(filelist), str(table), f"shape=[{width},{height},3]", "type=1", "method=kl", "thread=1"]
     with (output / "calibration.log").open("w") as log:
         subprocess.run(table_args, check=True, stdout=log, stderr=subprocess.STDOUT)
         if not table.is_file() or table.stat().st_size == 0:
@@ -113,7 +118,8 @@ def calibrate(directory, images, output, table_tool, int8_tool):
     if not convs or quantized == 0:
         raise RuntimeError("No se detectaron convoluciones INT8; no se etiqueta el resultado como cuantizado.")
     manifest.update(precision="int8", sha256={"param": digest(output / manifest["param"]), "bin": digest(output / manifest["bin"])},
-        calibration={"method": "kl", "preprocessing": "same RGB float32 CHW square letterbox114 /255 as runtime",
+        calibration={"method": "kl", "preprocessing": "same RGB float32 CHW letterbox114 /255 as runtime",
+                     "input_width": width, "input_height": height,
                      "count": len(files), "images": provenance, "quantized_convolutions": quantized,
                      "total_convolutions": len(convs)},
         validation="Cuantizado; pendiente de prueba runtime/latencia y precisión con datos etiquetados.")
@@ -132,10 +138,11 @@ def native_probe(directory, library):
     runtime = NativeRuntime(directory, library)
     started = time.perf_counter()
     print("stage: native-inference", file=sys.stderr, flush=True)
-    raw = runtime.infer(np.zeros((3, runtime.size, runtime.size), dtype=np.float32))
+    raw = runtime.infer(np.zeros((3, runtime.height, runtime.width), dtype=np.float32))
     if not np.isfinite(raw).all():
         raise RuntimeError("Salida nativa no finita.")
     report = {"ok": True, "target": runtime.lib.lc_ncnn_target().decode(), "precision": runtime.manifest["precision"],
+              "input_width": runtime.width, "input_height": runtime.height,
               "shape": list(raw.shape), "first_inference_ms": (time.perf_counter()-started)*1000,
               "scope": "Carga/inferencia sintética; no precisión ni FPS sostenidos."}
     runtime.close()
@@ -206,7 +213,7 @@ def compare(directory, library, model, image=None, runs=3):
     frame = cv2.imread(str(image)) if image else np.random.default_rng(0).integers(0,256,(240,320,3),dtype=np.uint8)
     if frame is None:
         raise ValueError("Imagen de comparación ilegible.")
-    tensor, _ = preprocess(frame, runtime.size)
+    tensor, _ = preprocess(frame, (runtime.width, runtime.height))
     network = YOLO(str(model)).model.eval().fuse(verbose=False)
     network.model[-1].export = True
     network.model[-1].format = "ncnn"
@@ -242,7 +249,7 @@ def benchmark_native(directory, library, image=None, runs=5, warmup=1):
     samples=[]
     for index in range(1+warmup+runs):
         started=time.perf_counter()
-        tensor,transform=preprocess(frame,runtime.size)
+        tensor,transform=preprocess(frame,(runtime.width, runtime.height))
         detections=postprocess(runtime.infer(tensor),transform,.5)
         annotate(frame,detections)
         elapsed=(time.perf_counter()-started)*1000
@@ -250,7 +257,8 @@ def benchmark_native(directory, library, image=None, runs=5, warmup=1):
         elif index>warmup:samples.append(elapsed)
         print(f"Medición nativa {index+1}/{1+warmup+runs}: {elapsed:.2f}ms",file=sys.stderr,flush=True)
     report={"target":runtime.lib.lc_ncnn_target().decode(),"precision":runtime.manifest["precision"],
-            "input_size":runtime.size,"input":str(image) if image else "synthetic_black_320x240",
+            "input_size":runtime.size,"input_width":runtime.width,"input_height":runtime.height,
+            "input":str(image) if image else "synthetic_black_320x240",
             "load_ms":load_ms,"first_prediction_ms":first_ms,"samples_ms":samples,
             "median_ms":statistics.median(samples),"inference_fps_from_median":1000/statistics.median(samples),
             "scope":"Preprocesado + inferencia + NMS + anotación. Sin cámara/JPEG/HTTP ni evaluación de precisión."}
@@ -288,7 +296,7 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("export"); p.add_argument("--model",required=True);p.add_argument("--output",required=True)
-    p.add_argument("--size",type=int,default=160);p.add_argument("--ncnn-commit",default=NCNN_COMMIT)
+    p.add_argument("--size",type=int,default=160);p.add_argument("--height",type=int);p.add_argument("--ncnn-commit",default=NCNN_COMMIT)
     p.add_argument("--precision",choices=("fp32","fp16"),default="fp32")
     p=sub.add_parser("calibrate");p.add_argument("--model-dir",required=True);p.add_argument("--images",required=True)
     p.add_argument("--output",required=True);p.add_argument("--table-tool",required=True);p.add_argument("--int8-tool",required=True)
@@ -304,7 +312,7 @@ def main(argv=None):
     p.add_argument("--count",type=int,default=100);p.add_argument("--interval",type=float,default=1.0)
     args=parser.parse_args(argv)
     try:
-        if args.command=="export": report=export_model(args.model,args.output,args.size,args.ncnn_commit,args.precision)
+        if args.command=="export": report=export_model(args.model,args.output,args.size,args.ncnn_commit,args.precision,args.height)
         elif args.command=="calibrate": report=calibrate(args.model_dir,args.images,args.output,args.table_tool,args.int8_tool)
         elif args.command=="probe":
             if args.worker: report=native_probe(args.model_dir,args.library)

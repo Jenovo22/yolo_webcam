@@ -1,12 +1,27 @@
 # Linux Cam — detección local de cuchillos y pistolas
 
-Aplicación de detección local desarrollada inicialmente en PC Linux y posteriormente adaptada/comprobada en caliente en una plataforma Lichee, según confirmación del equipo. Procesa cámara USB o archivo de vídeo con un modelo YOLO local y presenta vídeo anotado, detecciones, eventos y métricas. No se conocen aquí el modelo exacto, CPU, RAM, sistema operativo ni características eléctricas de Lichee; no hay hardware conectado durante esta actualización documental.
+Aplicación de detección local desarrollada inicialmente en PC Linux y posteriormente adaptada/comprobada en caliente en una plataforma Lichee, según confirmación del equipo. El runtime actual procesa cámara USB mediante ncnn/C++; presenta vista previa, detecciones bajo demanda o continuas, eventos y métricas. El runtime C++ aún no admite archivos de vídeo. No se conocen aquí el rendimiento sostenido ni la precisión validada en la Lichee; no hay hardware conectado durante esta implementación.
 
 El equipo está integrado por Jerónimo Novoa (modelo y lógica/pipeline), Sergio Gil (plataforma Linux embebida e instrumentación) y Sebastián Torres (interfaz y carcasa). El equipo confirma que Sebastián diseñó y materializó físicamente la carcasa; las fotografías están pendientes de incorporación. El video permanece **En elaboración — pendiente de publicación e incorporación del enlace**.
 
-Para vista previa con análisis únicamente al pulsar **Detectar ahora**, ver [detección manual de capturas](docs/manual_detection.md). Este modo carga YOLO al solicitarlo y separa el resultado del vídeo en vivo.
+Para vista previa con análisis únicamente al pulsar **Detectar ahora**, ver la sección vigente en [manual de usuario](docs/user_manual.md). El daemon carga ncnn al primer análisis y separa el resultado del vídeo en vivo; docs/manual_detection.md conserva el procedimiento Python histórico.
 
-## Preparación y ejecución
+## Runtime de cámara C++
+
+El servicio web de cámara es `linux_cam_daemon` (C++17). El build de PC lo deja en `.runtime/native-build/bridge-host/`; los builds RISC-V preparados para distribución quedan en `native/lib/<target>/`. No hay un ejecutable dentro de `native/daemon/`, que contiene únicamente código fuente. El modelo por defecto es `models/best_map_ncnn_320` (`.param` + `.bin`, FP32 320 × 320). El primer arranque queda en bring-up y no abre la cámara ni carga el modelo. Captura/preview e inferencia continua tienen límites separados. Consulte [runtime y comandos](docs/native_runtime.md).
+
+```bash
+cmake --build .runtime/native-build/bridge-host -j2
+./.runtime/native-build/bridge-host/linux_cam_daemon serve \
+  --root "$PWD" --model-dir "$PWD/models/best_map_ncnn_320" \
+  --host 127.0.0.1 --port 3001
+```
+
+Abra `http://127.0.0.1:3001`, elija una cámara USB, use «Probar cámara sin guardar» y después «Guardar e iniciar». Para probar el contrato en PC sin webcam agregue `--synthetic`; eso no valida cámara física ni la placa.
+
+## Pipeline Python anterior y herramientas offline
+
+Las instrucciones siguientes describen el pipeline Python/Flask anterior y las herramientas que todavía usan Python para entrenamiento, exportación y evaluación. `python app.py` no inicia el nuevo runtime C++ y no debe ejecutarse a la vez que el daemon sobre la misma cámara.
 
 El entorno local utilizado es `.venv` con Python 3.12; otras versiones pueden servir si son compatibles con las dependencias. Para PC Linux con inferencia en CPU, instalar primero PyTorch y Torchvision desde el índice oficial CPU y después el resto de dependencias:
 
@@ -28,7 +43,7 @@ El primer arranque queda en `needs_setup`. Guardar una configuración válida in
 
 El [índice documental](docs/README.md) organiza manual, requisitos, evidencias y antecedentes. Proyecto ofrece enlaces de lectura a esos documentos mediante rutas fijas del servicio.
 
-La navegación compartida tiene dos secciones: [Cámara](http://127.0.0.1:3001/) concentra vídeo anotado, alertas, historial, métricas y todos los controles; [Proyecto](http://127.0.0.1:3001/project) reúne 17 CTX agrupados en objetivos/equipo, mínimos, entregables y excepción autorizada. La comunicación SBC–microcontrolador se marca «No aplica — excepción autorizada por el docente». Proyecto no abre vídeo, audio ni conexiones de supervisión. Sus marcas «Leído por mí» son personales del navegador y no cambian evidencia. El catálogo fechado se mantiene en `project_catalog.py`. En otra dirección/puerto, conservar las rutas `/` y `/project`.
+La navegación del daemon C++ conserva dos secciones: [Cámara](http://127.0.0.1:3001/) contiene operación, alertas, historial, métricas y configuración; [Proyecto](http://127.0.0.1:3001/project) enlaza el manual y documentos de entrega. La lista completa de requisitos CTX está en [Requisitos](docs/requirements.md). Las rutas de documentos son fijas y de solo lectura.
 
 - [Manual: bring-up, operación y factory reset](docs/user_manual.md).
 - [Descripción y límites](docs/system_description.md).
@@ -38,6 +53,9 @@ La navegación compartida tiene dos secciones: [Cámara](http://127.0.0.1:3001/)
 - [Contribuciones del equipo](docs/team_contributions.md).
 - [Declaración de uso de IA](docs/ai_usage.md).
 - [Perfil CPU y mediciones para Lichee RV Dock D1](docs/lichee_optimization.md).
+- [Runtime C++ nativo](docs/native_runtime.md).
+- [Revisión de código y optimización](docs/code_review.md).
+- [Mapa de código y diagramas](docs/code_map.md).
 
 ## Desarrollo y pruebas
 
@@ -48,7 +66,7 @@ node tests/test_alerts.cjs
 
 Las pruebas básicas no requieren cámara ni YOLO instalado: utilizan fuentes/adaptadores controlados. Los casos HTTP requieren Flask; se omiten explícitamente si falta. Los tests no acreditan precisión del modelo ni funcionamiento en hardware. No ejecutar varios procesos WSGI sobre la misma fuente: el runtime y el historial son de un proceso.
 
-Archivos principales: `app.py` compone HTTP y ciclo de vida; `config.py` valida/persiste; `pipeline.py` captura/procesa; `inference.py` adapta YOLO; `monitoring.py` inspecciona `/proc`; `templates/index.html` presenta la interfaz.
+Para entender responsabilidades y recorridos, consulte la [revisión de código](docs/code_review.md), la [guía de desarrollo](docs/code_map.md) y los diagramas interactivos listados en el [índice documental](docs/README.md). En este repositorio hay dos implementaciones: el daemon C++/ncnn es la ruta principal de cámara; Python/Flask se conserva para compatibilidad, herramientas y operaciones offline. No ejecute ambos runtimes contra la misma cámara.
 
 ## Estructura del repositorio
 
@@ -61,8 +79,14 @@ yolo_webcam/
 ├── cameras.py, camera_probe.py  # Enumeración y prueba temporal USB
 ├── monitoring.py                # Instrumentación Linux
 ├── project_catalog.py           # CTX y guía compartida del operador
-├── doctor.py, evaluate.py       # Herramientas CLI
-├── requirements.txt
+├── doctor.py, evaluate.py       # Diagnóstico y evaluación offline
+├── performance.py, ncnn_tools.py# Perfilado y herramientas de conversión ncnn
+├── requirements.txt             # Entorno Python de tooling/runtime histórico
+├── tools/                       # Exportadores y scripts auxiliares
+├── native/
+│   ├── daemon/                   # Runtime C++17, cámara V4L2, detector y HTTP
+│   └── lib/<target>/             # Paquetes C906, C906 sin vector y scalar
+├── models/                      # Exportaciones ncnn y manifests
 ├── templates/                   # base.html, index.html, project.html
 ├── static/                      # Estilos y JavaScript de ambas pestañas
 ├── tests/                       # Unitarias, HTTP, SSE y política de audio
@@ -71,13 +95,13 @@ yolo_webcam/
     ├── README.md                # Índice documental
     ├── user_manual.md           # Guía, diagnóstico y procedimientos
     ├── requirements.md, verification_matrix.md
-    ├── architecture.md, system_description.md
+    ├── architecture.md, code_map.md, system_description.md
     ├── team_contributions.md, ai_usage.md
     ├── images/architecture.png
-    └── history/                 # Registro inicial preservado e índice
+    └── history/                 # Antecedentes y registros de trabajo archivados
 ```
 
-Los módulos Python se conservan en raíz para no romper imports. `.venv/` y `.runtime/` son locales e ignorados; el modelo permanece fuera del repositorio de aplicación en su ubicación actual. El antecedente `odd/tasks/documentacion-inicial.md` se trasladó sin alterar contenido a [docs/history/](docs/history/README.md).
+Los módulos Python se conservan en raíz para no romper imports ni los comandos existentes. `best.pt` es el checkpoint de entrenamiento; el daemon C++ usa el export ncnn bajo `models/`, mientras el Python histórico resuelve `../best.pt` por defecto y permite cambiarlo con `MODEL_PATH`. `.venv/` y `.runtime/` son locales e ignorados. Los antiguos registros de `odd/tasks/` quedaron organizados en `docs/history/task-logs/`; el índice de [antecedentes](docs/history/README.md) explica su procedencia.
 
 ## Cámaras, alertas y herramientas locales
 
@@ -94,9 +118,9 @@ Doctor solo inspecciona dependencias, modelo/configuración, permisos/cámaras, 
 
 Último snapshot de verificación completa registrado históricamente: **41/41 casos OK en `.venv`, sin omisiones**, y 15 aserciones Node de la política sonora. Incluye SSE/cursor/retención/cierre, señal antes de JPEG bloqueado, transición de clases, separación de páginas, coherencia de la guía y rutas documentales protegidas/limitadas. En esta consolidación, el comando dirigido `python3 -m unittest discover -s tests -p 'test_web.py' -v` omitió 10 casos por `Flask no instalado` en el intérprete activo; no es un pase, no se instaló nada y la suite completa no se repitió. Ver matriz para los snapshots previos y su contexto.
 
-Para una SBC, comenzar con un perfil medido de menor carga: FPS 5, imagen de inferencia 320, cámara 640×480 y `inference_threads=1`. El valor predeterminado `0` conserva la selección automática de hilos en PC. El equipo confirma adaptación/comprobación en caliente en Lichee, sin especificaciones o resultados por escenario disponibles. Los resultados iniciales PC reportados (14–20 FPS, RSS 410,3 MB y 20 ms inferencia+anotación) se detallan como dato declarado, no benchmark, en la matriz; no se extrapolan a Lichee. No se modificó configuración local ni reinició servicio.
+Para una SBC, comenzar con el perfil manual fijado: FPS 5, inferencia 320×320, cámara 320×240 y `inference_threads=1`. El valor predeterminado `0` conserva la selección automática de hilos en PC. El equipo confirma adaptación/comprobación en caliente en Lichee, sin especificaciones o resultados por escenario disponibles. Los resultados iniciales PC reportados (14–20 FPS, RSS 410,3 MB y 20 ms inferencia+anotación) se detallan como dato declarado, no benchmark, en la matriz; no se extrapolan a Lichee. No se modificó configuración local ni reinició servicio.
 
-Para el backend opcional nativo C++/ncnn y el flujo de calibración INT8, ver [C906 y RVV 0.7.1](docs/ncnn_c906.md). La exportación FP32 no implica cuantización.
+El daemon C++/ncnn descrito arriba es el runtime principal para cámara. [C906 y RVV 0.7.1](docs/ncnn_c906.md) documenta sus targets y las herramientas offline de calibración INT8; FP32 sigue como default. El export FP16 320 comparte hash de origen y se puede comparar desde PC, pero su benchmark sintético fue 2,6 % más lento y falta evaluación etiquetada y prueba en Lichee.
 
 ## Estado y alcance
 

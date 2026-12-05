@@ -1,14 +1,36 @@
 cmake_minimum_required(VERSION 3.16)
 project(linux_cam_ncnn LANGUAGES CXX)
 find_package(ncnn REQUIRED CONFIG)
+find_package(Threads REQUIRED)
+
 add_library(linux_cam_ncnn SHARED bridge.cpp)
 target_link_libraries(linux_cam_ncnn PRIVATE ncnn)
 target_compile_features(linux_cam_ncnn PRIVATE cxx_std_11)
 set_target_properties(linux_cam_ncnn PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+add_executable(linux_cam_daemon
+  daemon/main.cpp
+  daemon/v4l2_camera.cpp
+  daemon/detector.cpp
+  daemon/isa_probe.cpp
+  daemon/http_server.cpp
+  daemon/runtime.cpp
+)
+target_link_libraries(linux_cam_daemon PRIVATE ncnn Threads::Threads)
+target_compile_features(linux_cam_daemon PRIVATE cxx_std_17)
+
 if(C906)
   target_compile_definitions(linux_cam_ncnn PRIVATE LC_TARGET_C906=1)
+  target_compile_definitions(linux_cam_daemon PRIVATE LC_TARGET_C906=1)
   target_link_options(linux_cam_ncnn PRIVATE -static-libstdc++ -static-libgcc)
+  target_link_options(linux_cam_daemon PRIVATE -static-libstdc++ -static-libgcc)
+elseif(LC_C906_NOVEC)
+  target_compile_definitions(linux_cam_ncnn PRIVATE LC_TARGET_C906_NOVEC=1)
+  target_compile_definitions(linux_cam_daemon PRIVATE LC_TARGET_C906_NOVEC=1)
 elseif(LC_RISCV_SCALAR)
   target_compile_definitions(linux_cam_ncnn PRIVATE LC_TARGET_SCALAR=1)
+  target_compile_definitions(linux_cam_daemon PRIVATE LC_TARGET_SCALAR=1)
 endif()
+
 install(TARGETS linux_cam_ncnn LIBRARY DESTINATION lib)
+install(TARGETS linux_cam_daemon RUNTIME DESTINATION bin)

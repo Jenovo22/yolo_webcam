@@ -67,7 +67,8 @@
       if(!event.replayed) {
         if(event.kind==='detection' || event.kind==='detection_clear') {
           current={detections:event.detections||[],time:event.time,runtime_id:event.runtime_id,frame_sequence:event.frame_sequence};
-          render(current.detections,event.captured_at||current.time,event.detection_mode==='manual'?'Captura analizada · ':'');
+          const prefix=event.detection_mode==='manual'?'Captura analizada · ':'Análisis del fotograma #'+(event.frame_sequence||'?')+' · ';
+          render(current.detections,event.captured_at||current.time,prefix);
           current={...current,runtime_id:event.runtime_id,frame_sequence:event.frame_sequence};
         } else if(event.kind==='runtime_state' && ['error','stopped','reconnecting','completed'].includes(event.state) || ['factory_reset','configuration','camera_test'].includes(event.kind)) {
           current=null;banner.dataset.alert='false';text.textContent='Procesamiento actualizado; consulte el estado del worker.';
@@ -112,8 +113,18 @@
           else{banner.dataset.alert='false';text.textContent=job.busy?'Analizando una captura; la vista previa no se analiza.':'Modo manual: pulse Detectar ahora. La vista previa no se analiza.';current=null;}
           return;
         }
-        if(fresh)render(Array.isArray(data.detections)?data.detections:[],data.last_frame_at);
-        else if(!current || !live){banner.dataset.alert='false';text.textContent='Sin lectura activa del detector.';current=null;}
+        const inference=data.inference||{};
+        if(fresh&&inference.frame_sequence>0) {
+          render(Array.isArray(data.detections)?data.detections:[],inference.captured_at||data.last_frame_at,
+            (inference.fresh?'Resultado del fotograma actual · ':'Último resultado del fotograma #'+inference.frame_sequence+' · '));
+          current={...current,runtime_id:data.runtime_id,frame_sequence:inference.frame_sequence};
+        } else if(!current || !live) {
+          banner.dataset.alert='false';
+          text.textContent=fresh&&inference.state==='running'
+            ? 'La cámara sigue en vivo; la inferencia está procesando el último fotograma.'
+            : 'Sin lectura activa del detector.';
+          current=null;
+        }
       },
       unavailable() {if(!live){banner.dataset.alert='false';text.textContent='No hay conexión actual con el detector.';current=null;}}
     };

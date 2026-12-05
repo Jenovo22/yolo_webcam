@@ -25,13 +25,13 @@ el('video').addEventListener('error', () => { if (!streamKey) return;stopVideo('
 function showManual(data){
   const manual=data.settings&&data.settings.detection_mode==='manual', job=data.manual||{};
   el('manual-panel').hidden=!manual;
-  el('video-mode-label').textContent=manual?'VISTA PREVIA · SIN ANÁLISIS':'MJPEG · YOLO';
-  el('fps-label').textContent=manual?'FPS vista previa':'FPS instantáneos';
-  el('processing-label').textContent=manual?'Análisis de captura':'Inferencia + anotación';
-  el('latency-label').textContent=manual?'Total de la solicitud':'Procesamiento + JPEG';
-  el('frames-label').textContent=manual?'Fotogramas de vista previa':'Fotogramas procesados';
-  el('detections-heading').textContent=manual?'Última captura analizada':'Detecciones actuales';
-  el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'La lista y el vídeo pueden corresponder a fotogramas cercanos. Confianza no equivale a precisión validada.';
+  el('video-mode-label').textContent=manual?'VISTA PREVIA · SIN ANÁLISIS':'VISTA PREVIA LIMPIA · YOLO SEPARADO';
+  el('fps-label').textContent=manual?'FPS vista previa':'FPS de cámara y vista previa';
+  el('processing-label').textContent=manual?'Análisis de captura':'Inferencia';
+  el('latency-label').textContent=manual?'Total de la solicitud':'Captura + JPEG';
+  el('frames-label').textContent=manual?'Fotogramas de vista previa':'Inferencias completadas';
+  el('detections-heading').textContent=manual?'Última captura analizada':'Último resultado de inferencia';
+  el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'La vista previa no conserva cajas anteriores. El resultado indica su número de fotograma y puede quedar por detrás del vídeo. Confianza no equivale a precisión validada.';
   if(el('detect-now'))el('detect-now').disabled=!manual||detecting||job.busy||data.state!=='running';
   if(!manual){el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;return;}
   const labels={idle:'Pulse Detectar ahora para analizar una captura.',loading:'Cargando modelo por primera vez. La vista previa continúa; puede tardar.',processing:'Analizando la captura. Espere; no se encolan solicitudes.',completed:'Análisis terminado.',error:'Error al analizar: '+(job.error||'sin detalle'),cancelled:'Análisis cancelado o procesamiento detenido.'};
@@ -58,7 +58,7 @@ async function update() {
     el('state').textContent=stateLabels[data.state]||data.state;el('state').dataset.state=data.state;
     el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'');
     el('error').textContent=data.last_error||'';
-    el('fps').textContent=m.fps??'—';el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
+    el('fps').textContent=m.preview_fps??m.captured_fps??m.fps??'—';el('inference-fps').textContent=data.settings&&data.settings.detection_mode==='manual'?'—':(m.inference_fps??'—');el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
     const instrument=data.instrumentation||{};
     el('cpu').textContent=Number.isFinite(instrument.process_cpu_percent_one_core)?instrument.process_cpu_percent_one_core.toFixed(1):'—';
     el('rss').textContent=Number.isFinite(instrument.process_rss_bytes)?(instrument.process_rss_bytes/1048576).toFixed(1):'—';
@@ -70,9 +70,10 @@ async function update() {
       if(streamKey!==key&&Date.now()>=retryAt){streamKey=key;el('video').src='/video_feed?t='+Date.now();el('video').style.display='block';el('placeholder').hidden=true;}
     }else stopVideo(data.configured?'Sin imagen actual: '+(stateLabels[data.state]||data.state):'Complete la configuración inicial.');
     sequence=data.sequence??null;
-    el('frame-info').textContent=data.last_frame_at?'Último fotograma: '+new Date(data.last_frame_at).toLocaleString('es')+' · '+(data.dimensions?data.dimensions.width+' × '+data.dimensions.height:'sin dimensiones'):'';
+    const inference=data.inference||{};
+    el('frame-info').textContent=data.last_frame_at?'Último fotograma de vista previa: '+new Date(data.last_frame_at).toLocaleString('es')+' · '+(data.dimensions?data.dimensions.width+' × '+data.dimensions.height:'sin dimensiones')+(data.settings&&data.settings.detection_mode==='continuous'?' · Inferencia '+(inference.state||'pendiente')+' · Resultado del fotograma #'+(inference.frame_sequence||0)+(inference.fresh?' (actual)':' (anterior)'):''):'';
     const current=data.state==='running'&&fresh&&Array.isArray(data.detections)?data.detections:[];
-    if(!latestSignal||latestSignal.runtime_id!==data.runtime_id||Number(data.sequence)>=latestSignal.frame_sequence)list('detections',current.map(d=>detectionText(d,data.last_frame_at)),'Sin detecciones actuales.');
+    if(!latestSignal||latestSignal.runtime_id!==data.runtime_id||Number(data.sequence)>=latestSignal.frame_sequence)list('detections',current.map(d=>detectionText(d,inference.captured_at||data.last_frame_at)),'Sin detecciones del último análisis.');
     showManual(data);
     el('instrumentation').textContent=JSON.stringify(data.instrumentation,null,2);
     showEvents(data.events||[]);
@@ -84,7 +85,7 @@ async function update() {
       el('worker-status').textContent='Telemetría demorada ('+statusFailures+'/3); manteniendo vista previa…';
       el('error').textContent='';
     }else{
-      el('state').textContent='Sin conexión';el('state').dataset.state='offline';el('worker-status').textContent='Telemetría no disponible; consulte el canal de alertas.';el('error').textContent=message;for(const id of ['fps','processing','latency','frames','cpu','rss'])el(id).textContent='—';stopVideo('No se puede confirmar una imagen actual.');notifications.unavailable();
+      el('state').textContent='Sin conexión';el('state').dataset.state='offline';el('worker-status').textContent='Telemetría no disponible; consulte el canal de alertas.';el('error').textContent=message;for(const id of ['fps','inference-fps','processing','latency','frames','cpu','rss'])el(id).textContent='—';stopVideo('No se puede confirmar una imagen actual.');notifications.unavailable();
     }
   }
   finally{clearTimeout(timeout);setTimeout(update,2500);}
@@ -117,7 +118,7 @@ async function cameras(){
   }catch(error){el('camera-list-note').textContent=error.message+'; conserve la entrada manual.';}
 }
 if(el('configuration')){
-  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;mutate('/configure',body);});
+  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;mutate('/configure',body);});
   if(el('detect-now'))el('detect-now').addEventListener('click',async()=>{
     if(detecting)return;detecting=true;el('detect-now').disabled=true;
     el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;

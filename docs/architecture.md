@@ -1,24 +1,31 @@
-# Arquitectura implementada
+# Arquitectura del runtime C++
+
+El servidor de operación es `native/daemon/linux_cam_daemon` (C++17). El navegador continúa usando los archivos HTML/CSS/JavaScript existentes; el proceso de cámara, control HTTP, persistencia y carga ncnn ya no dependen de Flask, PyTorch o Ultralytics. Las herramientas offline de entrenamiento/exportación/evaluación Python y el pipeline Flask anterior se conservan como herramientas históricas.
 
 | Módulo | Responsabilidad |
 |---|---|
-| `app.py` | Fábrica Flask, endpoints, autenticación, controller y reemplazo ordenado del runtime. |
-| `config.py` | Validación de valores, resolución de rutas, escritura JSON atómica y defaults/reset. |
-| `pipeline.py` | Worker único, fuentes USB/archivo, reconexión, EOF, JPEG compartido y eventos acotados. |
-| `inference.py` | Carga local YOLO, verificación de etiquetas y extracción de cajas/clase/confianza. |
-| `monitoring.py` | CPU, RSS, interfaces, puertos y accesos de vídeo mediante `/proc`. |
-| `templates/index.html` | Configuración local, seguimiento, reset y presentación de errores. |
-| `project_catalog.py` / `templates/project.html` | Snapshot documental y presentación de requisitos, procedencia, responsables y estados; no inicia operaciones. |
+| `native/daemon/main.cpp` | CLI, inicialización de bring-up, señales y ciclo de vida del daemon. |
+| `native/daemon/runtime.cpp` | Configuración JSON atómica, autenticación, bring-up/reset, captura, worker de inferencia latest-frame, eventos, status, documentos e instrumentación. |
+| `native/daemon/http_server.cpp` | HTTP, MJPEG, SSE con cursor y límites de solicitudes. |
+| `native/daemon/v4l2_camera.cpp` | Enumeración/lectura V4L2 USB, decodificación a BGR y fuente sintética para smoke. |
+| `native/daemon/detector.cpp` | Carga ncnn directa de `.param/.bin`, inferencia y anotación. |
+| `templates/` y `static/` | Dashboard, instrucciones y comportamiento visual del navegador. |
+| `docs/` | Manual, requisitos, matriz y límites de la implementación. |
+| Python de raíz | Pipeline anterior y herramientas offline de entrenamiento, conversión y evaluación. |
 
-Flujo: configuración guardada → controller inicia worker → fuente local → YOLO → anotación/JPEG → último fotograma compartido → consumidores MJPEG. `/status` consulta métricas, configuración y eventos; no inicia la captura. Sin configuración el worker no abre hardware. No se importa OpenCV ni Ultralytics hasta utilizar los adaptadores.
+Flujo: bring-up (`configured=false`) → el usuario elige USB y guarda → prueba de apertura/captura → configuración atómica → hilo V4L2 que entrega preview JPEG limpio → en modo continuo, worker independiente que procesa una ranura del último frame. Una inferencia lenta descarta frames reemplazados y no dibuja cajas antiguas en el preview. En modo manual, `POST /detect` captura el fotograma más reciente y carga el modelo bajo demanda; el JPEG anotado queda ligado al ID actual y los IDs obsoletos dan 404. El modelo default es `models/best_map_ncnn_320`, 320 × 320 FP32, un hilo.
 
-La señal por transición de clases se publica al terminar predict (inferencia y anotación), antes de JPEG. Events utiliza Condition, IDs con época/secuencia y deque acotada. `/events` suscribe SSE con cursor antes de generar la primera respuesta, sin mantener locks durante envíos ni consultar instrumentación. Apertura no reproduce historial; backfill de reconexión se etiqueta, retención insuficiente resincroniza y cierre despierta esperas. Cámara consume SSE y polling separado para telemetría; Proyecto solo contiene documentación/marcas personales, con base y navegación compartidas. Audio únicamente en Cámara, opt-in y con cooldown confirmado tras programar tono.
+`fps` regula captura/preview e `inference_fps` limita la inferencia continua. El status conserva `metrics.fps` por compatibilidad y expone `preview_fps`, `captured_fps` e `inference_fps` por separado. Los manifests FP16 se aceptan solo con soporte del build; los INT8 exigen NCNN_INT8 y metadata coherente de calibración. FP32 sigue por defecto.
 
-`POST /configure` valida entrada, confirma archivos locales, detiene worker, persiste y crea otro. `POST /factory-reset` detiene, restaura defaults, marca `configured=false` y limpia eventos. Cada runtime es de un solo uso. Un bloqueo nativo que impide cierre impide reemplazarlo por otro; se informa error. El CLI solicita cierre al recibir SIGTERM o interrupción.
+`/cameras` consulta sysfs y no abre nodos de vídeo. La prueba temporal pausa al worker, captura y trata de restaurar la configuración. `POST /configure` valida modelo y fuente, libera el worker anterior, valida USB, persiste y arranca; ante error restaura la configuración previa. Factory reset detiene el worker, guarda defaults con `configured=false`, reinicia IDs/telemetría/eventos y conserva el modelo/medios. El runtime no admite fuente `video`; devuelve HTTP 422.
 
-El servidor de un solo proceso escucha loopback por defecto; requiere credenciales ambientales para otro enlace. Mutaciones requieren loopback, token de la página, JSON y confirmación para reset; no están disponibles en escucha externa. Host local también se valida. No se permite configuración de URLs de red como fuente ni modelo.
+El status incluye estado del worker, fuente, detecciones, solicitud manual, eventos, RSS/CPU/memoria, tráfico agregado de red, sockets del proceso y descriptores V4L2. `/events` usa época/secuencia, replay marcado y resincronización si el cursor queda fuera del buffer. El dashboard reproduce el historial sin sonido; el sonido se gestiona desde el JS existente y requiere opt-in.
 
-Este prototipo utiliza servidor de desarrollo Flask/Werkzeug local y memoria por proceso; no soporta varios workers WSGI compartiendo la fuente. La instancia `linux-cam.service` del usuario está instalada en `~/.config/systemd/user`, enabled y active en `127.0.0.1:3001`, configurada para `/dev/video0` y observada en `running` el 2026-12-04. La plantilla del repositorio sigue siendo un ejemplo separado de esa instancia local. Esto no certifica un servicio de producto ni prueba reinicio tras reboot; antes de producto o exposición externa se requiere WSGI de producción con un solo worker y revisar autenticación/transporte. El equipo confirma pruebas en caliente en PC y Lichee; faltan condiciones y resultados por caso de Lichee, no la existencia de toda prueba en esa plataforma. La [matriz](verification_matrix.md) preserva observaciones y límites. El diagrama de imagen preexistente se conserva como antecedente, no como arquitectura de esta versión.
+Para recorrer los componentes con más detalle, abra el [mapa de código](code_map.md), la [revisión de rendimiento](code_review.md) o los [diagramas interactivos](code_map.md#diagrama-y-documentos-relacionados).
+
+La escucha predeterminada es loopback; mutaciones requieren token aleatorio de la página y peer loopback. Una escucha externa exige credenciales HTTP Basic desde variables de entorno y bloquea las mutaciones. HTTP Basic no cifra el tráfico. El detalle de comandos y límites está en [Runtime C++ nativo](native_runtime.md).
+
+Los resultados históricos del pipeline Python descritos en la matriz no son resultados de este daemon. El build host y el build RISC-V scalar se compilaron en el PC durante esta implementación; no se probó binario en Lichee, cámara USB física, precisión del modelo ni estabilidad sostenida. El diagrama de imagen preexistente se conserva como antecedente, no como arquitectura de esta versión.
 
 ## Cronología y plataformas confirmadas
 

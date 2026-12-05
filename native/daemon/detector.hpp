@@ -1,0 +1,67 @@
+#pragma once
+
+#include <net.h>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace lc {
+
+struct ModelManifest {
+    int version = 0;
+    std::string format;
+    int input_size = 0;
+    int input_width = 0;
+    int input_height = 0;
+    std::string precision;
+    std::string param_path;
+    std::string bin_path;
+    std::string input_blob;
+    std::string output_blob;
+    int calibration_image_count = 0;
+    int quantized_convolutions = 0;
+    int total_convolutions = 0;
+};
+
+struct Detection {
+    int class_id = 0;
+    std::string label;
+    float confidence = 0.0f;
+    float x1 = 0.0f;
+    float y1 = 0.0f;
+    float x2 = 0.0f;
+    float y2 = 0.0f;
+};
+
+bool load_manifest(const std::string& model_dir, ModelManifest& out, std::string& err);
+
+class Detector {
+public:
+    Detector() = default;
+    ~Detector() = default;
+
+    Detector(const Detector&) = delete;
+    Detector& operator=(const Detector&) = delete;
+
+    bool load(const std::string& model_dir, int threads, std::string& err);
+    bool infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_thresh,
+                   std::vector<Detection>& out, std::string& err) const;
+
+    const ModelManifest& manifest() const { return manifest_; }
+    static const char* target_name();
+
+private:
+    ModelManifest manifest_;
+    ncnn::Net net_;
+    int expected_anchors_ = 0;
+    bool loaded_ = false;
+};
+
+void annotate_bgr(std::vector<uint8_t>& bgr, int width, int height,
+                  const std::vector<Detection>& detections);
+
+bool encode_bgr_jpeg(const uint8_t* bgr, int width, int height, int quality,
+                     std::vector<uint8_t>& rgb_scratch, std::vector<uint8_t>& out_jpeg);
+
+}  // namespace lc

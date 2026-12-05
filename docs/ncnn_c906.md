@@ -12,14 +12,22 @@ La cuantización necesita imágenes **reales y representativas**, mínimo operat
 
 ## Inicio con los artefactos incluidos
 
-El repositorio incluye dos exportaciones locales en `models/ncnn160-fp32` y
-`models/ncnn160-fp16`, con manifiestos y comprobaciones realizadas en el PC.
-La variante inicial es **FP32** porque pasó la comparación numérica documentada;
-FP16 queda como alternativa experimental. Ninguna es INT8.
-La biblioteca adicional para la placa se distribuye en
-`native/lib/c906/liblinux_cam_ncnn.so`; su procedencia y hashes están en
-`native/lib/c906/build-info.json`. Los artefactos no acreditan ejecución en la
-placa hasta completar la prueba siguiente.
+El modelo recomendado para iniciar la operación es **`models/best_map_ncnn_320`**:
+entrada cuadrada 320×320, salida `[6,2100]`, FP32. Procede del mismo hash de
+`best.pt`; no fue reentrenado ni está cuantizado. La cámara se conserva en
+320×240 y el runtime aplica letterbox al tensor de entrada. El export 640 queda
+como comparación de mayor detalle/coste; 160 y 160×128 se mantienen como
+experimentos de menor cómputo que pueden perder objetos pequeños. Ningún tiempo
+medido en PC acredita rendimiento o precisión en Lichee.
+Los binarios adicionales para la placa (tanto la biblioteca compartida
+`liblinux_cam_ncnn.so` como el daemon puro C++ `linux_cam_daemon`) se distribuyen
+en tres niveles en `native/lib/`:
+- `native/lib/c906/`: `rv64gc_zfh_xtheadvector_xtheadc` (`XTheadVector` + `Zfh`, runtimes estáticos).
+- `native/lib/c906-novec/`: `rv64gc_zfh_xtheadc` (`Zfh` + `XTheadC` sin vectores, para kernels con Ghostwrite o RVV bloqueado).
+- `native/lib/riscv64-scalar/`: `rv64gc` escalar puro (máxima compatibilidad).
+Su procedencia y hashes están en el `build-info.json` de cada subdirectorio.
+Los artefactos no acreditan ejecución en la placa hasta completar la prueba
+siguiente.
 
 En la Lichee, detener primero la aplicación con **Ctrl+C**. Si está como servicio,
 usar `systemctl --user stop linux-cam.service`. Después:
@@ -28,10 +36,10 @@ usar `systemctl --user stop linux-cam.service`. Después:
 cd ~/apps/yolo_webcam
 git pull --ff-only origin main
 source .venv/bin/activate
-python performance.py profile --model "$PWD/best.pt" --apply --app-stopped
+python performance.py manual-profile --model "$PWD/best.pt" --apply --app-stopped
 python ncnn_tools.py probe \
-  --model-dir "$PWD/models/ncnn160-fp32" \
-  --library "$PWD/native/lib/c906/liblinux_cam_ncnn.so"
+  --model-dir "$PWD/models/best_map_ncnn_320" \
+  --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so"
 ```
 
 Continuar si la prueba muestra `"ok": true`. Si termina con `Illegal instruction`,
@@ -40,28 +48,33 @@ prueba aprobada. El comando de prueba se ejecuta en su propio proceso; Flask
 además repite una prueba en un proceso hijo antes de habilitar este backend.
 No se cambian mitigaciones ni kernel para forzar su ejecución.
 
+El probe parte de la variante escalar porque ya se reportó `SIGILL` con la
+variante C906 en esta placa. Si pasa, inicia el dashboard en modo manual con el
+mismo manifest de 320:
+
 ```bash
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
 LINUX_CAM_PROFILE=lichee-d1 LINUX_CAM_BACKEND=ncnn \
-NCNN_MODEL_DIR="$PWD/models/ncnn160-fp32" \
-NCNN_LIBRARY="$PWD/native/lib/c906/liblinux_cam_ncnn.so" \
+NCNN_MODEL_DIR="$PWD/models/best_map_ncnn_320" \
+NCNN_LIBRARY="$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" \
 MODEL_PATH="$PWD/best.pt" python app.py
 ```
 
-Abrir el dashboard por el túnel SSH habitual y comprobar `Motor: ncnn fp32`.
-Comparar los FPS y milisegundos con una escena equivalente. El perfil160 puede
-perder objetos pequeños y requiere evaluar esa pérdida. Para medir sin abrir la
-cámara, detener la aplicación y ejecutar:
+El preset fija inferencia 320, cámara 320×240, 5 FPS de vista previa y un hilo;
+el modelo solo se carga al solicitar una detección. Abrir el dashboard por el
+método local configurado y comprobar `Motor: ncnn fp32`. Comparar latencias con
+escenas equivalentes y registrar calidad contra etiquetas. Para medir sin abrir
+la cámara, detener la aplicación y ejecutar:
 
 ```bash
 python ncnn_tools.py benchmark \
-  --model-dir "$PWD/models/ncnn160-fp32" \
-  --library "$PWD/native/lib/c906/liblinux_cam_ncnn.so" --runs 5 --warmup 1
+  --model-dir "$PWD/models/best_map_ncnn_320" \
+  --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" --runs 5 --warmup 1
 ```
 
-Para comparar **FP16 experimental**, cambiar solo `--model-dir` a
-`"$PWD/models/ncnn160-fp16"` en la prueba y el benchmark. Una reducción de tiempo
-no basta para aceptar FP16: verificar detecciones con escenas reales etiquetadas.
+Para comparar el export FP32 640, cambiar solo `--model-dir` a
+`"$PWD/models/best_map_ncnn_640"`. Una reducción de tiempo no basta para aceptar
+una variante de menor tamaño: verificar detecciones con escenas reales etiquetadas.
 Ver [procedencia y diferencias de los modelos](../models/README.md).
 
 ## Preparación en el PC Linux
@@ -90,7 +103,7 @@ sites = next(Path('.runtime/native-build/export-env/lib').glob('python*/site-pac
 PY
 .runtime/native-build/export-env/bin/python -m pip install --no-deps ncnn pnnx==20260526
 .runtime/native-build/export-env/bin/python ncnn_tools.py export \
-  --model best.pt --output .runtime/native-build/model160 --size 160 --precision fp32
+  --model best.pt --output .runtime/native-build/model320 --size 320 --precision fp32
 ```
 
 El exportador rechaza instalar extras automáticamente y trabaja sobre una copia del `.pt`. El directorio nuevo incluye `model.ncnn.param`, `model.ncnn.bin`, `manifest.json` con hashes, clases, tamaño fijo y procedencia. Los directorios de salida deben ser nuevos. La salida está completamente decodificada `[6,N]`: `cx,cy,w,h,score_knife,score_pistol`; DFL y sigmoides forman parte del grafo. El postprocesado aplica NMS por clase y devuelve coordenadas en el fotograma original.
@@ -99,7 +112,7 @@ Probar paridad FP32 en el PC:
 
 ```bash
 .venv/bin/python ncnn_tools.py compare --model best.pt \
-  --model-dir .runtime/native-build/model160 \
+  --model-dir .runtime/native-build/model320 \
   --library .runtime/native-build/bridge-host/liblinux_cam_ncnn.so
 ```
 
@@ -150,32 +163,37 @@ No se cambia el kernel ni se desactiva la mitigación. La primera carga del back
 
 ## Activar en la Lichee
 
-Copiar la biblioteca **c906**, los dos archivos del modelo y el manifest a la placa por el método de transferencia que se use. No copiar la biblioteca host x86. Para una distribución publicada por GitHub se pueden guardar esos artefactos en una carpeta local del repo y descargarlos con `git pull`; solo deben publicarse los artefactos comprobados y su procedencia, no el entorno de compilación.
+Usar la biblioteca de arquitectura correcta, los archivos del modelo 320 y el
+manifest. En esta Lichee, probar primero la variante escalar y continuar solo si
+el probe ejecutado en la placa devuelve `ok: true`; esa prueba física todavía
+está pendiente. No copiar la biblioteca host x86. El daemon `detect-once` también
+debe haberse compilado desde el código actual para que incluya ese subcomando.
 
 Con la aplicación detenida y desde `~/apps/yolo_webcam`:
 
 ```bash
 source .venv/bin/activate
-python performance.py profile --model "$PWD/best.pt" --apply --app-stopped
-python ncnn_tools.py probe --model-dir /ruta/model160 \
-  --library /ruta/liblinux_cam_ncnn.so
+python performance.py manual-profile --model "$PWD/best.pt" --apply --app-stopped
+python ncnn_tools.py probe --model-dir "$PWD/models/best_map_ncnn_320" \
+  --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so"
 
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
 LINUX_CAM_PROFILE=lichee-d1 LINUX_CAM_BACKEND=ncnn \
-NCNN_MODEL_DIR=/ruta/model160 NCNN_LIBRARY=/ruta/liblinux_cam_ncnn.so \
+NCNN_MODEL_DIR="$PWD/models/best_map_ncnn_320" \
+NCNN_LIBRARY="$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" \
 MODEL_PATH="$PWD/best.pt" python app.py
 ```
 
 Para medir el backend sin PyTorch, con la aplicación detenida:
 
 ```bash
-python ncnn_tools.py benchmark --model-dir /ruta/model160 \
-  --library /ruta/liblinux_cam_ncnn.so --runs 5 --warmup 1
+python ncnn_tools.py benchmark --model-dir "$PWD/models/best_map_ncnn_320" \
+  --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" --runs 5 --warmup 1
 ```
 
 Añadir `--image /ruta/escena.jpg` para una escena real. Sin ella el resultado declara imagen negra sintética; mide cómputo, no precisión. Incluye preprocesado, inferencia, NMS y anotación, sin JPEG/cámara/HTTP.
 
-El tamaño de inferencia guardado debe coincidir con `input_size` del manifest, por defecto 160. Para exportar otro tamaño hay que aplicar ese mismo valor a la configuración. `doctor.py` y `performance.py benchmark` comprueban la instalación base de PyTorch; para el runtime nativo usar `ncnn_tools.py probe` y `ncnn_tools.py benchmark`. La cámara sigue siendo la guardada en el dashboard. El estado y la línea de operación muestran `Motor: ncnn fp32/fp16/int8`. El `.pt` configurado se conserva como ruta de respaldo para el modo original, pero el modo ncnn usa exclusivamente el directorio indicado y sus hashes.
+El tamaño de inferencia guardado debe coincidir con `input_size` del manifest; el perfil de Lichee queda en 320. `doctor.py` y `performance.py benchmark` comprueban la instalación base de PyTorch; para el runtime nativo usar `ncnn_tools.py probe` y `ncnn_tools.py benchmark`. La cámara sigue siendo la guardada en el dashboard. El estado identifica `Motor: ncnn fp32`. El `.pt` configurado se conserva para volver al modo original; ncnn carga el directorio `.param/.bin` indicado.
 
 ## Si la variante C906 termina con SIGILL
 
@@ -196,7 +214,7 @@ Recopilar diagnóstico sin cambiar librerías ni kernel:
 
 ```bash
 python ncnn_tools.py diagnose \
-  --model-dir "$PWD/models/ncnn160-fp32" \
+  --model-dir "$PWD/models/best_map_ncnn_320" \
   --library "$PWD/native/lib/c906/liblinux_cam_ncnn.so"
 ```
 
@@ -214,11 +232,11 @@ precompilados del SDK. Su objetivo es comprobar compatibilidad de la ruta ncnn
 sin exigir las extensiones vectoriales; **no promete superar los FPS de
 PyTorch ni confirma por sí sola la causa del fallo de la variante C906**.
 
-Con la aplicación detenida y el perfil160 aplicado:
+Con la aplicación detenida y el perfil320 aplicado:
 
 ```bash
 python ncnn_tools.py probe \
-  --model-dir "$PWD/models/ncnn160-fp32" \
+  --model-dir "$PWD/models/best_map_ncnn_320" \
   --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so"
 ```
 
@@ -227,7 +245,7 @@ Continuar solo si `ok` es `true`. Para usarla con la misma cámara y modelo FP32
 ```bash
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
 LINUX_CAM_PROFILE=lichee-d1 LINUX_CAM_BACKEND=ncnn \
-NCNN_MODEL_DIR="$PWD/models/ncnn160-fp32" \
+NCNN_MODEL_DIR="$PWD/models/best_map_ncnn_320" \
 NCNN_LIBRARY="$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" \
 MODEL_PATH="$PWD/best.pt" python app.py
 ```
@@ -238,21 +256,82 @@ vectorial. Medir con la aplicación detenida:
 
 ```bash
 python ncnn_tools.py benchmark \
-  --model-dir "$PWD/models/ncnn160-fp32" \
+  --model-dir "$PWD/models/best_map_ncnn_320" \
   --library "$PWD/native/lib/riscv64-scalar/liblinux_cam_ncnn.so" --runs 5 --warmup 1
 ```
 
 Para reproducir la compilación en el PC con el mismo SDK:
 
 ```bash
+bash native/build.sh c906-novec .runtime/native-build/ncnn .runtime/native-build
 bash native/build.sh riscv64-scalar .runtime/native-build/ncnn .runtime/native-build
 ```
 
-El script exige desactivar `NCNN_RUNTIME_CPU`, `RVV`, `XTHEADVECTOR`, `ZFH`,
+La variante intermedia `c906-novec` usa `native/c906-novec.toolchain.cmake`
+(`-march=rv64gc_zfh_xtheadc -mtune=c906`, `NCNN_ZFH=ON`, sin `XTheadVector`,
+`RVV` ni `ZVFH`, y con `libstdc++`/`libgcc` dinámicas). La variante `riscv64-scalar`
+exige desactivar `NCNN_RUNTIME_CPU`, `RVV`, `XTHEADVECTOR`, `ZFH`,
 `ZVFH`, `BF16`, `ZVFBFMIN` y `ZVFBFWMA`; no usa `-mtune=c906` ni flags de
-extensiones T-Head. La compilación y los requisitos dinámicos de la biblioteca
+extensiones T-Head. La compilación y los requisitos dinámicos de cada variante
 se registran en su `build-info.json`. Si falla tanto escalar como vectorial,
 conservar ambos diagnósticos antes de atribuirlo a una extensión concreta.
+
+## Daemon puro C++ (`linux_cam_daemon`)
+
+Para eliminar por completo la huella de RAM de Python, Flask, PyTorch y OpenCV
+en los 512 MB de la Lichee RV Dock, cada target compila también el ejecutable
+autónomo `linux_cam_daemon` enlazado directamente con `libncnn.a` (`simpleocv`
++ `stb_image_write`), captura V4L2 directa (`MJPG` con paso directo cuando no
+hay detecciones y fallback a `YUYV`), preprocesado C++ sin copias
+(`ncnn::Mat::from_pixels_resize`), *motion gating* opcional y codificación JPEG
+perezosa (0% CPU de compresión JPEG cuando hay 0 clientes en `/video_feed`).
+
+El lanzador `native/run_daemon.sh` usa por defecto `models/best_map_ncnn_320` y
+mantiene el fallback automático `c906` → `c906-novec` → `riscv64-scalar`.
+Puede solicitar un binario con `--target c906|c906-novec|scalar`; si falta o
+falla su probe, aborta sin escoger otro:
+
+```bash
+bash native/run_daemon.sh --device /dev/video0 --width 320 --height 240 \
+  --fps 5 --motion-threshold 4.0 --heartbeat-sec 5 --jpeg-quality 55 --port 3001
+```
+
+La opción `--target` no acredita por sí sola las instrucciones de la placa. Use
+el binario del target para `probe-isa` y revise `isa_probes.xtheadvector.ok`
+(y `zfh.ok` para FP16), además de `model_probe.ok`. El C906 había terminado
+previamente con `Illegal instruction`; no afirme aceleración vectorial si la
+prueba de la instrucción o la carga/inferencia aislada falla.
+
+Subcomandos disponibles en `linux_cam_daemon`:
+- `probe-isa [--model-dir ...]`: ejecuta micro-pruebas aisladas por `fork()` para
+  `baseline`, `zfh`, `xtheadc`, `xtheadvector` y carga opcional de modelo, además
+  de leer `/proc/cpuinfo`, device tree y estado de `ghostwrite`.
+- `probe --model-dir ...`: prueba aislada de carga e inferencia sintética.
+- `benchmark --model-dir ... [--image ...] [--runs 10 --warmup 2]`: mide
+  `load_ms`, `median_ms` y `rss_kb` sin Python.
+- `detect-once --model-dir models/best_map_ncnn_320 --device /dev/video0`: abre
+  una cámara, captura un solo fotograma, carga directamente el `.param/.bin`
+  desde C++ y emite JSON con target, formato, captura, carga, inferencia y
+  detecciones. Este comando exige manifest 320×320 FP32; `--synthetic` permite
+  comprobar la ruta sin dispositivo. Es una herramienta de diagnóstico para
+  una captura y no reemplaza el dashboard ni el flujo manual de Flask.
+- `capture --device /dev/video0 --output /ruta/calibracion --count 100 --interval 1.0`:
+  captura fotogramas JPEG reales desde V4L2 listos para `ncnn_tools.py calibrate`.
+- `serve`: sirve `/`, `/health`, `/status`, `/video_feed` (MJPEG) y `/events` (SSE).
+
+Para depurar una captura real sin importar Python/PyTorch, desde la raíz del
+repo ejecuta (el daemon debe estar compilado desde este código):
+
+```bash
+bash native/run_detect_once.sh --device /dev/video0 --width 320 --height 240 \
+  --fps 5 --threads 1 --conf 0.5
+```
+
+El launcher omite binarios antiguos que no implementan `detect-once`, prueba
+candidatos en un proceso aislado y solo entonces usa cámara/inferencia. Si
+ninguna variante pasa, no inicia detección. Conserva el JSON completo para
+reportar problemas. En la Lichee, el resultado depende del ISA que pase el probe
+y no demuestra precisión del detector.
 
 ## Capturar y cuantizar INT8
 
@@ -267,28 +346,45 @@ Variar iluminación, fondos, distancia y escenas positivas/negativas. Evitar 100
 
 ```bash
 .venv/bin/python ncnn_tools.py calibrate \
-  --model-dir .runtime/native-build/model160 \
-  --images /ruta/calibracion-real --output .runtime/native-build/model160-int8 \
+  --model-dir models/best_map_ncnn_320 \
+  --images /ruta/calibracion-real --output .runtime/native-build/model320-int8 \
   --table-tool .runtime/native-build/ncnn-host/tools/quantize/ncnn2table \
   --int8-tool .runtime/native-build/ncnn-host/tools/quantize/ncnn2int8
 ```
 
-La herramienta guarda el preprocesado exacto del runtime en NPY `float32 RGB CHW`, usa `type=1` de ncnn2table y registra hashes de imágenes, tabla, logs y cantidad de convoluciones convertidas. Esto evita calibrar con un resize deformado cuando el runtime usa letterbox. Rechaza imágenes ilegibles y directorios insuficientes; un fallo no genera un manifest etiquetado INT8.
+La herramienta guarda el preprocesado exacto del runtime en NPY `float32 RGB CHW`
+(cuadrado o rectangular `shape=[w,h,3]` según el `manifest.json`), usa `type=1`
+de `ncnn2table` y registra hashes de imágenes, tabla, logs y cantidad de
+convoluciones convertidas. Esto evita calibrar con un resize deformado cuando el
+runtime usa letterbox. Rechaza imágenes ilegibles y directorios insuficientes; un
+fallo no genera un manifest etiquetado INT8.
 
-Después cargar el modelo INT8 en host, comparar salidas FP32/INT8 con escenas reales y medir en la Lichee. La presencia de un `.bin` más pequeño no acredita menor latencia ni exactitud. Para usar INT8 basta cambiar `NCNN_MODEL_DIR` al directorio cuantizado validado, sin sustituir `best.pt` ni reinstalar las librerías originales.
+Después cargar el modelo INT8 en host, comparar salidas FP32/INT8 con escenas reales y medir en la Lichee. La presencia de un `.bin` más pequeño no acredita menor latencia ni exactitud. El daemon C++ acepta INT8 solo con NCNN_INT8 en el build y manifest de calibración coherente: al menos 30 hashes de imágenes, método KL/preprocesado y dimensiones esperados, y cantidades de convoluciones que coincidan con las marcas 8-bit reales en el param. El build host y el scalar local tienen NCNN_INT8 activado, pero en este repo no existe un artefacto INT8 calibrado. No cambie NCNN_MODEL_DIR hasta que exista y pase pruebas de precisión.
+
+Para comparar el FP32 320 con un candidato FP16/INT8 que comparte pesos de origen,
+use `native/compare_models.py`. Exige source_pt_sha256 coincidente y tamaño
+320×320; con `--images` y `--labels` calcula precisión/recall/F1 a umbral fijo
+e IoU 0,50. Sin etiquetas solo informa latencia/RSS y acuerdo entre modelos.
+La comparación registrada para `best_map_ncnn_320_fp16` es sintética del host,
+no valida accuracy ni ejecución en Lichee.
 
 La calibración y pruebas son tareas locales; los scripts no abren sesiones SSH, no transfieren archivos a la placa y no cambian servicios del usuario.
 
 ## Evidencia local en PC (2026-12-04)
 
-Estas comprobaciones se ejecutaron en el **PC x86_64**, con ncnn del commit fijado y el modelo `best.pt` exportado a entrada fija 160. No son resultados de la Lichee ni acreditan aceleración RVV o precisión de detección.
+Estas comprobaciones se ejecutaron en el **PC x86_64**, con ncnn del commit fijado. No son resultados de la Lichee ni acreditan aceleración RVV o precisión de detección.
 
 | Comprobación | Resultado y alcance |
 |---|---|
 | Comparación FP32 ncnn/PyTorch | Entrada aleatoria reproducible, seed 0, salida `[6,525]`; pasó `rtol=1e-3, atol=1e-3`. Error absoluto máximo 0.0003509521, medio 0.000013414. Es paridad numérica en esa entrada, sin ground truth. |
 | Comparación FP16 ncnn/PyTorch FP32 | Misma entrada; error absoluto máximo 0.5078773, medio 0.0268645. No pasó la tolerancia estricta FP32. **FP16 es experimental y no está aceptado por precisión**; necesita escenas reales etiquetadas. |
+| Comparación FP32 ncnn/PyTorch (`160×128`) | Entrada aleatoria reproducible, seed 0, salida `[6,420]`; pasó `rtol=1e-3, atol=1e-3`. Error absoluto máximo 0.0002136230, medio 0.0000133245. Es paridad numérica en esa entrada, sin ground truth. |
+| Comparación FP16 ncnn/PyTorch FP32 (`160×128`) | Misma entrada; error absoluto máximo 0.4970855713, medio 0.0388445705. No pasó la tolerancia estricta FP32. **FP16 es experimental y no está aceptado por precisión**. |
+| Benchmark daemon C++ (`160×160` vs `160×128` FP32 en PC) | Imagen sintética `320×240`, 1 hilo: `160×160` mediana 5.54 ms (180.48 FPS, RSS 49,472 kB); `160×128` mediana 4.47 ms (223.76 FPS, RSS 48,844 kB, ~19.3% más rápido y ~48 MB RSS total frente a >410 MB con Python). |
+| Benchmark daemon C++ (320/640/160 FP32) | Imagen negra sintética `320×240`, 1 hilo, 2 calentamientos y 10 mediciones: 320 mediana 23.7455 ms/RSS 68,624 KiB; 640 92.4982 ms/132,036 KiB; 160 12.2286 ms/49,460 KiB. Compara el daemon en el PC; no incluye captura/JPEG/HTTP ni mide Lichee o precisión. |
 | Integración del Pipeline nativo | Vídeo AVI local de 3 fotogramas sintéticos 320×240; procesó 3, codificó JPEG y terminó `completed` sin error. Se comprobó que `torch` y `ultralytics` no se importaron en el proceso. No comprueba cámara física. |
 | Benchmark nativo FP32 | Mediana aproximada 5.48 ms en imagen negra sintética320×240 del PC; incluye preprocesado, inferencia, NMS y anotación. No incluye cámara/JPEG/HTTP y no se extrapola a la placa. |
+| A/B C++ FP32 vs FP16 320 (PC, 2026-12-05) | Ambos manifests conservan source_pt_sha256 1bd459…; un hilo, frame negro 320×240, 5 warmups y 40 muestras. FP32 mediana 18.1004 ms, media 18.2926 ms, RSS 68.496 kB; FP16 mediana 18.5699 ms, media 18.8593 ms, RSS 67.044 kB. FP16 fue ~2,6 % más lento y su bin bajó de 12.049.608 a 6.048.328 bytes. Ambos dieron cero detecciones en el frame; no es accuracy ni resultado Lichee. |
 | Pruebas de código | Suite completa final: **58/58 pruebas pasaron**, incluida la regresión que impide usar el benchmark PyTorch con el backend ncnn. Shell, JavaScript y diff sin errores. |
 
 Los reportes completos de comparación y benchmark generados durante la implementación están en `.runtime/native-build/` del PC y no forman parte del estado del dispositivo. No hay dataset de calibración/evaluación confirmado: **no se produjo un modelo INT8 calibrado ni se validó rendimiento en la Lichee** en estas comprobaciones.
