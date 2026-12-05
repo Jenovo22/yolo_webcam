@@ -98,6 +98,35 @@ No interprete que seleccionar o cargar el binario c906 demuestra soporte RVV/XTh
 
 ## Medición pasiva del runtime en el dispositivo
 
+### Verificación remota en Lichee RV Dock (2026-12-05)
+
+Con autorización del usuario se accedió por SSH a la placa y se actualizó
+`main` a `0e52ef3`. El modelo FP32 320×320 coincidió por SHA-256 con el PC.
+El estado inicial mostró `detection_mode=manual`, inferencia continua en
+`idle` y cero `frames_inferred`; la última solicitud manual sí había terminado
+sin error. Se respaldó la configuración en
+`.runtime/diagnostics/config.before-continuous.json`, se activó continuo vía
+la API y se reinició el daemon `c906-novec` actualizado. Se conservaron cámara
+320×240, captura 30 FPS, límite de inferencia 5 FPS, confianza 0,5 y un hilo.
+
+Tras el cambio se observó avance de 37 a 40 y luego 63 inferencias, sin error;
+las muestras de tiempo de análisis variaron entre 3,77 y 5,71 segundos.
+Con esos mismos parámetros, el PC completó 1.535 inferencias y mantuvo
+aproximadamente 5 FPS de análisis (límite configurado). Son observaciones de
+esas sesiones, no una validación de rendimiento sostenido o precisión.
+
+Se comparó exactamente un JPEG real de la placa, conservado fuera de Git,
+con `benchmark --image`: PC y C906-novec devolvieron 2.100 anchors y ninguna
+caja a confianza 0,5. Máximo knife: PC 0,0474228 / placa 0,0474223;
+máximo pistol: PC 0,00184142 / placa 0,00184144. La comparación verifica
+coherencia numérica en esa captura, sin convertir una detección vacía en
+evidencia de precisión. El benchmark de placa coincidió con inferencia
+continua activa y no debe usarse como medida aislada de latencia.
+
+La ejecución confirmada corresponde a `c906-novec`: no acredita RVV,
+el target vectorial ni FP16/INT8. Las pruebas de ciclo de vida y la evaluación
+etiquetada permanecen pendientes. La conectividad SSH fue intermitente.
+
 ### Distinguir inferencia detenida de detecciones vacías
 
 `state=running` confirma captura, pero el estado del modelo está en
