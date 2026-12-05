@@ -55,7 +55,8 @@ class RuntimeController {
 public:
     RuntimeController(SharedState& state, std::string root_dir, std::string state_dir,
                       std::string host, std::string username, std::string password,
-                      std::string model_dir, bool synthetic = false, int synthetic_oscillate = 0);
+                      std::string model_dir, bool synthetic = false, int synthetic_oscillate = 0,
+                      bool inference_only = false);
     ~RuntimeController();
 
     // Load persisted settings and start camera workers only when bring-up is complete.
@@ -99,6 +100,7 @@ private:
     HttpResponse document(const HttpRequest& request) const;
     HttpResponse static_asset(const HttpRequest& request) const;
     HttpResponse dashboard(bool project) const;
+    HttpResponse inference_view() const;
     HttpResponse status() const;
     HttpResponse detection_result(const HttpRequest& request) const;
     std::string status_json() const;
@@ -126,6 +128,7 @@ private:
     std::string runtime_id_;
     bool local_listener_ = true;
     bool synthetic_ = false;
+    bool inference_only_ = false;
     int synthetic_oscillate_ = 0;
     bool configured_ = false;
     bool initialized_ = false;

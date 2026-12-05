@@ -65,7 +65,7 @@ async function update() {
     if(!populated&&el('configuration')){for(const[key,value]of Object.entries(data.settings)){const input=el('configuration').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=value;else input.value=value;}}populated=true;el('setup').open=!data.configured;}
     const fresh=Date.now()-Date.parse(data.last_frame_at||'')<20000;
     const key=data.runtime_id||JSON.stringify(data.settings);
-    if(data.state==='running'&&fresh&&data.sequence>0){
+    if(data.state==='running'&&fresh&&(data.sequence>0||data.stream?.kind==='inference')){
       if(sequence!==null&&data.sequence<sequence)stopVideo('Procesamiento reiniciado.');
       if(streamKey!==key&&Date.now()>=retryAt){streamKey=key;el('video').src='/video_feed?t='+Date.now();el('video').style.display='block';el('placeholder').hidden=true;}
     }else stopVideo(data.configured?'Sin imagen actual: '+(stateLabels[data.state]||data.state):'Complete la configuración inicial.');

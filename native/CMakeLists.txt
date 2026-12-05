@@ -45,4 +45,15 @@ if(LINUX_CAM_BUILD_TESTS)
   target_link_libraries(test_mjpeg_dht PRIVATE ncnn Threads::Threads)
   target_compile_features(test_mjpeg_dht PRIVATE cxx_std_17)
   add_test(NAME mjpeg_dht COMMAND test_mjpeg_dht)
+  add_executable(test_inference_only
+    tests/test_inference_only.cpp
+    daemon/runtime.cpp
+    daemon/http_server.cpp
+    daemon/v4l2_camera.cpp
+    daemon/detector.cpp
+    daemon/isa_probe.cpp
+  )
+  target_link_libraries(test_inference_only PRIVATE ncnn Threads::Threads)
+  target_compile_features(test_inference_only PRIVATE cxx_std_17)
+  add_test(NAME inference_only COMMAND test_inference_only "${CMAKE_CURRENT_SOURCE_DIR}/..")
 endif()

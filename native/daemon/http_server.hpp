@@ -54,6 +54,10 @@ struct SharedState {
     std::string source_desc;
 
     double fps = 0.0;
+    double display_fps = 0.0;
+    uint64_t frames_published = 0;
+    uint64_t jpeg_encodes = 0;
+    std::string stream_captured_at;
     double inference_fps = 0.0;
     double processing_ms = 0.0;
     double inference_latency_ms = 0.0;

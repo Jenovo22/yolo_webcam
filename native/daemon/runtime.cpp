@@ -375,13 +375,13 @@ std::string get_query_value(const std::string& query, const std::string& wanted,
 
 RuntimeController::RuntimeController(SharedState& state, std::string root_dir, std::string state_dir,
                                      std::string host, std::string username, std::string password,
-                                     std::string model_dir, bool synthetic, int synthetic_oscillate)
+                                     std::string model_dir, bool synthetic, int synthetic_oscillate, bool inference_only)
     : state_(state), root_dir_(std::filesystem::absolute(root_dir).lexically_normal().string()),
       state_dir_(std::filesystem::absolute(state_dir).lexically_normal().string()),
       config_path_((std::filesystem::absolute(state_dir_).lexically_normal() / "config.json").string()),
       host_(std::move(host)), username_(std::move(username)), password_(std::move(password)),
       model_dir_(std::move(model_dir)), setup_token_(random_hex(32)), runtime_id_(random_hex(12)),
-      local_listener_(is_loopback_host(host_)), synthetic_(synthetic), synthetic_oscillate_(synthetic_oscillate) {
+      local_listener_(is_loopback_host(host_)), synthetic_(synthetic), inference_only_(inference_only), synthetic_oscillate_(synthetic_oscillate) {
     defaults_.source_kind = "camera";
     defaults_.source = "/dev/video0";
     defaults_.model_path = model_dir_.empty() ? "models/best_map_ncnn_320" : model_dir_;
@@ -394,7 +394,7 @@ RuntimeController::RuntimeController(SharedState& state, std::string root_dir, s
     defaults_.jpeg_quality = 55;
     defaults_.loop_video = false;
     defaults_.inference_threads = 1;
-    defaults_.detection_mode = "manual";
+    defaults_.detection_mode = inference_only_ ? "continuous" : "manual";
     settings_ = defaults_;
     state_.epoch = random_hex(8);
     state_.runtime_id = runtime_id_;
@@ -493,6 +493,8 @@ bool RuntimeController::load_config(std::string& error) {
             if (text.size() >= 3 && text.substr(text.size() - 3) == ".pt") candidate.model_path = defaults_.model_path;
         }
         string_value("detection_mode", candidate.detection_mode);
+        // The launch profile controls output behavior even for an older manual config.
+        if (inference_only_) candidate.detection_mode = "continuous";
         if (primitive("confidence", text)) candidate.confidence = std::strtod(text.c_str(), nullptr);
         auto int_field = [&](const std::string& key, int& value) { if (primitive(key, text)) value = std::atoi(text.c_str()); };
         int_field("image_size", candidate.image_size);
@@ -611,6 +613,10 @@ bool RuntimeController::validate_settings(const RuntimeSettings& s, std::string&
         error = "detection_mode debe ser manual o continuous.";
         return false;
     }
+    if (inference_only_ && s.detection_mode != "continuous") {
+        error = "--inference-only requiere modo continuo.";
+        return false;
+    }
     if (!std::isfinite(s.confidence) || s.confidence < 0 || s.confidence > 1) {
         error = "confidence debe estar entre 0 y 1.";
         return false;
@@ -669,6 +675,10 @@ bool RuntimeController::start_worker(std::string& error) {
         state_.jpeg.clear();
         state_.detections.clear();
         state_.frame_seq = 0;
+        state_.display_fps = 0;
+        state_.frames_published = 0;
+        state_.jpeg_encodes = 0;
+        state_.stream_captured_at.clear();
         state_.frames_processed = 0;
         state_.frames_captured = 0;
         state_.frames_inferred = 0;
@@ -808,8 +818,14 @@ void RuntimeController::capture_loop(uint64_t generation) {
             std::lock_guard<std::mutex> lock(frame_mutex_);
             latest_frame_.width = frame.width;
             latest_frame_.height = frame.height;
-            latest_frame_.bgr = frame.bgr;
-            latest_frame_.raw_mjpeg = frame.raw_mjpeg;
+            if (inference_only_) {
+                // Reuse the slot's prior buffers instead of copying each unused preview.
+                latest_frame_.bgr.swap(frame.bgr);
+                latest_frame_.raw_mjpeg.swap(frame.raw_mjpeg);
+            } else {
+                latest_frame_.bgr = frame.bgr;
+                latest_frame_.raw_mjpeg = frame.raw_mjpeg;
+            }
             latest_frame_.has_mjpeg = frame.has_mjpeg;
             latest_frame_time_ = frame_captured;
             latest_frame_at_ = captured_at;
@@ -819,7 +835,7 @@ void RuntimeController::capture_loop(uint64_t generation) {
 
         // Preview work is demand-driven. Existing MJPEG input is forwarded as
         // captured; BGR sources are encoded only while at least one client waits.
-        const bool preview_requested = state_.mjpeg_clients.load(std::memory_order_relaxed) > 0;
+        const bool preview_requested = !inference_only_ && state_.mjpeg_clients.load(std::memory_order_relaxed) > 0;
         if (preview_requested) {
             if (frame.has_mjpeg && !frame.raw_mjpeg.empty()) {
                 jpeg = frame.raw_mjpeg;
@@ -852,11 +868,18 @@ void RuntimeController::capture_loop(uint64_t generation) {
             state_.rss_kb = read_rss_kb();
             ++state_.frames_captured;
             if (settings.detection_mode == "manual") ++state_.frames_processed;
-            if (preview_requested) state_.jpeg.swap(jpeg);
-            else if (state_.jpeg.capacity() > 0) std::vector<uint8_t>().swap(state_.jpeg);
-            state_.frame_seq = sequence;
+            if (!inference_only_) {
+                if (preview_requested) {
+                    state_.jpeg.swap(jpeg);
+                    ++state_.frames_published;
+                    if (!frame.has_mjpeg) ++state_.jpeg_encodes;
+                    state_.display_fps = fps;
+                    state_.stream_captured_at = captured_at;
+                } else if (state_.jpeg.capacity() > 0) std::vector<uint8_t>().swap(state_.jpeg);
+                state_.frame_seq = sequence;
+            }
         }
-        state_.frame_cv.notify_all();
+        if (!inference_only_) state_.frame_cv.notify_all();
         const auto period = std::chrono::milliseconds(1000 / std::max(1, settings.fps));
         next_frame += period;
         const auto now = std::chrono::steady_clock::now();
@@ -880,6 +903,7 @@ void RuntimeController::inference_loop(uint64_t generation) {
     uint64_t last_selected_sequence = 0;
     auto next_inference = std::chrono::steady_clock::time_point{};
     auto previous_completed = std::chrono::steady_clock::time_point{};
+    std::vector<uint8_t> rgb_scratch, annotated_jpeg;
     bool detector_ready = false;
     std::string previous_classes;
 
@@ -984,6 +1008,18 @@ void RuntimeController::inference_loop(uint64_t generation) {
             inferred = detector_ && detector_->infer_bgr(frame.bgr.data(), frame.width, frame.height,
                                                           static_cast<float>(settings.confidence), detections, error);
         }
+        // Encode only the frame that produced these boxes. Capture never publishes
+        // an unanalysed JPEG in this profile; slow inference cannot draw stale boxes.
+        bool encoded_result = false;
+        if (inferred && inference_only_ && state_.mjpeg_clients.load(std::memory_order_relaxed) > 0) {
+            annotate_bgr(frame.bgr, frame.width, frame.height, detections);
+            encoded_result = encode_bgr_jpeg(frame.bgr.data(), frame.width, frame.height,
+                                              settings.jpeg_quality, rgb_scratch, annotated_jpeg);
+            if (!encoded_result) {
+                inferred = false;
+                error = "No se pudo codificar el resultado anotado.";
+            }
+        }
         const auto completed = std::chrono::steady_clock::now();
         // processing_ms deliberately includes selected-frame MJPEG decode plus
         // NCNN inference; inference_latency_ms below also includes capture age.
@@ -1019,11 +1055,26 @@ void RuntimeController::inference_loop(uint64_t generation) {
             ++state_.frames_inferred;
             ++state_.frames_processed;
             state_.model_loaded = true;
+            if (inference_only_) {
+                if (encoded_result) {
+                    state_.jpeg.swap(annotated_jpeg);
+                    state_.frame_seq = sequence;
+                    state_.stream_captured_at = captured_at;
+                    state_.display_fps = completed_fps;
+                    ++state_.frames_published;
+                    ++state_.jpeg_encodes;
+                } else {
+                    state_.jpeg.clear();
+                    state_.display_fps = 0;
+                }
+            }
             if (state_.last_error.rfind("Falló inferencia ncnn:", 0) == 0 ||
                 state_.last_error.rfind("Falló decodificación de fotograma:", 0) == 0 ||
                 state_.last_error.rfind("No se pudo cargar el modelo ncnn:", 0) == 0)
                 state_.last_error.clear();
         }
+
+        if (inference_only_ && encoded_result) state_.frame_cv.notify_all();
 
         std::set<std::string> classes;
         for (const auto& item : detections) classes.insert(item.label);
@@ -1094,7 +1145,8 @@ HttpResponse RuntimeController::handle(const HttpRequest& request) {
             return {415, "application/json; charset=utf-8", "{\"error\":\"Se requiere JSON.\"}", {}};
     }
     if (request.method == "GET") {
-        if (request.path == "/" || request.path == "/project") return dashboard(request.path == "/project");
+        if (request.path == "/" && inference_only_) return inference_view();
+        if (request.path == "/" || request.path == "/project" || request.path == "/control") return dashboard(request.path == "/project");
         if (request.path == "/health") return {200, "application/json; charset=utf-8", "{\"ok\":true}", {}};
         if (request.path == "/status") return status();
         if (request.path == "/cameras") return cameras();
@@ -1284,6 +1336,10 @@ HttpResponse RuntimeController::factory_reset(const HttpRequest& request) {
         state_.jpeg.clear();
         state_.detections.clear();
         state_.frame_seq = 0;
+        state_.display_fps = 0;
+        state_.frames_published = 0;
+        state_.jpeg_encodes = 0;
+        state_.stream_captured_at.clear();
         state_.frames_processed = 0;
         state_.frames_captured = 0;
         state_.frames_inferred = 0;
@@ -1759,14 +1815,17 @@ std::string RuntimeController::status_json() const {
             : "null") << "}"
         << ",\"detections\":" << detections_json(state_.detections)
         << ",\"metrics\":{\"fps\":" << json_number(state_.fps)
-        << ",\"preview_fps\":" << json_number(state_.fps)
+        << ",\"preview_fps\":" << json_number(inference_only_ ? state_.display_fps : state_.fps)
         << ",\"captured_fps\":" << json_number(state_.fps)
         << ",\"inference_fps\":" << json_number(state_.inference_fps)
         << ",\"processing_ms\":" << json_number(state_.processing_ms)
         << ",\"inference_latency_ms\":" << json_number(state_.inference_latency_ms)
         << ",\"latency_ms\":" << json_number(state_.latency_ms) << ",\"frames_processed\":" << state_.frames_processed
         << ",\"frames_captured\":" << state_.frames_captured << ",\"frames_inferred\":" << state_.frames_inferred
+        << ",\"frames_published\":" << state_.frames_published << ",\"jpeg_encodes\":" << state_.jpeg_encodes
         << ",\"rss_kb\":" << state_.rss_kb << ",\"mjpeg_clients\":" << state_.mjpeg_clients.load() << '}'
+        << ",\"stream\":{\"kind\":\"" << (inference_only_ ? "inference" : "preview")
+        << "\",\"frame_sequence\":" << state_.frame_seq << ",\"captured_at\":\"" << json_escape(state_.stream_captured_at) << "\"}"
         << ",\"detection_mode\":\"" << json_escape(state_.detection_mode) << "\",\"dimensions\":"
         << (state_.dim_width > 0 ? "{\"width\":" + std::to_string(state_.dim_width) + ",\"height\":" + std::to_string(state_.dim_height) + "}" : "null")
         << ",\"last_frame_at\":" << (state_.last_frame_at.empty() ? "null" : ("\"" + json_escape(state_.last_frame_at) + "\""))
@@ -1823,6 +1882,15 @@ HttpResponse RuntimeController::static_asset(const HttpRequest& request) const {
     const std::string body = read_text((std::filesystem::path(root_dir_) / "static" / name).string());
     if (body.empty()) return {404, "application/json; charset=utf-8", "{\"error\":\"asset not found\"}", {}};
     return {200, file_mime(name), body, {}};
+}
+
+HttpResponse RuntimeController::inference_view() const {
+    if (!configured()) {
+        return {200, "text/html; charset=utf-8",
+                "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Linux Cam</title><p>Complete la configuración inicial en <a href=\"/control\">Configuración</a>.</p></html>", {}};
+    }
+    const std::string html = R"HTML(<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Cam · Inferencia</title><style>html,body{margin:0;width:100%;height:100%;background:#080d13}body{display:grid;place-items:center}main{width:min(100%,960px);border:1px solid #263343;background:#000;aspect-ratio:4/3;display:grid;place-items:center}img{display:block;width:100%;height:100%;object-fit:contain;color:#cbd5e1}</style></head><body><main><img id="inference-video" src="/video_feed" alt="Esperando el primer fotograma analizado…"></main><script>const video=document.getElementById('inference-video');video.addEventListener('error',()=>setTimeout(()=>{video.src='/video_feed?t='+Date.now()},3000));</script></body></html>)HTML";
+    return {200, "text/html; charset=utf-8", html, {}};
 }
 
 HttpResponse RuntimeController::dashboard(bool project) const {

@@ -4,8 +4,8 @@
   "sha256": "144d129ae28f1a5530f40b1d666f05a768d29d406245731d76e0fab26cee4375",
   "bytes": 1563032,
   "daemon_file": "linux_cam_daemon",
-  "daemon_sha256": "dc47cc5303dc8735a1990cdf05851641ff2b1769e4a6bad899ff3f84ce5e53fe",
-  "daemon_bytes": 2135248,
+  "daemon_sha256": "525e8fefdabdf1b7ec7379e345587e9bc5612257039aaf0484e5e85190735250",
+  "daemon_bytes": 2139320,
   "target": "Linux riscv64 lp64d C906 Zfh + XTheadC (no vector)",
   "ncnn_commit": "b764ebb660a108562bd2754911c0b76a607ac91b",
   "compiler": "riscv64-unknown-linux-gnu-g++ (Xuantie-900 linux-6.6.0 glibc gcc Toolchain V3.2.0 B-20250627) 14.1.1 20240710",
@@ -50,7 +50,7 @@
     "static_libgcc": false
   },
   "bridge_source_sha256": "f95ccdd9ef54deca7f1495ead890e694847ef2b1bb59af8ee4241bf25d1e2544",
-  "cmake_source_sha256": "9a4a62bd03b3459919d134fd8221abdb4b5d79ff613513af5f5d2b19871a7b78",
+  "cmake_source_sha256": "d86d8b315e25b13638b798b459a68349b92a201d4ddef99cd3f8f80839c41865",
   "toolchain_cmake_sha256": "92de55607bca0c934cf67c64ff5c6923c66d8adc911778cb0770f6eab049fc3e",
   "verification": {
     "cross_compilation": "passed",
@@ -58,14 +58,19 @@
     "execution_on_lichee": "pending; run probe-isa and probe on target",
     "FPS_on_lichee": "not measured",
     "mjpeg_dht_repair": "Host regression passed; real UVC capture decoded in color; target execution pending",
-    "inference_diagnostics": "Host real-camera execution and offline DHT regression passed; target execution pending"
+    "inference_diagnostics": "Host real-camera execution and offline DHT regression passed; target execution pending",
+    "inference_only": "Host focused regressions passed; target execution pending"
   },
   "v4l2_camera_source_sha256": "279d5047c4e5642e2ea496ac78e50a4852f1a2eacc405a704e9ad54203910383",
   "daemon_source_sha256": {
-    "main.cpp": "953d4b26ad73bdc55bad64d4d55b57d6754cec58deaa42e1e78a5111c31220c7",
+    "main.cpp": "560b3fa6c1cca2a7affc28c675e4d3fc709a2626543443148ff493c90986a04f",
     "detector.cpp": "31d91b0baf6f7d1a1efd2a1866025aa958808ea68464b5006ea5d445e147da83",
     "detector.hpp": "987d1dbf39e470faac9753353bec3009828e64accfbd729d81aa9ce05863c966",
     "v4l2_camera.cpp": "279d5047c4e5642e2ea496ac78e50a4852f1a2eacc405a704e9ad54203910383",
-    "v4l2_camera.hpp": "b11dda2b41f32a187ea36faa6f524386901c062505ce59c848abf0ce527b0934"
+    "v4l2_camera.hpp": "b11dda2b41f32a187ea36faa6f524386901c062505ce59c848abf0ce527b0934",
+    "runtime.cpp": "0a3e231707366bf31bc39981f504c660da07bc92a434beb5e994dbc26691052c",
+    "runtime.hpp": "41f496358e9684e5fb25c3de0302d6980100437792d3361768789e81f89000dd",
+    "http_server.cpp": "ccfda485668199c318b07f556b4d525d51f6c0bdb4ddb0cdeedf7188d84260d5",
+    "http_server.hpp": "1e8d28d347cab2f9ddd17664ac9a5bedc200544a0042916eb098ce309c4f5e55"
   }
 }

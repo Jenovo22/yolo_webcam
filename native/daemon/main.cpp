@@ -82,7 +82,7 @@ void print_usage() {
               << "  linux_cam_daemon serve --model-dir <dir> [--device /dev/video0 | --synthetic]\n"
               << "      [--synthetic-oscillate N] [--width 320] [--height 240] [--fps 5]\n"
               << "      [--conf 0.5] [--threads 1] [--motion-threshold 0] [--heartbeat-sec 5]\n"
-              << "      [--jpeg-quality 55] [--host 127.0.0.1] [--port 3001]\n"
+              << "      [--jpeg-quality 55] [--host 127.0.0.1] [--port 3001] [--inference-only]\n"
               << "  linux_cam_daemon benchmark --model-dir <dir> [--image <path>] [--runs 10] [--warmup 2] [--threads 1] [--conf 0.5]\n"
               << "  linux_cam_daemon detect-once --model-dir <dir> [--device /dev/video0 | --synthetic] [--width 320] [--height 240] [--fps 5] [--threads 1] [--conf 0.5]\n"
               << "  linux_cam_daemon probe --model-dir <dir> [--threads 1]\n"
@@ -498,6 +498,7 @@ int cmd_serve(int argc, char** argv) {
     std::string password = std::getenv("DASHBOARD_PASSWORD") ? std::getenv("DASHBOARD_PASSWORD") : "";
     bool synthetic = false;
     int synthetic_oscillate = 0;
+    bool inference_only = false;
     int port = 3001;
     for (int i = 2; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -509,6 +510,7 @@ int cmd_serve(int argc, char** argv) {
         else if (arg == "--host" && next_arg(i, argc, argv, value)) host = value;
         else if (arg == "--port" && next_arg(i, argc, argv, value)) port = std::atoi(value.c_str());
         else if (arg == "--synthetic") synthetic = true;
+        else if (arg == "--inference-only") inference_only = true;
         else if (arg == "--synthetic-oscillate" && next_arg(i, argc, argv, value)) synthetic_oscillate = std::atoi(value.c_str());
         else {
             std::cerr << "Unknown or incomplete argument: " << arg << "\n";
@@ -527,7 +529,7 @@ int cmd_serve(int argc, char** argv) {
 
     lc::SharedState state;
     lc::RuntimeController runtime(state, root_dir, state_dir, host, username, password,
-                                  model_dir, synthetic, synthetic_oscillate);
+                                  model_dir, synthetic, synthetic_oscillate, inference_only);
     std::string error;
     if (!runtime.initialize(error)) {
         std::cerr << "Runtime initialization failed: " << error << "\n";

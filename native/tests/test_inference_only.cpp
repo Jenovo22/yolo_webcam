@@ -1,0 +1,116 @@
+#include "../daemon/http_server.hpp"
+#include <simpleocv.h>
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+template<class Predicate> void await(Predicate predicate, const char* message) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
+    while (!predicate()) {
+        if (std::chrono::steady_clock::now() >= deadline) throw std::runtime_error(message);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+}
+std::string make_state(const std::filesystem::path& directory, const std::string& model) {
+    std::filesystem::create_directories(directory);
+    const std::string config = "{\"version\":1,\"configured\":true,\"settings\":{\"source_kind\":\"camera\",\"source\":\"/dev/video0\",\"model_path\":\"" + model + "\",\"confidence\":0.3,\"image_size\":320,\"width\":320,\"height\":240,\"fps\":60,\"inference_fps\":5,\"jpeg_quality\":75,\"loop_video\":false,\"inference_threads\":1,\"detection_mode\":\"manual\"}}";
+    std::ofstream(directory / "config.json") << config;
+    return directory.string();
+}
+lc::HttpRequest get(const std::string& path) { lc::HttpRequest r; r.method="GET"; r.path=path; return r; }
+void test_profile(const std::string& root, const std::filesystem::path& directory) {
+    const std::string model=(std::filesystem::path(root)/"models/best_map_ncnn_320").string();
+    lc::SharedState state;
+    lc::RuntimeController runtime(state,root,make_state(directory,model),"127.0.0.1","","",model,true,1,true);
+    std::string error;
+    require(runtime.initialize(error),error.c_str());
+    require(runtime.settings().detection_mode=="continuous","inference-only adapts persisted manual configuration");
+    const auto html=runtime.handle(get("/")).body;
+    require(html.find("inference-video")!=std::string::npos,"minimal video root");
+    require(html.find("fetch(")==std::string::npos && html.find("EventSource")==std::string::npos && html.find("/static/")==std::string::npos,"minimal page must not poll status or load dashboard assets");
+    require(runtime.handle(get("/control")).body.find("id=\"configuration\"")!=std::string::npos,"control dashboard remains available");
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_inferred>=3;},"autonomous inference without browser");
+    {
+        std::lock_guard<std::mutex> lock(state.mu);
+        require(state.jpeg.empty() && state.jpeg_encodes==0 && state.frames_published==0 && state.frame_seq==0,"capture must not publish or encode unanalysed video");
+    }
+    state.mjpeg_clients.store(1);
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_published>=3;},"publish analysed output with subscriber");
+    std::vector<uint8_t> jpeg; uint64_t sequence=0;
+    {
+        std::lock_guard<std::mutex> lock(state.mu);
+        require(state.frame_seq==state.inference_frame_seq && state.frame_seq>0,"stream sequence belongs to completed inference");
+        require(state.frames_captured>state.frames_published,"capture must not push raw preview frames");
+        require(state.jpeg_encodes==state.frames_published,"one JPEG encode per published inference");
+        require(state.stream_captured_at==state.inference_captured_at,"stream and detection timestamps identify the same snapshot");
+        jpeg=state.jpeg; sequence=state.frame_seq;
+    }
+    const cv::Mat image=cv::imdecode(jpeg,cv::IMREAD_COLOR);
+    require(!image.empty() && image.cols==320 && image.rows==240,"analysed JPEG dimensions");
+    const bool expected_pulse=((sequence-1)%2)==1;
+    const int center=image.data[(120*320+160)*3];
+    require(expected_pulse ? center>150 : center<80,"JPEG pixels must match selected inference sequence");
+    lc::HttpRequest request;request.method="POST";request.path="/configure";request.peer_ip="127.0.0.1";
+    request.headers["content-type"]="application/json";request.headers["x-setup-token"]=runtime.setup_token();
+    request.body="{\"detection_mode\":\"manual\"}";
+    require(runtime.handle(request).status==422,"inference-only rejects a manual reconfiguration");
+    state.mjpeg_clients.store(0);
+    // A frame already being encoded may finish after disconnect; settle and ensure
+    // subsequent autonomous inference does not encode any further images.
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.jpeg.empty();},"drop output after subscriber leaves");
+    uint64_t encodes, inferred;
+    {std::lock_guard<std::mutex> lock(state.mu);encodes=state.jpeg_encodes;inferred=state.frames_inferred;}
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_inferred>=inferred+3;},"inference continues after subscriber leaves");
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.jpeg_encodes==encodes,"no JPEG encoding without subscribers");}
+    runtime.stop();
+}
+void test_default(const std::string& root,const std::filesystem::path& directory) {
+    const std::string model=(std::filesystem::path(root)/"models/best_map_ncnn_320").string();
+    lc::SharedState state;
+    lc::RuntimeController runtime(state,root,make_state(directory,model),"127.0.0.1","","",model,true,0);
+    std::string error;require(runtime.initialize(error),error.c_str());
+    require(runtime.settings().detection_mode=="manual","normal launch preserves manual setting");
+    require(runtime.handle(get("/")).body.find("id=\"configuration\"")!=std::string::npos,"normal launch preserves dashboard");
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_captured>2;},"default capture runs");
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.frames_inferred==0,"default manual does not auto-infer");}
+    runtime.stop();
+}
+void test_setup_and_boxes(const std::string& root,const std::filesystem::path& directory) {
+    lc::SharedState state;
+    lc::RuntimeController runtime(state,root,directory.string(),"127.0.0.1","","","",true,0,true);
+    std::string error;require(runtime.initialize(error),error.c_str());
+    require(runtime.handle(get("/")).body.find("/control")!=std::string::npos,"bring-up exposes configuration link");
+    std::vector<uint8_t> bgr(160*120*3,24),rgb,jpeg;
+    lc::annotate_bgr(bgr,160,120,{{0,"knife",0.9f,20,20,80,80}});
+    require(lc::encode_bgr_jpeg(bgr.data(),160,120,85,rgb,jpeg),"encode annotated frame");
+    const cv::Mat decoded=cv::imdecode(jpeg,cv::IMREAD_COLOR);
+    const uint8_t* edge=decoded.data+(40*160+20)*3;
+    require(edge[2]>120 && edge[1]>80,"bounding box remains visible in encoded result");
+}
+}
+int main(int argc,char** argv) {
+    if(argc!=2)return 2;
+    char pattern[]="/tmp/linux-cam-inference-only-XXXXXX";
+    const char* directory=::mkdtemp(pattern);
+    if(!directory)return 2;
+    try {
+        const std::string root=std::filesystem::absolute(argv[1]).string();
+        test_profile(root,std::filesystem::path(directory)/"profile");
+        test_default(root,std::filesystem::path(directory)/"default");
+        test_setup_and_boxes(root,std::filesystem::path(directory)/"setup");
+        std::filesystem::remove_all(directory);
+        std::cout<<"inference-only profile passed\n";
+        return 0;
+    } catch(const std::exception& error) {
+        std::cerr<<error.what()<<'\n';std::filesystem::remove_all(directory);return 1;
+    }
+}

@@ -66,6 +66,35 @@ La escucha predeterminada es loopback. Las operaciones de configuración requier
 
 /cameras enumera nodos y nombres mediante sysfs sin abrir /dev/video*. «Probar cámara» pausa al worker, obtiene una captura y trata de restaurar la configuración anterior. El reset no elimina la carpeta de modelos ni los vídeos.
 
+## Vista de inferencia únicamente
+
+El perfil optativo `--inference-only` muestra en `/` un solo recuadro de video
+con el fotograma que acaba de analizarse y las cajas de sus detecciones.
+La captura no publica un segundo stream sin analizar. El worker usa siempre
+la captura más reciente disponible, analiza y publica su propio resultado;
+la frecuencia visible depende de la duración real de cada inferencia.
+Un análisis de cinco segundos actualiza la imagen aproximadamente cada cinco
+segundos, aunque la cámara capture más rápido.
+
+~~~bash
+native/run_daemon.sh --target c906-novec -- \
+  --host 127.0.0.1 --port 3001 --inference-only
+~~~
+
+La página mínima no consulta métricas ni abre SSE; solo mantiene el stream
+MJPEG y reintenta si se corta. Se evita anotar y codificar cuando no hay
+clientes del stream. Cámara e inferencia siguen operando de forma autónoma.
+El modo continuo se impone al cargar el perfil; la API rechaza elegir manual
+mientras esté activo. `/control` conserva el dashboard y permite completar
+bring-up, cambiar configuración o restablecerla. `/status` conserva métricas
+para diagnóstico, incluyendo `stream.kind`, `frames_published` y `jpeg_encodes`.
+
+Para la Lichee se configura confianza mínima **0,3**, entrada del modelo
+**320×320**, cámara **320×240 a 5 FPS**, un hilo y JPEG 55. El límite de
+inferencia es 5 FPS; es un máximo solicitado, no una promesa de rendimiento.
+Las cajas solo aparecen si el modelo supera la confianza configurada.
+El arranque sin `--inference-only` conserva la interfaz completa y su preview.
+
 ## Target y probes en Lichee RV Dock
 
 El build escalar RISC-V requiere el toolchain Linux glibc de Xuantie en RISCV_ROOT_PATH y el árbol de build .runtime/native-build/bridge-riscv64-scalar. El target scalar se compiló en el PC con el toolchain local extraído en .runtime/native-build/toolchain/Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.2.0:
