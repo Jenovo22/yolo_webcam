@@ -98,6 +98,36 @@ No interprete que seleccionar o cargar el binario c906 demuestra soporte RVV/XTh
 
 ## Medición pasiva del runtime en el dispositivo
 
+### Distinguir inferencia detenida de detecciones vacías
+
+`state=running` confirma captura, pero el estado del modelo está en
+`inference.state` y sus errores en `last_error`. En continuo,
+`metrics.frames_inferred` debe aumentar entre dos consultas a `/status`;
+en manual aumenta la actividad de `manual` al pulsar Detectar ahora.
+El video limpio no incluye las cajas del último resultado.
+
+Para comparar exactamente un fotograma entre PC y placa, `benchmark --image`
+ahora comparte la reparación DHT de la cámara y reporta `diagnostics.anchors`,
+`max_class_score` por clase y `anchors_above_threshold`. Una inferencia válida
+puede tener cero detecciones si ninguna confianza supera el umbral.
+
+~~~bash
+native/lib/c906-novec/linux_cam_daemon benchmark \
+  --model-dir "$PWD/models/best_map_ncnn_320" \
+  --image /tmp/cam-video0-check/scene-00000.jpg \
+  --threads 1 --conf 0.5 --runs 3 --warmup 1
+~~~
+
+Registro local del 5 de diciembre de 2026: el daemon host con cámara USB real,
+FP32 320×320, confianza 0,5 y un hilo completó 2.577 inferencias sin errores
+(muestra puntual: 27,8 FPS de inferencia, 19,3 ms). Se usó un directorio de
+estado aislado; la configuración habitual no se modificó. La captura previa
+de la lámpara produjo 2.100 anchors y ninguna caja: con el decoder nativo,
+los máximos fueron 0,001629 para knife y 0,005457 para pistol. Al comparar
+los mismos píxeles decodificados con OpenCV, ncnn y best.pt coincidieron
+con rtol=1e-3 y atol=1e-3. Esto verifica ejecución y paridad sobre esa escena;
+no acredita detecciones positivas, precisión ni funcionamiento de la placa.
+
 Con el daemon ya iniciado localmente en el dispositivo, ejecute el sampler desde la raíz del repo. No lanza ni detiene procesos, no cambia configuración y solo consulta GET /status, /proc, free -b (con fallback a /proc/meminfo) y sensores térmicos de sysfs. Acepta solo loopback y produce CSV más resumen JSON:
 
 ~~~bash

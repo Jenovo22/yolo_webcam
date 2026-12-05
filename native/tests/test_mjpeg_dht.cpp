@@ -214,11 +214,49 @@ bool test_camera_capture(const char* path) {
     return check(has_color_pixel, "supplied camera capture remains visibly color after repair");
 }
 
+bool test_offline_loader(const std::vector<uint8_t>& jpeg) {
+    std::vector<uint8_t> abbreviated;
+    if (!strip_dht(jpeg, abbreviated)) return check(false, "prepare offline JPEG fixture");
+    char path[] = "/tmp/linux-cam-offline-test-XXXXXX.jpg";
+    const int fd = ::mkstemps(path, 4);
+    if (!check(fd >= 0, "create offline fixture path")) return false;
+    ::close(fd);
+    lc::CapturedFrame complete, repaired;
+    std::string error;
+    {
+        std::ofstream output(path, std::ios::binary);
+        output.write(reinterpret_cast<const char*>(jpeg.data()), jpeg.size());
+    }
+    bool ok = lc::load_image_bgr(path, complete, error);
+    {
+        std::ofstream output(path, std::ios::binary);
+        output.write(reinterpret_cast<const char*>(abbreviated.data()), abbreviated.size());
+    }
+    ok = ok && lc::load_image_bgr(path, repaired, error);
+    std::remove(path);
+    if (!check(ok, error.empty() ? "load offline JPEG fixtures" : error.c_str()) ||
+        !check(complete.width == repaired.width && complete.height == repaired.height &&
+               complete.bgr == repaired.bgr, "offline abbreviated JPEG matches complete JPEG pixels")) return false;
+
+    // The new JPEG path must also keep non-JPEG image loading usable.
+    char png_path[] = "/tmp/linux-cam-offline-test-XXXXXX.png";
+    const int png_fd = ::mkstemps(png_path, 4);
+    if (!check(png_fd >= 0, "create offline PNG fixture path")) return false;
+    ::close(png_fd);
+    cv::Mat color(complete.height, complete.width, CV_8UC3, complete.bgr.data());
+    const bool written = cv::imwrite(png_path, color);
+    lc::CapturedFrame png;
+    ok = written && lc::load_image_bgr(png_path, png, error);
+    std::remove(png_path);
+    return check(ok && png.bgr == complete.bgr, "offline PNG pixels remain unchanged");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     std::vector<uint8_t> jpeg;
     if (!check(read_generated_jpeg(jpeg), "generate color JPEG fixture")) return 1;
-    if (!test_missing_dht_matches_standard(jpeg) || !test_partial_and_malformed(jpeg)) return 1;
+    if (!test_missing_dht_matches_standard(jpeg) || !test_partial_and_malformed(jpeg) ||
+        !test_offline_loader(jpeg)) return 1;
     return argc > 1 && !test_camera_capture(argv[1]) ? 1 : 0;
 }

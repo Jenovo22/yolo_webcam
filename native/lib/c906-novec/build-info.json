@@ -4,8 +4,8 @@
   "sha256": "144d129ae28f1a5530f40b1d666f05a768d29d406245731d76e0fab26cee4375",
   "bytes": 1563032,
   "daemon_file": "linux_cam_daemon",
-  "daemon_sha256": "16cf4d719338bd5109a82aaeed2a092f54764848a7243055dde4b68816f99dee",
-  "daemon_bytes": 2134776,
+  "daemon_sha256": "dc47cc5303dc8735a1990cdf05851641ff2b1769e4a6bad899ff3f84ce5e53fe",
+  "daemon_bytes": 2135248,
   "target": "Linux riscv64 lp64d C906 Zfh + XTheadC (no vector)",
   "ncnn_commit": "b764ebb660a108562bd2754911c0b76a607ac91b",
   "compiler": "riscv64-unknown-linux-gnu-g++ (Xuantie-900 linux-6.6.0 glibc gcc Toolchain V3.2.0 B-20250627) 14.1.1 20240710",
@@ -57,7 +57,15 @@
     "ELF_vector_extensions": "absent (no xtheadvector, no rvv, no zvfh)",
     "execution_on_lichee": "pending; run probe-isa and probe on target",
     "FPS_on_lichee": "not measured",
-    "mjpeg_dht_repair": "Host regression passed; real UVC capture decoded in color; target execution pending"
+    "mjpeg_dht_repair": "Host regression passed; real UVC capture decoded in color; target execution pending",
+    "inference_diagnostics": "Host real-camera execution and offline DHT regression passed; target execution pending"
   },
-  "v4l2_camera_source_sha256": "e4587f73476c3310a623c9ab4c62e3887a80076a17c331ebd36786bec8a904f5"
+  "v4l2_camera_source_sha256": "279d5047c4e5642e2ea496ac78e50a4852f1a2eacc405a704e9ad54203910383",
+  "daemon_source_sha256": {
+    "main.cpp": "953d4b26ad73bdc55bad64d4d55b57d6754cec58deaa42e1e78a5111c31220c7",
+    "detector.cpp": "31d91b0baf6f7d1a1efd2a1866025aa958808ea68464b5006ea5d445e147da83",
+    "detector.hpp": "987d1dbf39e470faac9753353bec3009828e64accfbd729d81aa9ce05863c966",
+    "v4l2_camera.cpp": "279d5047c4e5642e2ea496ac78e50a4852f1a2eacc405a704e9ad54203910383",
+    "v4l2_camera.hpp": "b11dda2b41f32a187ea36faa6f524386901c062505ce59c848abf0ce527b0934"
+  }
 }

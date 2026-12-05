@@ -390,8 +390,10 @@ bool Detector::load(const std::string& model_dir, int threads, std::string& err)
 }
 
 bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_thresh,
-                         std::vector<Detection>& out, std::string& err) const {
+                         std::vector<Detection>& out, std::string& err,
+                         InferenceDiagnostics* diagnostics) const {
     out.clear();
+    if (diagnostics) *diagnostics = InferenceDiagnostics{};
     if (!loaded_) {
         err = "Detector not loaded";
         return false;
@@ -461,6 +463,7 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
     const float* row_h = result.row(3);
     const float* row_s0 = result.row(4);
     const float* row_s1 = result.row(5);
+    if (diagnostics) diagnostics->anchors = result.w;
 
     std::vector<Detection> per_class[2];
     for (int i = 0; i < result.w; ++i) {
@@ -470,10 +473,15 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
         const float score = cls == 1 ? s1 : s0;
         const float bw = row_w[i];
         const float bh = row_h[i];
-        if (!std::isfinite(score) || !std::isfinite(bw) || !std::isfinite(bh) ||
+        if (!std::isfinite(s0) || !std::isfinite(s1) || !std::isfinite(bw) || !std::isfinite(bh) ||
             !std::isfinite(row_cx[i]) || !std::isfinite(row_cy[i])) {
             err = "Non-finite model output";
             return false;
+        }
+        if (diagnostics) {
+            diagnostics->max_class_score[0] = std::max(diagnostics->max_class_score[0], s0);
+            diagnostics->max_class_score[1] = std::max(diagnostics->max_class_score[1], s1);
+            if (score >= conf_thresh) ++diagnostics->anchors_above_threshold;
         }
         if (score < conf_thresh || bw <= 0.0f || bh <= 0.0f) {
             continue;

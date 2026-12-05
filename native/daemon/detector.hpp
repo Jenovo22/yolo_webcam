@@ -34,6 +34,13 @@ struct Detection {
     float y2 = 0.0f;
 };
 
+// Measurements before confidence filtering and NMS; these do not change selection.
+struct InferenceDiagnostics {
+    int anchors = 0;
+    float max_class_score[2] = {0.0f, 0.0f};
+    int anchors_above_threshold = 0;
+};
+
 bool load_manifest(const std::string& model_dir, ModelManifest& out, std::string& err);
 
 class Detector {
@@ -46,7 +53,8 @@ public:
 
     bool load(const std::string& model_dir, int threads, std::string& err);
     bool infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_thresh,
-                   std::vector<Detection>& out, std::string& err) const;
+                   std::vector<Detection>& out, std::string& err,
+                   InferenceDiagnostics* diagnostics = nullptr) const;
 
     const ModelManifest& manifest() const { return manifest_; }
     static const char* target_name();

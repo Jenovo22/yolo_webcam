@@ -20,6 +20,10 @@ struct CapturedFrame {
 // source supplied MJPEG. Compressed bytes remain available for passthrough.
 bool ensure_captured_frame_bgr(CapturedFrame& frame, std::string& error);
 
+// Offline files share the camera's abbreviated-MJPEG compatibility. Other
+// image formats keep the existing simpleocv path.
+bool load_image_bgr(const std::string& path, CapturedFrame& frame, std::string& error);
+
 // For decoder input only: add Annex K baseline Huffman tables when a JPEG scan
 // references tables missing from an abbreviated UVC MJPEG frame. If no repair
 // is needed, normalized remains empty and the caller can decode the original.

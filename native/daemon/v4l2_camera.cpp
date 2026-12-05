@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 
 namespace lc {
 
@@ -494,6 +496,46 @@ bool ensure_captured_frame_bgr(CapturedFrame& frame, std::string& error) {
     std::vector<uint8_t> decoded_bgr(decoded.data, decoded.data + expected_bgr_bytes);
     frame.bgr.swap(decoded_bgr);
     return true;
+}
+
+bool load_image_bgr(const std::string& path, CapturedFrame& frame, std::string& error) {
+    frame = CapturedFrame{};
+    error.clear();
+    std::ifstream input(path, std::ios::binary);
+    unsigned char signature[2] = {};
+    if (!input.read(reinterpret_cast<char*>(signature), 2)) {
+        error = "Cannot read image file: " + path;
+        return false;
+    }
+    cv::Mat decoded;
+    if (signature[0] == 0xff && signature[1] == 0xd8) {
+        input.seekg(0, std::ios::end);
+        const auto length = input.tellg();
+        if (length <= 0 || length > static_cast<std::streamoff>(kMaxCapturedPixels * 4 + 65536)) {
+            error = "JPEG file is outside the supported byte bounds";
+            return false;
+        }
+        input.seekg(0);
+        std::vector<uint8_t> raw(static_cast<size_t>(length));
+        if (!input.read(reinterpret_cast<char*>(raw.data()), length)) {
+            error = "Failed to read complete JPEG file";
+            return false;
+        }
+        std::vector<uint8_t> normalized;
+        if (!normalize_mjpeg_for_decoder(raw, normalized, error)) return false;
+        decoded = cv::imdecode(normalized.empty() ? raw : normalized, cv::IMREAD_COLOR);
+    } else {
+        decoded = cv::imread(path, cv::IMREAD_COLOR);
+    }
+    if (decoded.empty() || decoded.channels() != 3 || decoded.cols <= 0 || decoded.rows <= 0 ||
+        decoded.cols > kMaxCapturedDimension || decoded.rows > kMaxCapturedDimension) {
+        error = "Failed to decode an image within the supported dimensions";
+        return false;
+    }
+    frame.width = decoded.cols;
+    frame.height = decoded.rows;
+    frame.bgr.assign(decoded.data, decoded.data + decoded.total());
+    return ensure_captured_frame_bgr(frame, error);
 }
 
 // Contract: return one owned snapshot while the V4L2 mmap buffer is still

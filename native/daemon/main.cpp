@@ -169,14 +169,15 @@ int cmd_benchmark(int argc, char** argv) {
     int img_h = 240;
     std::vector<uint8_t> frame;
     if (!image_path.empty()) {
-        cv::Mat img = cv::imread(image_path, cv::IMREAD_COLOR);
-        if (img.empty() || img.channels() != 3) {
-            std::cerr << "Failed to load image: " << image_path << "\n";
+        lc::CapturedFrame image;
+        std::string image_error;
+        if (!lc::load_image_bgr(image_path, image, image_error)) {
+            std::cerr << "Failed to load image: " << image_error << "\n";
             return 1;
         }
-        img_w = img.cols;
-        img_h = img.rows;
-        frame.assign(img.data, img.data + img.total());
+        img_w = image.width;
+        img_h = image.height;
+        frame = std::move(image.bgr);
     } else {
         frame.assign(static_cast<size_t>(img_w) * img_h * 3, 0);
     }
@@ -195,10 +196,11 @@ int cmd_benchmark(int argc, char** argv) {
     std::vector<double> samples;
     samples.reserve(static_cast<size_t>(runs));
     std::vector<lc::Detection> detections;
+    lc::InferenceDiagnostics diagnostics;
     const int total = 1 + warmup + runs;
     for (int i = 0; i < total; ++i) {
         const auto t0 = std::chrono::steady_clock::now();
-        if (!detector.infer_bgr(frame.data(), img_w, img_h, conf, detections, err)) {
+        if (!detector.infer_bgr(frame.data(), img_w, img_h, conf, detections, err, &diagnostics)) {
             std::cerr << "Inference failed: " << err << "\n";
             return 1;
         }
@@ -238,6 +240,11 @@ int cmd_benchmark(int argc, char** argv) {
         << ",\"inference_fps_from_median\":" << fps
         << ",\"rss_kb\":" << rss_kb
         << ",\"detection_count\":" << detections.size()
+        << ",\"confidence_threshold\":" << conf
+        << ",\"diagnostics\":{\"anchors\":" << diagnostics.anchors
+        << ",\"max_class_score\":{\"knife\":" << diagnostics.max_class_score[0]
+        << ",\"pistol\":" << diagnostics.max_class_score[1] << "}"
+        << ",\"anchors_above_threshold\":" << diagnostics.anchors_above_threshold << "}"
         << ",\"detections\":[";
     for (size_t i = 0; i < detections.size(); ++i) {
         if (i) oss << ',';
@@ -348,8 +355,9 @@ int cmd_detect_once(int argc, char** argv) {
     }
 
     std::vector<lc::Detection> detections;
+    lc::InferenceDiagnostics diagnostics;
     const auto inference_start = std::chrono::steady_clock::now();
-    if (!detector.infer_bgr(frame.bgr.data(), frame.width, frame.height, conf, detections, err)) {
+    if (!detector.infer_bgr(frame.bgr.data(), frame.width, frame.height, conf, detections, err, &diagnostics)) {
         std::cerr << "Native inference failed: " << err << "\n";
         return 1;
     }
@@ -376,6 +384,10 @@ int cmd_detect_once(int argc, char** argv) {
         << ",\"model_load_ms\":" << load_ms
         << ",\"inference_ms\":" << inference_ms
         << ",\"rss_kb\":" << lc::read_rss_kb()
+        << ",\"diagnostics\":{\"anchors\":" << diagnostics.anchors
+        << ",\"max_class_score\":{\"knife\":" << diagnostics.max_class_score[0]
+        << ",\"pistol\":" << diagnostics.max_class_score[1] << "}"
+        << ",\"anchors_above_threshold\":" << diagnostics.anchors_above_threshold << "}"
         << ",\"detections\":[";
     for (size_t i = 0; i < detections.size(); ++i) {
         const auto& d = detections[i];
