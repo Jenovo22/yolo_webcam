@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "format": "yolov8-decoded-ncnn",
+  "input_size": 640,
+  "names": [
+    "knife",
+    "pistol"
+  ],
+  "precision": "fp32",
+  "param": "model.ncnn.param",
+  "bin": "model.ncnn.bin",
+  "input_blob": "in0",
+  "output_blob": "out0",
+  "sha256": {
+    "param": "99e26620f1c39f5e4d8db8dbce5248db1d9af15d56b6b3df361544fac5a6987f",
+    "bin": "bde6d1f47cb3f07412e50fd64dd2592a8fc4609eec727f8ba883511013eb570e"
+  },
+  "source_pt_sha256": "1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d",
+  "export_versions": {
+    "ncnn": "1.0.20261020",
+    "pnnx": "20260526"
+  },
+  "pnnx_fp16": 0,
+  "fp32_convolution_layers_verified": 64
+}
