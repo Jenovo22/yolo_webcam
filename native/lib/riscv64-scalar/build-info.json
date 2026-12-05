@@ -4,8 +4,8 @@
   "sha256": "475908783692b24c9913c5dc0b7b741a1e0eb11469cf1e33e9386cbe28d32f21",
   "bytes": 1240240,
   "daemon_file": "linux_cam_daemon",
-  "daemon_sha256": "16a704586cb241f336537bc906f7ff1945f83d34049e545f988872d169f1851e",
-  "daemon_bytes": 1779208,
+  "daemon_sha256": "7d4839695463279d9a0c6dd128da3dfee7a31a11b17861d9ed70d776b03fd03c",
+  "daemon_bytes": 1788368,
   "target": "riscv64-scalar rv64gc lp64d",
   "ncnn_commit": "b764ebb660a108562bd2754911c0b76a607ac91b",
   "compiler": "XuantieV3.2.0 GCC14.1.1 B20250627",
@@ -50,12 +50,14 @@
     "static_libgcc": false
   },
   "bridge_source_sha256": "f95ccdd9ef54deca7f1495ead890e694847ef2b1bb59af8ee4241bf25d1e2544",
-  "cmake_source_sha256": "cf48399200c9d156aac8d05950f6f8d1e0f756474a9c8a00d8fcd6f9be5459ba",
+  "cmake_source_sha256": "9a4a62bd03b3459919d134fd8221abdb4b5d79ff613513af5f5d2b19871a7b78",
   "toolchain_cmake_sha256": "512cf433c65b389d2399b3cdcea7331724f0fe5e84bcbf9361c8fd3c6552caa5",
   "verification": {
     "cross_compilation": "passed",
     "ELF_vendor_or_vector_extensions": "absent in ELF architecture attributes",
     "execution_on_lichee": "pending",
-    "FPS_on_lichee": "not measured"
-  }
+    "FPS_on_lichee": "not measured",
+    "mjpeg_dht_repair": "Host regression passed; real UVC capture decoded in color; target execution pending"
+  },
+  "v4l2_camera_source_sha256": "e4587f73476c3310a623c9ab4c62e3887a80076a17c331ebd36786bec8a904f5"
 }

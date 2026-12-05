@@ -26,6 +26,38 @@ La captura publica una vista previa JPEG limpia en su propio hilo. En modo manua
 
 fps controla captura/vista previa e inference_fps limita el inicio de inferencias continuas. El dashboard y /status separan preview_fps, captured_fps (se conserva fps para clientes antiguos) e inference_fps, que es el rendimiento real medido. /status informa también estado de worker, frame y fecha de la última inferencia, si corresponde al frame de preview actual, latencia de inferencia y si el modelo se cargó. Una configuración v1 antigua sin inference_fps hereda su fps; una configuración nueva parte de 5/5 FPS. En modo manual, inference_fps no aplica.
 
+## Resultado de inferencia gris con vista previa correcta
+
+Algunas cámaras UVC entregan MJPEG baseline sin segmentos DHT (tablas Huffman).
+El navegador puede mostrar ese JPEG usando tablas predeterminadas, mientras
+que el decodificador de píxeles empleado para inferencia necesita las tablas
+explícitas. La captura directa conserva el JPEG y por sí sola no comprueba
+la decodificación utilizada por el modelo.
+
+El runtime completa las tablas predeterminadas ausentes antes de decodificar
+el fotograma seleccionado. Conserva las tablas que la cámara sí proporciona
+y los bytes originales del preview. Esta corrección se aplica tanto a la
+inferencia continua como a la captura manual; no cambia pesos ni umbrales.
+La comprobación local de compatibilidad no sustituye una nueva ejecución en
+la Lichee ni valida precisión de detección.
+
+La regresión local se reprodujo con un JPEG real de la cámara (320×240,
+APP0 AVI1, sin DHT): el decodificador anterior devolvía todos los píxeles
+con valor 128. Con la reparación recupera variaciones de intensidad y color.
+La prueba nativa también comprueba igualdad píxel a píxel entre un JPEG
+completo y su versión sin DHT reparada, conservación de tablas personalizadas
+y rechazo de un segmento DHT truncado. La captura real queda fuera de Git.
+
+Para ejecutar la regresión generada en PC, con ncnn ya instalado:
+
+~~~bash
+cmake -S native -B .runtime/native-build/test-mjpeg-host \
+  -Dncnn_DIR="$PWD/.runtime/native-build/install-host/lib/cmake/ncnn" \
+  -DLINUX_CAM_BUILD_TESTS=ON
+cmake --build .runtime/native-build/test-mjpeg-host --target test_mjpeg_dht -j2
+ctest --test-dir .runtime/native-build/test-mjpeg-host --output-on-failure
+~~~
+
 ## Persistencia y seguridad
 
 La configuración de versión 1 se guarda de forma atómica en .runtime/config.json, o en APP_STATE_DIR / --state-dir si se especifica. Factory reset guarda los valores predeterminados con configured=false, detiene y une los workers y conserva los modelos y medios.

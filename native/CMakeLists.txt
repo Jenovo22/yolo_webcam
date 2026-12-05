@@ -34,3 +34,15 @@ endif()
 
 install(TARGETS linux_cam_ncnn LIBRARY DESTINATION lib)
 install(TARGETS linux_cam_daemon RUNTIME DESTINATION bin)
+
+option(LINUX_CAM_BUILD_TESTS "Build focused native decoder tests" OFF)
+if(LINUX_CAM_BUILD_TESTS)
+  enable_testing()
+  add_executable(test_mjpeg_dht
+    tests/test_mjpeg_dht.cpp
+    daemon/v4l2_camera.cpp
+  )
+  target_link_libraries(test_mjpeg_dht PRIVATE ncnn Threads::Threads)
+  target_compile_features(test_mjpeg_dht PRIVATE cxx_std_17)
+  add_test(NAME mjpeg_dht COMMAND test_mjpeg_dht)
+endif()

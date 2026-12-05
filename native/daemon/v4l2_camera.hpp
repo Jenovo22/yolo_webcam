@@ -20,6 +20,14 @@ struct CapturedFrame {
 // source supplied MJPEG. Compressed bytes remain available for passthrough.
 bool ensure_captured_frame_bgr(CapturedFrame& frame, std::string& error);
 
+// For decoder input only: add Annex K baseline Huffman tables when a JPEG scan
+// references tables missing from an abbreviated UVC MJPEG frame. If no repair
+// is needed, normalized remains empty and the caller can decode the original.
+// The source byte vector is never modified.
+bool normalize_mjpeg_for_decoder(const std::vector<uint8_t>& source,
+                                 std::vector<uint8_t>& normalized,
+                                 std::string& error);
+
 class Camera {
 public:
     Camera() = default;
