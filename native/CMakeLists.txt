@@ -12,7 +12,6 @@ add_executable(linux_cam_daemon
   daemon/main.cpp
   daemon/v4l2_camera.cpp
   daemon/detector.cpp
-  daemon/tracker.cpp
   daemon/yolofastestv2.cpp
   daemon/isa_probe.cpp
   daemon/http_server.cpp
@@ -32,6 +31,12 @@ elseif(LC_C906_NOVEC)
 elseif(LC_RISCV_SCALAR)
   target_compile_definitions(linux_cam_ncnn PRIVATE LC_TARGET_SCALAR=1)
   target_compile_definitions(linux_cam_daemon PRIVATE LC_TARGET_SCALAR=1)
+elseif(LC_RPI4_ARM64)
+  find_package(OpenMP REQUIRED)
+  target_compile_definitions(linux_cam_ncnn PRIVATE LC_TARGET_RPI4_ARM64=1)
+  target_compile_definitions(linux_cam_daemon PRIVATE LC_TARGET_RPI4_ARM64=1)
+  target_link_libraries(linux_cam_ncnn PRIVATE OpenMP::OpenMP_CXX)
+  target_link_libraries(linux_cam_daemon PRIVATE OpenMP::OpenMP_CXX)
 endif()
 
 install(TARGETS linux_cam_ncnn LIBRARY DESTINATION lib)
@@ -53,7 +58,6 @@ if(LINUX_CAM_BUILD_TESTS)
     daemon/http_server.cpp
     daemon/v4l2_camera.cpp
     daemon/detector.cpp
-    daemon/tracker.cpp
     daemon/yolofastestv2.cpp
     daemon/isa_probe.cpp
   )
@@ -64,4 +68,10 @@ if(LINUX_CAM_BUILD_TESTS)
   target_link_libraries(test_yolofastestv2 PRIVATE ncnn Threads::Threads)
   target_compile_features(test_yolofastestv2 PRIVATE cxx_std_17)
   add_test(NAME yolofastestv2 COMMAND test_yolofastestv2 "${CMAKE_CURRENT_SOURCE_DIR}/..")
+  if(LC_RPI4_ARM64)
+    foreach(test_target test_mjpeg_dht test_inference_only test_yolofastestv2)
+      target_compile_definitions(${test_target} PRIVATE LC_TARGET_RPI4_ARM64=1)
+      target_link_libraries(${test_target} PRIVATE OpenMP::OpenMP_CXX)
+    endforeach()
+  endif()
 endif()

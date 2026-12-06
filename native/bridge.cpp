@@ -23,6 +23,8 @@ const char* lc_ncnn_target() {
  return "c906-xtheadc-novec";
 #elif defined(LC_TARGET_SCALAR)
  return "riscv64-scalar";
+#elif defined(LC_TARGET_RPI4_ARM64)
+ return "rpi4-arm64-neon-omp";
 #else
  return "host-cpu";
 #endif

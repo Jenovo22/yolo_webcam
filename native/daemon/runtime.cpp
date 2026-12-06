@@ -18,7 +18,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -37,18 +36,6 @@ namespace {
 struct JsonField {
     bool is_string = false;
     std::string value;
-};
-
-constexpr int kTrackedVideoDelayMs = 1000;
-constexpr size_t kTrackedVideoBufferMaxBytes = 32U * 1024U * 1024U;
-
-struct DelayedVideoFrame {
-    std::vector<uint8_t> bgr;
-    int width = 0;
-    int height = 0;
-    uint64_t sequence = 0;
-    std::chrono::steady_clock::time_point captured_at{};
-    std::string captured_at_text;
 };
 
 bool parse_json_string(const std::string& input, size_t& pos, std::string& out) {
@@ -231,8 +218,7 @@ std::string detections_json(const std::vector<Detection>& detections) {
         out << "{\"class_id\":" << d.class_id << ",\"label\":\"" << json_escape(d.label)
             << "\",\"confidence\":" << json_number(d.confidence)
             << ",\"xyxy\":[" << json_number(d.x1) << ',' << json_number(d.y1) << ','
-            << json_number(d.x2) << ',' << json_number(d.y2) << "],\"track_id\":" << d.track_id
-            << ",\"track_predicted\":" << (d.track_predicted ? "true" : "false") << '}';
+            << json_number(d.x2) << ',' << json_number(d.y2) << "]}";
     }
     out << ']';
     return out.str();
@@ -419,7 +405,8 @@ void set_model_metadata(SharedState& state, const ModelManifest& manifest) {
 
 RuntimeController::RuntimeController(SharedState& state, std::string root_dir, std::string state_dir,
                                      std::string host, std::string username, std::string password,
-                                     std::string model_dir, bool synthetic, int synthetic_oscillate, bool inference_only)
+                                     std::string model_dir, bool synthetic, int synthetic_oscillate, bool inference_only,
+                                     int default_threads)
     : state_(state), root_dir_(std::filesystem::absolute(root_dir).lexically_normal().string()),
       state_dir_(std::filesystem::absolute(state_dir).lexically_normal().string()),
       config_path_((std::filesystem::absolute(state_dir_).lexically_normal() / "config.json").string()),
@@ -441,7 +428,16 @@ RuntimeController::RuntimeController(SharedState& state, std::string root_dir, s
     defaults_.inference_fps = 5;
     defaults_.jpeg_quality = 55;
     defaults_.loop_video = false;
-    defaults_.inference_threads = 1;
+    if (default_threads >= 1 && default_threads <= 64) {
+        defaults_.inference_threads = default_threads;
+    } else {
+#ifdef LC_TARGET_RPI4_ARM64
+        // Leave one of the four Cortex-A72 cores free for V4L2 capture, JPEG, and HTTP.
+        defaults_.inference_threads = 3;
+#else
+        defaults_.inference_threads = 1;
+#endif
+    }
     defaults_.detection_mode = inference_only_ ? "continuous" : "manual";
     settings_ = defaults_;
     state_.epoch = random_hex(8);
@@ -674,8 +670,8 @@ bool RuntimeController::validate_settings(const RuntimeSettings& s, std::string&
 
     if (s.width < 16 || s.width > 4096 || s.height < 16 || s.height > 4096 ||
         s.fps < 1 || s.fps > 60 || s.inference_fps < 1 || s.inference_fps > 60 ||
-        s.jpeg_quality < 1 || s.jpeg_quality > 100 || s.inference_threads != 1) {
-        error = "Resolución, FPS de preview/inferencia, calidad JPEG o hilos fuera de rango; el runtime usa un hilo.";
+        s.jpeg_quality < 1 || s.jpeg_quality > 100 || s.inference_threads < 1 || s.inference_threads > 64) {
+        error = "Resolución, FPS de preview/inferencia, calidad JPEG o hilos fuera de rango (hilos: 1–64).";
         return false;
     }
     const std::string model = absolute_from_root(s.model_path);
@@ -689,9 +685,8 @@ bool RuntimeController::validate_settings(const RuntimeSettings& s, std::string&
     }
     ModelManifest manifest;
     if (!load_manifest(model, manifest, error)) return false;
-    if (s.image_size != manifest.input_size ||
-        (!manifest.is_yolofastestv2() && (manifest.input_width != 320 || manifest.input_height != 320))) {
-        error = "El tamaño de entrada debe coincidir con el manifest; YOLOv8 conserva 320 × 320.";
+    if (s.image_size != manifest.input_size) {
+        error = "El tamaño de entrada debe coincidir con el manifest del modelo seleccionado.";
         return false;
     }
     return true;
@@ -710,10 +705,6 @@ bool RuntimeController::start_worker(std::string& error) {
         latest_frame_time_ = std::chrono::steady_clock::time_point();
         latest_frame_sequence_ = 0;
         latest_frame_at_.clear();
-    }
-    {
-        std::lock_guard<std::mutex> tracker_lock(tracker_mutex_);
-        tracker_.reset();
     }
     {
         std::lock_guard<std::mutex> lock(state_.mu);
@@ -744,13 +735,6 @@ bool RuntimeController::start_worker(std::string& error) {
         state_.inference_frame_seq = 0;
         state_.inference_captured_at.clear();
         state_.inference_status = settings_.detection_mode == "continuous" ? "pending" : "idle";
-        state_.video_delay_target_ms = inference_only_ ? kTrackedVideoDelayMs : 0;
-        state_.video_delay_actual_ms = 0.0;
-        state_.video_buffered_frames = 0;
-        state_.video_frames_dropped = 0;
-        state_.active_tracks = 0;
-        state_.predicted_boxes = 0;
-        state_.frames_with_tracks = 0;
     }
     try {
         worker_thread_ = std::thread(&RuntimeController::capture_loop, this, generation);
@@ -783,15 +767,8 @@ void RuntimeController::stop_worker() {
     if (inference_thread_.joinable()) inference_thread_.join();
     if (manual_thread_.joinable()) manual_thread_.join();
     {
-        std::lock_guard<std::mutex> tracker_lock(tracker_mutex_);
-        tracker_.reset();
-    }
-    {
         std::lock_guard<std::mutex> lock(state_.mu);
         state_.worker_alive = false;
-        state_.video_buffered_frames = 0;
-        state_.active_tracks = 0;
-        state_.predicted_boxes = 0;
         if (state_.manual_busy) {
             state_.manual_busy = false;
             state_.manual_state = "cancelled";
@@ -827,87 +804,10 @@ void RuntimeController::capture_loop(uint64_t generation) {
     RuntimeSettings settings = settings_;
     Camera camera;
     CapturedFrame frame;
-    std::vector<uint8_t> rgb_scratch, jpeg, delayed_rgb_scratch, delayed_jpeg;
-    std::deque<DelayedVideoFrame> delayed_frames;
-    size_t delayed_bytes = 0;
+    std::vector<uint8_t> rgb_scratch, jpeg;
     auto previous_frame = std::chrono::steady_clock::now();
-    auto previous_display = std::chrono::steady_clock::time_point{};
     int backoff_ms = 250;
     auto next_frame = std::chrono::steady_clock::now();
-
-    auto discard_delayed_history = [&] {
-        delayed_frames.clear();
-        delayed_bytes = 0;
-        {
-            std::lock_guard<std::mutex> tracker_lock(tracker_mutex_);
-            tracker_.reset();
-        }
-        std::lock_guard<std::mutex> lock(state_.mu);
-        state_.video_buffered_frames = 0;
-        state_.active_tracks = 0;
-        state_.predicted_boxes = 0;
-        state_.detections.clear();
-    };
-
-    auto publish_ready_frames = [&] {
-        const auto delay = std::chrono::milliseconds(kTrackedVideoDelayMs);
-        while (!delayed_frames.empty()) {
-            const auto now = std::chrono::steady_clock::now();
-            if (now - delayed_frames.front().captured_at < delay) break;
-            DelayedVideoFrame candidate = std::move(delayed_frames.front());
-            delayed_bytes -= candidate.bgr.size();
-            delayed_frames.pop_front();
-            if (state_.mjpeg_clients.load(std::memory_order_relaxed) <= 0) {
-                delayed_frames.clear();
-                delayed_bytes = 0;
-                break;
-            }
-
-            std::vector<Detection> tracked_boxes;
-            {
-                std::lock_guard<std::mutex> tracker_lock(tracker_mutex_);
-                tracked_boxes = tracker_.boxes_at(candidate.sequence, candidate.captured_at,
-                                                   candidate.width, candidate.height);
-            }
-            annotate_bgr(candidate.bgr, candidate.width, candidate.height, tracked_boxes);
-            if (!encode_bgr_jpeg(candidate.bgr.data(), candidate.width, candidate.height,
-                                 settings.jpeg_quality, delayed_rgb_scratch, delayed_jpeg)) {
-                std::lock_guard<std::mutex> lock(state_.mu);
-                ++state_.video_frames_dropped;
-                state_.video_buffered_frames = delayed_frames.size();
-                continue;
-            }
-
-            const auto published_at = std::chrono::steady_clock::now();
-            const double displayed_fps = previous_display.time_since_epoch().count() && published_at > previous_display
-                ? 1.0 / std::chrono::duration<double>(published_at - previous_display).count() : 0.0;
-            previous_display = published_at;
-            const uint64_t predicted = static_cast<uint64_t>(std::count_if(
-                tracked_boxes.begin(), tracked_boxes.end(), [](const Detection& box) { return box.track_predicted; }));
-            bool published = false;
-            {
-                std::lock_guard<std::mutex> lock(state_.mu);
-                if (state_.worker_alive && state_.mjpeg_clients.load(std::memory_order_relaxed) > 0) {
-                    state_.jpeg.swap(delayed_jpeg);
-                    state_.frame_seq = candidate.sequence;
-                    state_.stream_captured_at = candidate.captured_at_text;
-                    state_.display_fps = displayed_fps;
-                    ++state_.frames_published;
-                    ++state_.jpeg_encodes;
-                    state_.video_delay_actual_ms = std::chrono::duration<double, std::milli>(
-                        published_at - candidate.captured_at).count();
-                    state_.video_buffered_frames = delayed_frames.size();
-                    state_.active_tracks = tracked_boxes.size();
-                    state_.predicted_boxes = predicted;
-                    if (!tracked_boxes.empty()) ++state_.frames_with_tracks;
-                    state_.detections = std::move(tracked_boxes);
-                    published = true;
-                }
-            }
-            if (published) state_.frame_cv.notify_all();
-        }
-    };
-
     while (!shutdown_.load() && !worker_stop_.load() && generation == generation_.load()) {
         if (!camera.is_open()) {
             std::string error;
@@ -915,7 +815,6 @@ void RuntimeController::capture_loop(uint64_t generation) {
                 ? camera.open_synthetic(settings.width, settings.height, synthetic_oscillate_, error)
                 : camera.open_device(source_device(settings), settings.width, settings.height, settings.fps, error);
             if (!opened) {
-                if (inference_only_) discard_delayed_history();
                 {
                     std::lock_guard<std::mutex> lock(state_.mu);
                     state_.state = "reconnecting";
@@ -945,7 +844,6 @@ void RuntimeController::capture_loop(uint64_t generation) {
         std::string error;
         if (!camera.read(frame, error)) {
             camera.close();
-            if (inference_only_) discard_delayed_history();
             {
                 std::lock_guard<std::mutex> lock(state_.mu);
                 state_.state = "reconnecting";
@@ -960,24 +858,15 @@ void RuntimeController::capture_loop(uint64_t generation) {
         }
         const auto frame_captured = std::chrono::steady_clock::now();
         const std::string captured_at = utc_now();
-        const bool tracking_stream = inference_only_ &&
-            state_.mjpeg_clients.load(std::memory_order_relaxed) > 0;
         uint64_t sequence = 0;
         {
             std::lock_guard<std::mutex> lock(frame_mutex_);
             latest_frame_.width = frame.width;
             latest_frame_.height = frame.height;
             if (inference_only_) {
-                if (tracking_stream) {
-                    // Keep this clean snapshot for YOLO; the separate captured buffer
-                    // below is annotated only after it has waited in the video delay.
-                    latest_frame_.bgr = frame.bgr;
-                    latest_frame_.raw_mjpeg = frame.raw_mjpeg;
-                } else {
-                    // Reuse the slot's prior buffers when nobody watches the stream.
-                    latest_frame_.bgr.swap(frame.bgr);
-                    latest_frame_.raw_mjpeg.swap(frame.raw_mjpeg);
-                }
+                // Reuse the slot's prior buffers instead of copying each unused preview.
+                latest_frame_.bgr.swap(frame.bgr);
+                latest_frame_.raw_mjpeg.swap(frame.raw_mjpeg);
             } else {
                 latest_frame_.bgr = frame.bgr;
                 latest_frame_.raw_mjpeg = frame.raw_mjpeg;
@@ -989,8 +878,8 @@ void RuntimeController::capture_loop(uint64_t generation) {
         }
         if (settings.detection_mode == "continuous") inference_cv_.notify_one();
 
-        // The ordinary dashboard keeps its clean-preview path. Inference-only
-        // instead decodes, tracks, annotates and delays frames below on demand.
+        // Preview work is demand-driven. Existing MJPEG input is forwarded as
+        // captured; BGR sources are encoded only while at least one client waits.
         const bool preview_requested = !inference_only_ && state_.mjpeg_clients.load(std::memory_order_relaxed) > 0;
         if (preview_requested) {
             if (frame.has_mjpeg && !frame.raw_mjpeg.empty()) {
@@ -1024,7 +913,6 @@ void RuntimeController::capture_loop(uint64_t generation) {
             state_.rss_kb = read_rss_kb();
             ++state_.frames_captured;
             if (settings.detection_mode == "manual") ++state_.frames_processed;
-            state_.video_delay_target_ms = inference_only_ ? kTrackedVideoDelayMs : 0;
             if (!inference_only_) {
                 if (preview_requested) {
                     state_.jpeg.swap(jpeg);
@@ -1036,46 +924,7 @@ void RuntimeController::capture_loop(uint64_t generation) {
                 state_.frame_seq = sequence;
             }
         }
-
-        if (inference_only_ && tracking_stream) {
-            std::string decode_error;
-            if (!ensure_captured_frame_bgr(frame, decode_error)) {
-                std::lock_guard<std::mutex> lock(state_.mu);
-                ++state_.video_frames_dropped;
-            } else {
-                DelayedVideoFrame pending;
-                pending.width = frame.width;
-                pending.height = frame.height;
-                pending.sequence = sequence;
-                pending.captured_at = frame_captured;
-                pending.captured_at_text = captured_at;
-                pending.bgr.swap(frame.bgr);
-                const size_t frame_bytes = pending.bgr.size();
-                const size_t frame_limit = static_cast<size_t>(std::max(2, settings.fps + 2));
-                if (frame_bytes > kTrackedVideoBufferMaxBytes || delayed_frames.size() >= frame_limit ||
-                    delayed_bytes > kTrackedVideoBufferMaxBytes - frame_bytes) {
-                    std::lock_guard<std::mutex> lock(state_.mu);
-                    ++state_.video_frames_dropped;
-                } else {
-                    delayed_bytes += frame_bytes;
-                    delayed_frames.push_back(std::move(pending));
-                }
-            }
-            publish_ready_frames();
-            std::lock_guard<std::mutex> lock(state_.mu);
-            state_.video_buffered_frames = delayed_frames.size();
-        } else if (inference_only_) {
-            delayed_frames.clear();
-            delayed_bytes = 0;
-            {
-                std::lock_guard<std::mutex> lock(state_.mu);
-                std::vector<uint8_t>().swap(state_.jpeg);
-                state_.video_buffered_frames = 0;
-                state_.video_delay_target_ms = kTrackedVideoDelayMs;
-            }
-        } else {
-            state_.frame_cv.notify_all();
-        }
+        if (!inference_only_) state_.frame_cv.notify_all();
         const auto period = std::chrono::milliseconds(1000 / std::max(1, settings.fps));
         next_frame += period;
         const auto now = std::chrono::steady_clock::now();
@@ -1099,7 +948,7 @@ void RuntimeController::inference_loop(uint64_t generation) {
     uint64_t last_selected_sequence = 0;
     auto next_inference = std::chrono::steady_clock::time_point{};
     auto previous_completed = std::chrono::steady_clock::time_point{};
-    std::vector<uint8_t> rgb_scratch;
+    std::vector<uint8_t> rgb_scratch, annotated_jpeg;
     bool detector_ready = false;
     std::string previous_classes;
 
@@ -1135,10 +984,6 @@ void RuntimeController::inference_loop(uint64_t generation) {
                 }
             }
             if (!detector_ready) {
-                {
-                    std::lock_guard<std::mutex> tracker_lock(tracker_mutex_);
-                    tracker_.reset();
-                }
                 std::lock_guard<std::mutex> state_lock(state_.mu);
                 state_.inference_status = "error";
                 state_.model_loaded = false;
@@ -1189,10 +1034,6 @@ void RuntimeController::inference_loop(uint64_t generation) {
         if (!ensure_captured_frame_bgr(frame, error)) {
             const double processing_ms = std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - processing_start).count();
-            {
-                std::lock_guard<std::mutex> tracker_lock(tracker_mutex_);
-                tracker_.reset();
-            }
             std::lock_guard<std::mutex> state_lock(state_.mu);
             state_.inference_status = "error";
             state_.inference_frame_seq = sequence;
@@ -1213,15 +1054,23 @@ void RuntimeController::inference_loop(uint64_t generation) {
             inferred = detector_ && detector_->infer_bgr(frame.bgr.data(), frame.width, frame.height,
                                                           static_cast<float>(settings.confidence), detections, error);
         }
+        // Encode only the frame that produced these boxes. Capture never publishes
+        // an unanalysed JPEG in this profile; slow inference cannot draw stale boxes.
+        bool encoded_result = false;
+        if (inferred && inference_only_ && state_.mjpeg_clients.load(std::memory_order_relaxed) > 0) {
+            annotate_bgr(frame.bgr, frame.width, frame.height, detections);
+            encoded_result = encode_bgr_jpeg(frame.bgr.data(), frame.width, frame.height,
+                                              settings.jpeg_quality, rgb_scratch, annotated_jpeg);
+            if (!encoded_result) {
+                inferred = false;
+                error = "No se pudo codificar el resultado anotado.";
+            }
+        }
         const auto completed = std::chrono::steady_clock::now();
         // processing_ms deliberately includes selected-frame MJPEG decode plus
         // NCNN inference; inference_latency_ms below also includes capture age.
         const double processing_ms = std::chrono::duration<double, std::milli>(completed - processing_start).count();
         if (!inferred) {
-            {
-                std::lock_guard<std::mutex> tracker_lock(tracker_mutex_);
-                tracker_.reset();
-            }
             std::lock_guard<std::mutex> state_lock(state_.mu);
             state_.inference_status = "error";
             state_.inference_frame_seq = sequence;
@@ -1230,13 +1079,6 @@ void RuntimeController::inference_loop(uint64_t generation) {
             state_.last_error = "Falló inferencia ncnn: " + error;
             state_.detections.clear();
             return;
-        }
-
-        std::vector<Detection> tracked_detections;
-        {
-            std::lock_guard<std::mutex> tracker_lock(tracker_mutex_);
-            tracker_.update(detections, sequence, captured_time);
-            tracked_detections = tracker_.boxes_at(sequence, captured_time, frame.width, frame.height);
         }
 
         const double completed_fps = previous_completed.time_since_epoch().count() &&
@@ -1255,19 +1097,30 @@ void RuntimeController::inference_loop(uint64_t generation) {
             state_.inference_fps = completed_fps;
             state_.processing_ms = processing_ms;
             state_.inference_latency_ms = age_ms;
-            state_.detections = tracked_detections;
-            state_.active_tracks = tracked_detections.size();
-            state_.predicted_boxes = static_cast<uint64_t>(std::count_if(
-                tracked_detections.begin(), tracked_detections.end(),
-                [](const Detection& box) { return box.track_predicted; }));
+            state_.detections = detections;
             ++state_.frames_inferred;
             ++state_.frames_processed;
             state_.model_loaded = true;
+            if (inference_only_) {
+                if (encoded_result) {
+                    state_.jpeg.swap(annotated_jpeg);
+                    state_.frame_seq = sequence;
+                    state_.stream_captured_at = captured_at;
+                    state_.display_fps = completed_fps;
+                    ++state_.frames_published;
+                    ++state_.jpeg_encodes;
+                } else {
+                    state_.jpeg.clear();
+                    state_.display_fps = 0;
+                }
+            }
             if (state_.last_error.rfind("Falló inferencia ncnn:", 0) == 0 ||
                 state_.last_error.rfind("Falló decodificación de fotograma:", 0) == 0 ||
                 state_.last_error.rfind("No se pudo cargar el modelo ncnn:", 0) == 0)
                 state_.last_error.clear();
         }
+
+        if (inference_only_ && encoded_result) state_.frame_cv.notify_all();
 
         std::set<std::string> classes;
         for (const auto& item : detections) classes.insert(item.label);
@@ -1278,7 +1131,7 @@ void RuntimeController::inference_loop(uint64_t generation) {
             std::ostringstream fields;
             fields << "\"runtime_id\":\"" << json_escape(runtime_id_) << "\",\"frame_sequence\":" << sequence
                    << ",\"captured_at\":\"" << captured_at << "\",\"detection_mode\":\"continuous\",\"detections\":"
-                   << detections_json(tracked_detections);
+                   << detections_json(detections);
             add_event(classes.empty() ? "detection_clear" : "detection",
                       classes.empty() ? "No hay objetos en el conjunto actual." : "Se detectaron objetos supervisados.", fields.str());
             previous_classes = class_key;
@@ -2025,15 +1878,7 @@ std::string RuntimeController::status_json() const {
         << ",\"latency_ms\":" << json_number(state_.latency_ms) << ",\"frames_processed\":" << state_.frames_processed
         << ",\"frames_captured\":" << state_.frames_captured << ",\"frames_inferred\":" << state_.frames_inferred
         << ",\"frames_published\":" << state_.frames_published << ",\"jpeg_encodes\":" << state_.jpeg_encodes
-        << ",\"rss_kb\":" << state_.rss_kb << ",\"mjpeg_clients\":" << state_.mjpeg_clients.load()
-        << ",\"video_frames_dropped\":" << state_.video_frames_dropped
-        << ",\"frames_with_tracks\":" << state_.frames_with_tracks << '}'
-        << ",\"tracking\":{\"enabled\":" << (inference_only_ ? "true" : "false")
-        << ",\"algorithm\":\"class-aware-iou-velocity\",\"video_delay_target_ms\":" << state_.video_delay_target_ms
-        << ",\"video_delay_actual_ms\":" << json_number(state_.video_delay_actual_ms)
-        << ",\"buffered_frames\":" << state_.video_buffered_frames
-        << ",\"active_tracks\":" << state_.active_tracks
-        << ",\"predicted_boxes\":" << state_.predicted_boxes << '}'
+        << ",\"rss_kb\":" << state_.rss_kb << ",\"mjpeg_clients\":" << state_.mjpeg_clients.load() << '}'
         << ",\"stream\":{\"kind\":\"" << (inference_only_ ? "inference" : "preview")
         << "\",\"frame_sequence\":" << state_.frame_seq << ",\"captured_at\":\"" << json_escape(state_.stream_captured_at) << "\"}"
         << ",\"detection_mode\":\"" << json_escape(state_.detection_mode) << "\",\"dimensions\":"
@@ -2168,10 +2013,10 @@ HttpResponse RuntimeController::dashboard(bool project) const {
     if (pos != std::string::npos) base.replace(pos, model_label.size(), "Directorio del modelo ncnn (.param/.bin)");
     const std::string size_help = "En manual, 416 ofrece más detalle que 160; 640 puede tardar más. Ningún tamaño garantiza precisión.";
     pos = base.find(size_help);
-    if (pos != std::string::npos) base.replace(pos, size_help.size(), "El tamaño de entrada debe coincidir con el modelo seleccionado; el runtime usa un hilo. La precisión requiere evaluación.");
+    if (pos != std::string::npos) base.replace(pos, size_help.size(), "El tamaño de entrada debe coincidir con el modelo seleccionado. La precisión requiere evaluación.");
     const std::string thread_input = "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"0\" max=\"64\" value=\"0\" required>";
     pos = base.find(thread_input);
-    if (pos != std::string::npos) base.replace(pos, thread_input.size(), "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"1\" max=\"1\" value=\"1\" required>");
+    if (pos != std::string::npos) base.replace(pos, thread_input.size(), "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"1\" max=\"64\" value=\"1\" required>");
     return {200, "text/html; charset=utf-8", base, {}};
 }
 

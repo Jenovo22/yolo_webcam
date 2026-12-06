@@ -1,0 +1,27 @@
+# Systemd unit template for Raspberry Pi 4 (Ubuntu 24.04.5 ARM64) using linux_cam_daemon.
+# Replace paths and user if installed elsewhere, and build the rpi4 target first:
+#   bash native/build.sh rpi4 <ncnn-source> .runtime/native-build
+# If installed as a system unit (/etc/systemd/system/), set User=linux-cam and
+# SupplementaryGroups=video so the daemon can access /dev/video* without root.
+# If exposing --host 0.0.0.0 outside loopback, set DASHBOARD_USERNAME and
+# DASHBOARD_PASSWORD in an EnvironmentFile; HTTP Basic does not encrypt traffic.
+[Unit]
+Description=Linux Cam native camera runtime (Raspberry Pi 4 ARM64)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/linux-cam/yolo_webcam
+ExecStart=/home/linux-cam/yolo_webcam/native/run_daemon.sh --target rpi4 --host 127.0.0.1 --port 3001
+Environment=APP_STATE_DIR=/home/linux-cam/yolo_webcam/.runtime
+# For system-level installation under /etc/systemd/system/, uncomment:
+# User=linux-cam
+# SupplementaryGroups=video
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

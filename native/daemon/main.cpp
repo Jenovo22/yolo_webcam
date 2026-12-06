@@ -81,7 +81,7 @@ void print_usage() {
     std::cerr << "Usage:\n"
               << "  linux_cam_daemon serve --model-dir <dir> [--device /dev/video0 | --synthetic]\n"
               << "      [--synthetic-oscillate N] [--width 320] [--height 240] [--fps 5]\n"
-              << "      [--conf 0.5] [--threads 1] [--motion-threshold 0] [--heartbeat-sec 5]\n"
+              << "      [--conf 0.5] [--threads N] [--motion-threshold 0] [--heartbeat-sec 5]\n"
               << "      [--jpeg-quality 55] [--host 127.0.0.1] [--port 3001] [--inference-only]\n"
               << "  linux_cam_daemon benchmark --model-dir <dir> [--image <path>] [--runs 10] [--warmup 2] [--threads 1] [--conf 0.5]\n"
               << "  linux_cam_daemon detect-once --model-dir <dir> [--device /dev/video0 | --synthetic] [--width 320] [--height 240] [--fps 5] [--threads 1] [--conf 0.5]\n"
@@ -218,6 +218,11 @@ int cmd_benchmark(int argc, char** argv) {
     const double median_ms = sorted.size() % 2 == 1
         ? sorted[sorted.size() / 2]
         : 0.5 * (sorted[sorted.size() / 2 - 1] + sorted[sorted.size() / 2]);
+    const size_t p95_idx = sorted.empty()
+        ? 0
+        : std::min(sorted.size() - 1,
+                   static_cast<size_t>(std::ceil(0.95 * static_cast<double>(sorted.size()))) - 1);
+    const double p95_ms = sorted.empty() ? 0.0 : sorted[p95_idx];
     const double mean_ms = std::accumulate(samples.begin(), samples.end(), 0.0) /
                            static_cast<double>(samples.size());
     const double fps = median_ms > 0.0 ? 1000.0 / median_ms : 0.0;
@@ -236,6 +241,7 @@ int cmd_benchmark(int argc, char** argv) {
         << ",\"load_ms\":" << load_ms
         << ",\"first_prediction_ms\":" << first_ms
         << ",\"median_ms\":" << median_ms
+        << ",\"p95_ms\":" << p95_ms
         << ",\"mean_ms\":" << mean_ms
         << ",\"inference_fps_from_median\":" << fps
         << ",\"rss_kb\":" << rss_kb
@@ -500,6 +506,8 @@ int cmd_serve(int argc, char** argv) {
     int synthetic_oscillate = 0;
     bool inference_only = false;
     int port = 3001;
+    int threads = 0;
+    bool threads_set = false;
     for (int i = 2; i < argc; ++i) {
         const std::string arg = argv[i];
         std::string value;
@@ -509,6 +517,10 @@ int cmd_serve(int argc, char** argv) {
         else if (arg == "--device" && next_arg(i, argc, argv, value)) device = value;
         else if (arg == "--host" && next_arg(i, argc, argv, value)) host = value;
         else if (arg == "--port" && next_arg(i, argc, argv, value)) port = std::atoi(value.c_str());
+        else if (arg == "--threads" && next_arg(i, argc, argv, value)) {
+            threads = std::atoi(value.c_str());
+            threads_set = true;
+        }
         else if (arg == "--synthetic") synthetic = true;
         else if (arg == "--inference-only") inference_only = true;
         else if (arg == "--synthetic-oscillate" && next_arg(i, argc, argv, value)) synthetic_oscillate = std::atoi(value.c_str());
@@ -521,6 +533,10 @@ int cmd_serve(int argc, char** argv) {
         std::cerr << "--port must be between 1 and 65535\n";
         return 2;
     }
+    if (threads_set && (threads < 1 || threads > 64)) {
+        std::cerr << "--threads must be between 1 and 64\n";
+        return 2;
+    }
     if (model_dir.empty()) model_dir = (std::filesystem::path(root_dir) / "models/best_map_ncnn_320").string();
     if (state_dir.empty()) {
         const char* override_dir = std::getenv("APP_STATE_DIR");
@@ -529,7 +545,7 @@ int cmd_serve(int argc, char** argv) {
 
     lc::SharedState state;
     lc::RuntimeController runtime(state, root_dir, state_dir, host, username, password,
-                                  model_dir, synthetic, synthetic_oscillate, inference_only);
+                                  model_dir, synthetic, synthetic_oscillate, inference_only, threads);
     std::string error;
     if (!runtime.initialize(error)) {
         std::cerr << "Runtime initialization failed: " << error << "\n";

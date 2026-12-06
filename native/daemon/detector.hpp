@@ -42,8 +42,6 @@ struct Detection {
     float y1 = 0.0f;
     float x2 = 0.0f;
     float y2 = 0.0f;
-    uint64_t track_id = 0;
-    bool track_predicted = false;
 };
 
 // Measurements before confidence filtering and NMS; these do not change selection.

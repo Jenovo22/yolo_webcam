@@ -1,7 +1,6 @@
 #pragma once
 
 #include "detector.hpp"
-#include "tracker.hpp"
 #include "v4l2_camera.hpp"
 
 #include <atomic>
@@ -57,7 +56,7 @@ public:
     RuntimeController(SharedState& state, std::string root_dir, std::string state_dir,
                       std::string host, std::string username, std::string password,
                       std::string model_dir, bool synthetic = false, int synthetic_oscillate = 0,
-                      bool inference_only = false);
+                      bool inference_only = false, int default_threads = 0);
     ~RuntimeController();
 
     // Load persisted settings and start camera workers only when bring-up is complete.
@@ -142,7 +141,6 @@ private:
     std::mutex frame_mutex_;
     std::condition_variable inference_cv_;
     std::mutex detector_mutex_;
-    std::mutex tracker_mutex_;
     std::mutex instrumentation_mutex_;
     std::thread worker_thread_;
     std::thread inference_thread_;
@@ -151,7 +149,6 @@ private:
     std::atomic<bool> capture_finished_{false};
     std::atomic<uint64_t> generation_{0};
     std::unique_ptr<Detector> detector_;
-    BoxTracker tracker_;
     CapturedFrame latest_frame_;
     std::chrono::steady_clock::time_point latest_frame_time_{};
     uint64_t latest_frame_sequence_ = 0;

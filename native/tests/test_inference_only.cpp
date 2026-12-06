@@ -127,6 +127,36 @@ void test_model_capabilities(const std::string& root,const std::filesystem::path
     require(fresh.initialize(error),error.c_str());
     require(fresh.settings().image_size==352,"new bring-up defaults match selected model352");
 }
+void test_multithread_and_models(const std::string& root,const std::filesystem::path& directory) {
+    const auto models=std::filesystem::path(root)/"models";
+    const std::string model320=(models/"best_map_ncnn_320").string();
+    const std::string model640=(models/"best_map_ncnn_640").string();
+    lc::SharedState state;
+    lc::RuntimeController runtime(state,root,make_state(directory,model320),"127.0.0.1","","",model320,true,0,false);
+    std::string error;require(runtime.initialize(error),error.c_str());
+
+    lc::HttpRequest request;request.method="POST";request.path="/configure";request.peer_ip="127.0.0.1";
+    request.headers["content-type"]="application/json";request.headers["x-setup-token"]=runtime.setup_token();
+
+    request.body="{\"inference_threads\":4}";
+    require(runtime.handle(request).status==200,"POST /configure accepts inference_threads=4");
+    require(runtime.settings().inference_threads==4,"persists inference_threads=4");
+
+    request.body="{\"inference_threads\":0}";
+    require(runtime.handle(request).status==422,"POST /configure rejects inference_threads=0");
+
+    request.body="{\"inference_threads\":65}";
+    require(runtime.handle(request).status==422,"POST /configure rejects inference_threads=65");
+
+    request.body="{\"model_path\":\""+model640+"\",\"image_size\":640}";
+    require(runtime.handle(request).status==200,"POST /configure accepts best_map_ncnn_640 with image_size=640");
+    require(runtime.settings().image_size==640,"persists image_size=640");
+
+    request.body="{\"model_path\":\""+model640+"\",\"image_size\":320}";
+    require(runtime.handle(request).status==422,"POST /configure rejects mismatched image_size=320 for 640 model");
+
+    runtime.stop();
+}
 void test_setup_and_boxes(const std::string& root,const std::filesystem::path& directory) {
     lc::SharedState state;
     lc::RuntimeController runtime(state,root,directory.string(),"127.0.0.1","","","",true,0,true);
@@ -151,6 +181,7 @@ int main(int argc,char** argv) {
         test_default(root,std::filesystem::path(directory)/"default");
         test_setup_and_boxes(root,std::filesystem::path(directory)/"setup");
         test_model_capabilities(root,std::filesystem::path(directory)/"capabilities");
+        test_multithread_and_models(root,std::filesystem::path(directory)/"multithread");
         std::filesystem::remove_all(directory);
         std::cout<<"inference-only profile passed\n";
         return 0;

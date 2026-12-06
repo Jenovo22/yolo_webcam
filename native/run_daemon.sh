@@ -12,7 +12,7 @@ serve_args=()
 while (($#)); do
   case "$1" in
     --target)
-      if (($# < 2)); then echo "--target requiere auto|c906|c906-novec|scalar" >&2; exit 2; fi
+      if (($# < 2)); then echo "--target requiere auto|rpi4|c906|c906-novec|scalar" >&2; exit 2; fi
       target=$2
       shift 2
       ;;
@@ -38,8 +38,8 @@ while (($#)); do
 done
 
 case "$target" in
-  auto|c906|c906-novec|scalar) ;;
-  *) echo "Target desconocido: $target (use auto|c906|c906-novec|scalar)" >&2; exit 2 ;;
+  auto|rpi4|c906|c906-novec|scalar) ;;
+  *) echo "Target desconocido: $target (use auto|rpi4|c906|c906-novec|scalar)" >&2; exit 2 ;;
 esac
 if [[ "$model_dir" != /* ]]; then model_dir="$repo_dir/$model_dir"; fi
 
@@ -51,9 +51,24 @@ if [[ "$target" == "auto" ]]; then
       "$script_dir/lib/c906-novec/linux_cam_daemon"
       "$script_dir/lib/riscv64-scalar/linux_cam_daemon"
     )
+  elif [[ "$arch" == "aarch64" ]]; then
+    candidates=(
+      "$repo_dir/.runtime/native-build/bridge-rpi4/linux_cam_daemon"
+      "$script_dir/lib/rpi4-arm64/linux_cam_daemon"
+      "$repo_dir/.runtime/native-build/bridge-host/linux_cam_daemon"
+    )
   else
     candidates=("$repo_dir/.runtime/native-build/bridge-host/linux_cam_daemon")
   fi
+elif [[ "$target" == "rpi4" ]]; then
+  if [[ "$arch" != "aarch64" ]]; then
+    echo "--target rpi4 solo se puede seleccionar en una placa aarch64." >&2
+    exit 2
+  fi
+  candidates=(
+    "$repo_dir/.runtime/native-build/bridge-rpi4/linux_cam_daemon"
+    "$script_dir/lib/rpi4-arm64/linux_cam_daemon"
+  )
 elif [[ "$arch" != "riscv64" ]]; then
   echo "--target $target solo se puede seleccionar en una placa riscv64." >&2
   exit 2

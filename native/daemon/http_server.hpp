@@ -4,7 +4,6 @@
 #include "runtime.hpp"
 
 #include <atomic>
-#include <cstddef>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -71,13 +70,6 @@ struct SharedState {
     uint64_t frames_inferred = 0;
     uint64_t frames_skipped_motion = 0;
     long rss_kb = 0;
-    int video_delay_target_ms = 0;
-    double video_delay_actual_ms = 0.0;
-    size_t video_buffered_frames = 0;
-    uint64_t video_frames_dropped = 0;
-    uint64_t active_tracks = 0;
-    uint64_t predicted_boxes = 0;
-    uint64_t frames_with_tracks = 0;
 
     std::vector<uint8_t> jpeg;
     uint64_t frame_seq = 0;
