@@ -29,6 +29,7 @@
 #include <sstream>
 #include <string_view>
 #include <sys/types.h>
+#include <pthread.h>
 
 namespace lc {
 namespace {
@@ -415,7 +416,7 @@ RuntimeController::RuntimeController(SharedState& state, std::string root_dir, s
       local_listener_(is_loopback_host(host_)), synthetic_(synthetic), inference_only_(inference_only), synthetic_oscillate_(synthetic_oscillate) {
     defaults_.source_kind = "camera";
     defaults_.source = "/dev/video0";
-    defaults_.model_path = model_dir_.empty() ? "models/best_map_ncnn_320" : model_dir_;
+    defaults_.model_path = model_dir_.empty() ? "models/best_map_ncnn_320x256" : model_dir_;
     defaults_.confidence = 0.5;
     defaults_.image_size = 320;
     ModelManifest initial_manifest;
@@ -424,7 +425,9 @@ RuntimeController::RuntimeController(SharedState& state, std::string root_dir, s
     if (initial_model_valid) defaults_.image_size=initial_manifest.input_size;
     defaults_.width = 320;
     defaults_.height = 240;
-    defaults_.fps = 5;
+    defaults_.fps = 30;
+    defaults_.output_fps = 15;
+    defaults_.video_delay_ms = 1500;
     defaults_.inference_fps = 5;
     defaults_.jpeg_quality = 55;
     defaults_.loop_video = false;
@@ -552,6 +555,8 @@ bool RuntimeController::load_config(std::string& error) {
         int_field("width", candidate.width);
         int_field("height", candidate.height);
         int_field("fps", candidate.fps);
+        int_field("output_fps", candidate.output_fps);
+        int_field("video_delay_ms", candidate.video_delay_ms);
         if (primitive("inference_fps", text)) candidate.inference_fps = std::atoi(text.c_str());
         else candidate.inference_fps = candidate.fps;  // v1 configs without this key keep their legacy cadence.
         int_field("jpeg_quality", candidate.jpeg_quality);
@@ -612,6 +617,8 @@ bool RuntimeController::save_config(bool configured, const RuntimeSettings& sett
          << "    \"width\": " << settings.width << ",\n"
          << "    \"height\": " << settings.height << ",\n"
          << "    \"fps\": " << settings.fps << ",\n"
+         << "    \"output_fps\": " << settings.output_fps << ",\n"
+         << "    \"video_delay_ms\": " << settings.video_delay_ms << ",\n"
          << "    \"inference_fps\": " << settings.inference_fps << ",\n"
          << "    \"jpeg_quality\": " << settings.jpeg_quality << ",\n"
          << "    \"loop_video\": " << (settings.loop_video ? "true" : "false") << ",\n"
@@ -680,9 +687,10 @@ bool RuntimeController::validate_settings(const RuntimeSettings& s, std::string&
     }
 
     if (s.width < 16 || s.width > 4096 || s.height < 16 || s.height > 4096 ||
-        s.fps < 1 || s.fps > 60 || s.inference_fps < 1 || s.inference_fps > 60 ||
+        s.fps < 1 || s.fps > 60 || s.output_fps < 1 || s.output_fps > 60 ||
+        s.video_delay_ms < 0 || s.video_delay_ms > 3000 || s.inference_fps < 1 || s.inference_fps > 60 ||
         s.jpeg_quality < 1 || s.jpeg_quality > 100 || s.inference_threads < 1 || s.inference_threads > 64) {
-        error = "Resolución, FPS de preview/inferencia, calidad JPEG o hilos fuera de rango (hilos: 1–64).";
+        error = "Resolución, FPS de captura/salida/inferencia, retardo (0–3000 ms), calidad JPEG o hilos fuera de rango (hilos: 1–64).";
         return false;
     }
     const std::string model = absolute_from_root(s.model_path);
@@ -825,11 +833,22 @@ bool RuntimeController::stream_available() const {
 }
 
 void RuntimeController::capture_loop(uint64_t generation) {
+    ::pthread_setname_np(::pthread_self(), "cam-capture");
     RuntimeSettings settings = settings_;
     Camera camera;
     CapturedFrame frame;
     std::vector<uint8_t> rgb_scratch, jpeg;
+    struct BufferedPreview {
+        CapturedFrame frame;
+        std::chrono::steady_clock::time_point captured;
+        std::string captured_at;
+        uint64_t sequence = 0;
+        size_t bytes = 0;
+    };
+    std::deque<BufferedPreview> delayed_preview;
+    size_t delayed_bytes = 0;
     auto previous_frame = std::chrono::steady_clock::now();
+    auto previous_publish = std::chrono::steady_clock::time_point{};
     int backoff_ms = 250;
     auto next_frame = std::chrono::steady_clock::now();
     while (!shutdown_.load() && !worker_stop_.load() && generation == generation_.load()) {
@@ -882,6 +901,7 @@ void RuntimeController::capture_loop(uint64_t generation) {
             continue;
         }
         const auto frame_captured = std::chrono::steady_clock::now();
+        const double camera_read_ms = std::chrono::duration<double, std::milli>(frame_captured - iteration_start).count();
         const std::string captured_at = utc_now();
         uint64_t sequence = 0;
         {
@@ -906,31 +926,89 @@ void RuntimeController::capture_loop(uint64_t generation) {
         // Preview work is demand-driven. Existing MJPEG input is forwarded as
         // captured; BGR sources are encoded only while at least one client waits.
         const bool preview_requested = !settings.analysed_stream() && state_.mjpeg_clients.load(std::memory_order_relaxed) > 0;
+        const bool delayed_mode = preview_requested && settings.detection_mode == "continuous" &&
+                                  settings.stream_mode == "continuous" && settings.video_delay_ms > 0;
+        bool preview_due = preview_requested;
+        if (preview_due && previous_publish.time_since_epoch().count())
+            preview_due = frame_captured - previous_publish >= std::chrono::milliseconds(1000 / settings.output_fps);
+        if (delayed_mode) {
+            BufferedPreview buffered;
+            buffered.frame = frame;
+            buffered.captured = frame_captured;
+            buffered.captured_at = captured_at;
+            buffered.sequence = sequence;
+            buffered.bytes = buffered.frame.bgr.size() + buffered.frame.raw_mjpeg.size();
+            delayed_bytes += buffered.bytes;
+            delayed_preview.push_back(std::move(buffered));
+            // Bound both age and memory. Large uncompressed sources may retain
+            // less than the requested delay rather than grow without limit.
+            while (!delayed_preview.empty() && (delayed_bytes > 32U * 1024U * 1024U ||
+                   delayed_preview.size() > 160 ||
+                   frame_captured - delayed_preview.front().captured > std::chrono::milliseconds(settings.video_delay_ms + 1000))) {
+                delayed_bytes -= std::min(delayed_bytes, delayed_preview.front().bytes);
+                delayed_preview.pop_front();
+            }
+        }
+        CapturedFrame delayed_frame;
+        CapturedFrame* preview_frame = &frame;
+        auto preview_time = frame_captured;
+        std::string preview_captured_at = captured_at;
+        uint64_t preview_sequence = sequence;
+        if (delayed_mode) {
+            preview_due = preview_due && !delayed_preview.empty();
+            if (preview_due) {
+                const auto ready_before = frame_captured - std::chrono::milliseconds(settings.video_delay_ms);
+                bool selected = false;
+                while (!delayed_preview.empty() && delayed_preview.front().captured <= ready_before) {
+                    delayed_frame = std::move(delayed_preview.front().frame);
+                    preview_time = delayed_preview.front().captured;
+                    preview_captured_at = delayed_preview.front().captured_at;
+                    preview_sequence = delayed_preview.front().sequence;
+                    delayed_bytes -= std::min(delayed_bytes, delayed_preview.front().bytes);
+                    delayed_preview.pop_front();
+                    selected = true;
+                }
+                preview_due = selected;
+                if (selected) preview_frame = &delayed_frame;
+            }
+        } else if (!delayed_preview.empty()) {
+            delayed_preview.clear();
+            delayed_bytes = 0;
+        }
         bool preview_encoded = false;
-        if (preview_requested) {
+        double encode_ms = 0.0;
+        if (preview_due) {
+            CapturedFrame& output = *preview_frame;
             std::vector<Detection> boxes;
             if (settings.draw_boxes && settings.detection_mode == "continuous") {
                 std::lock_guard<std::mutex> track_lock(tracker_mutex_);
-                boxes = tracker_.boxes_at(sequence, frame_captured, frame.width, frame.height);
+                boxes = tracker_.boxes_at(preview_sequence, preview_time, output.width, output.height);
             }
-            if (!boxes.empty() && ensure_captured_frame_bgr(frame, error)) {
-                annotate_bgr(frame.bgr, frame.width, frame.height, boxes);
-                preview_encoded = encode_bgr_jpeg(frame.bgr.data(), frame.width, frame.height,
+            if (!boxes.empty() && ensure_captured_frame_bgr(output, error)) {
+                annotate_bgr(output.bgr, output.width, output.height, boxes);
+                const auto encode_start = std::chrono::steady_clock::now();
+                preview_encoded = encode_bgr_jpeg(output.bgr.data(), output.width, output.height,
                                                   settings.jpeg_quality, rgb_scratch, jpeg);
+                encode_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - encode_start).count();
                 if (!preview_encoded) {
                     jpeg.clear();
                     std::lock_guard<std::mutex> lock(state_.mu);
                     ++state_.video_encode_errors;
                 }
-            } else if (frame.has_mjpeg && !frame.raw_mjpeg.empty()) {
-                jpeg = frame.raw_mjpeg;
-            } else if (!encode_bgr_jpeg(frame.bgr.data(), frame.width, frame.height,
-                                        settings.jpeg_quality, rgb_scratch, jpeg)) {
-                std::lock_guard<std::mutex> lock(state_.mu);
-                ++state_.video_encode_errors;
-                jpeg.clear();
+            } else if (output.has_mjpeg && !output.raw_mjpeg.empty()) {
+                jpeg = output.raw_mjpeg;
+            } else {
+                const auto encode_start = std::chrono::steady_clock::now();
+                const bool encoded = encode_bgr_jpeg(output.bgr.data(), output.width, output.height,
+                                                      settings.jpeg_quality, rgb_scratch, jpeg);
+                encode_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - encode_start).count();
+                if (!encoded) {
+                    std::lock_guard<std::mutex> lock(state_.mu);
+                    ++state_.video_encode_errors;
+                    jpeg.clear();
+                }
             }
-        } else if (jpeg.capacity() > 0) {
+        } else if (!preview_requested && jpeg.capacity() > 0) {
             // Drop the reusable preview copy after the last subscriber leaves.
             std::vector<uint8_t>().swap(jpeg);
         }
@@ -939,6 +1017,7 @@ void RuntimeController::capture_loop(uint64_t generation) {
         const double fps = std::chrono::duration<double>(completed - previous_frame).count() > 0
             ? 1.0 / std::chrono::duration<double>(completed - previous_frame).count() : 0.0;
         previous_frame = completed;
+        bool published_frame = false;
         {
             std::lock_guard<std::mutex> lock(state_.mu);
             state_.state = "running";
@@ -949,21 +1028,27 @@ void RuntimeController::capture_loop(uint64_t generation) {
             state_.last_frame_at = captured_at;
             state_.fps = fps;
             state_.latency_ms = total_ms;
+            state_.camera_wait_ms = camera_read_ms;
+            state_.video_encode_ms = encode_ms;
             state_.rss_kb = read_rss_kb();
             ++state_.frames_captured;
             if (settings.detection_mode == "manual") ++state_.frames_processed;
             if (!settings.analysed_stream()) {
-                if (preview_requested && !jpeg.empty()) {
+                if (preview_due && !jpeg.empty()) {
                     state_.jpeg.swap(jpeg);
+                    published_frame = true;
                     ++state_.frames_published;
-                    if (preview_encoded || !frame.has_mjpeg) ++state_.jpeg_encodes;
-                    state_.display_fps = fps;
-                    state_.stream_captured_at = captured_at;
-                } else if (state_.jpeg.capacity() > 0) std::vector<uint8_t>().swap(state_.jpeg);
-                state_.frame_seq = sequence;
+                    if (preview_encoded || !preview_frame->has_mjpeg) ++state_.jpeg_encodes;
+                    const double display_elapsed = previous_publish.time_since_epoch().count()
+                        ? std::chrono::duration<double>(frame_captured - previous_publish).count() : 0.0;
+                    state_.display_fps = display_elapsed > 0 ? 1.0 / display_elapsed : 0.0;
+                    state_.stream_captured_at = preview_captured_at;
+                    state_.frame_seq = preview_sequence;
+                    previous_publish = frame_captured;
+                } else if (!preview_requested && state_.jpeg.capacity() > 0) std::vector<uint8_t>().swap(state_.jpeg);
             }
         }
-        if (!settings.analysed_stream()) state_.frame_cv.notify_all();
+        if (!settings.analysed_stream() && published_frame) state_.frame_cv.notify_all();
         const auto period = std::chrono::milliseconds(1000 / std::max(1, settings.fps));
         next_frame += period;
         const auto now = std::chrono::steady_clock::now();
@@ -983,6 +1068,7 @@ void RuntimeController::capture_loop(uint64_t generation) {
 }
 
 void RuntimeController::inference_loop(uint64_t generation) {
+    ::pthread_setname_np(::pthread_self(), "cam-infer");
     const RuntimeSettings settings = settings_;
     uint64_t last_selected_sequence = 0;
     auto next_inference = std::chrono::steady_clock::time_point{};
@@ -1263,7 +1349,7 @@ HttpResponse RuntimeController::configure(const HttpRequest& request) {
     if (shutdown_.load()) return {409, "application/json; charset=utf-8", "{\"error\":\"El servicio está cerrando.\"}", {}};
     std::map<std::string, JsonField> fields;
     if (!parse_flat_object(request.body, fields)) return {400, "application/json; charset=utf-8", "{\"error\":\"JSON de configuración inválido.\"}", {}};
-    static const std::set<std::string> accepted = {"source_kind","source","model_path","confidence","image_size","width","height","fps","inference_fps","jpeg_quality","loop_video","inference_threads","detection_mode","draw_boxes","stream_mode"};
+    static const std::set<std::string> accepted = {"source_kind","source","model_path","confidence","image_size","width","height","fps","output_fps","video_delay_ms","inference_fps","jpeg_quality","loop_video","inference_threads","detection_mode","draw_boxes","stream_mode"};
     for (const auto& field : fields) if (!accepted.count(field.first))
         return {400, "application/json; charset=utf-8", "{\"error\":\"Campo de configuración desconocido.\"}", {}};
     RuntimeSettings next = configured_ ? settings_ : defaults_;
@@ -1282,6 +1368,7 @@ HttpResponse RuntimeController::configure(const HttpRequest& request) {
         (fields.count("confidence") && !get_number(fields, "confidence", next.confidence)) ||
         !optional_number("image_size", next.image_size) || !optional_number("width", next.width) ||
         !optional_number("height", next.height) || !optional_number("fps", next.fps) ||
+        !optional_number("output_fps", next.output_fps) || !optional_number("video_delay_ms", next.video_delay_ms) ||
         !optional_number("inference_fps", next.inference_fps) ||
         !optional_number("jpeg_quality", next.jpeg_quality) || !optional_number("inference_threads", next.inference_threads) ||
         (fields.count("loop_video") && !get_bool(fields, "loop_video", next.loop_video)))
@@ -1786,6 +1873,7 @@ std::string RuntimeController::settings_json() const {
         << ",\"image_size\":" << s.image_size << ",\"width\":" << s.width << ",\"height\":" << s.height
         << ",\"fps\":" << s.fps << ",\"inference_fps\":" << s.inference_fps
         << ",\"jpeg_quality\":" << s.jpeg_quality << ",\"loop_video\":" << (s.loop_video ? "true" : "false")
+        << ",\"output_fps\":" << s.output_fps << ",\"video_delay_ms\":" << s.video_delay_ms
         << ",\"draw_boxes\":" << (s.draw_boxes ? "true" : "false")
         << ",\"stream_mode\":\"" << json_escape(s.stream_mode) << "\""
         << ",\"inference_threads\":" << s.inference_threads << ",\"detection_mode\":\"" << json_escape(s.detection_mode) << "\"}";
@@ -1884,6 +1972,7 @@ std::string RuntimeController::instrumentation_json() {
     std::ostringstream out;
     out << "{\"process_cpu_percent_one_core\":" << json_number(cpu)
         << ",\"process_rss_bytes\":" << (rss > 0 ? static_cast<unsigned long long>(rss) * 1024ULL : 0ULL)
+        << ",\"cpu_detail\":" << cpu_monitor_.snapshot_json()
         << ",\"sampled_at_unix\":" << static_cast<long long>(std::time(nullptr))
         << ",\"cpu_interval_seconds\":" << json_number(cpu_interval) << ",\"system_available_bytes\":" << available
         << ",\"network\":{\"rx_bytes_total\":" << rx << ",\"tx_bytes_total\":" << tx
@@ -1926,7 +2015,10 @@ std::string RuntimeController::status_json() const {
         << ",\"inference_fps\":" << json_number(state_.inference_fps)
         << ",\"processing_ms\":" << json_number(state_.processing_ms)
         << ",\"inference_latency_ms\":" << json_number(state_.inference_latency_ms)
-        << ",\"latency_ms\":" << json_number(state_.latency_ms) << ",\"frames_processed\":" << state_.frames_processed
+        << ",\"latency_ms\":" << json_number(state_.latency_ms)
+        << ",\"camera_read_ms\":" << json_number(state_.camera_wait_ms)
+        << ",\"video_encode_ms\":" << json_number(state_.video_encode_ms)
+        << ",\"frames_processed\":" << state_.frames_processed
         << ",\"frames_captured\":" << state_.frames_captured << ",\"frames_inferred\":" << state_.frames_inferred
         << ",\"frames_published\":" << state_.frames_published << ",\"jpeg_encodes\":" << state_.jpeg_encodes
         << ",\"video_encode_errors\":" << state_.video_encode_errors

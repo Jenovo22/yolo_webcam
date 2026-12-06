@@ -13,6 +13,7 @@ add_executable(linux_cam_daemon
   daemon/v4l2_camera.cpp
   daemon/detector.cpp
   daemon/tracker.cpp
+  daemon/cpu_monitor.cpp
   daemon/yolofastestv2.cpp
   daemon/isa_probe.cpp
   daemon/http_server.cpp
@@ -60,6 +61,7 @@ if(LINUX_CAM_BUILD_TESTS)
     daemon/v4l2_camera.cpp
     daemon/detector.cpp
     daemon/tracker.cpp
+    daemon/cpu_monitor.cpp
     daemon/yolofastestv2.cpp
     daemon/isa_probe.cpp
   )
@@ -74,8 +76,16 @@ if(LINUX_CAM_BUILD_TESTS)
   target_link_libraries(test_detector_reuse PRIVATE ncnn Threads::Threads)
   target_compile_features(test_detector_reuse PRIVATE cxx_std_17)
   add_test(NAME detector_reuse COMMAND test_detector_reuse "${CMAKE_CURRENT_SOURCE_DIR}/..")
+  add_executable(test_cpu_monitor tests/test_cpu_monitor.cpp daemon/cpu_monitor.cpp)
+  target_link_libraries(test_cpu_monitor PRIVATE Threads::Threads)
+  target_compile_features(test_cpu_monitor PRIVATE cxx_std_17)
+  add_test(NAME cpu_monitor COMMAND test_cpu_monitor)
+  add_executable(test_tracker tests/test_tracker.cpp daemon/tracker.cpp)
+  target_link_libraries(test_tracker PRIVATE ncnn Threads::Threads)
+  target_compile_features(test_tracker PRIVATE cxx_std_17)
+  add_test(NAME tracker COMMAND test_tracker)
   if(LC_RPI4_ARM64)
-    foreach(test_target test_mjpeg_dht test_inference_only test_yolofastestv2 test_detector_reuse)
+    foreach(test_target test_mjpeg_dht test_inference_only test_yolofastestv2 test_detector_reuse test_cpu_monitor test_tracker)
       target_compile_definitions(${test_target} PRIVATE LC_TARGET_RPI4_ARM64=1)
       target_link_libraries(${test_target} PRIVATE OpenMP::OpenMP_CXX)
     endforeach()

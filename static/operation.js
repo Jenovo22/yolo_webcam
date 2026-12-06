@@ -34,6 +34,7 @@ function showManual(data){
   el('frames-label').textContent=manual?'Fotogramas de vista previa':'Inferencias completadas';
   el('detections-heading').textContent=manual?'Última captura analizada':'Último resultado de inferencia';
   el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'YOLO confirma detecciones; TRACK estima cajas entre inferencias y puede desviarse. Ocultar cajas no desactiva alertas. Confianza no equivale a precisión validada.';
+  if(el('tracking-options'))el('tracking-options').hidden=manual||data.settings?.detection_mode!=='continuous'||data.settings?.stream_mode!=='continuous';
   if(el('detect-now'))el('detect-now').disabled=!manual||detecting||job.busy||data.state!=='running';
   if(!manual){el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;return;}
   const labels={idle:'Pulse Detectar ahora para analizar una captura.',loading:'Cargando modelo por primera vez. La vista previa continúa; puede tardar.',processing:'Analizando la captura. Espere; no se encolan solicitudes.',completed:'Análisis terminado.',error:'Error al analizar: '+(job.error||'sin detalle'),cancelled:'Análisis cancelado o procesamiento detenido.'};
@@ -60,14 +61,26 @@ async function update() {
     el('state').textContent=stateLabels[data.state]||data.state;el('state').dataset.state=data.state;
     el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'')+(data.backend?.architecture?' · '+data.backend.architecture:'');
     el('error').textContent=data.last_error||'';
-    if(el('model-preset-field'))el('model-preset-field').hidden=!data.backend?.architecture;if(el('native-stream-options'))el('native-stream-options').hidden=!data.backend?.architecture;
+    if(el('model-preset-field'))el('model-preset-field').hidden=!data.backend?.architecture;if(el('native-stream-options'))el('native-stream-options').hidden=!data.backend?.architecture;if(el('native-output-fps'))el('native-output-fps').hidden=!data.backend?.architecture;
     const resolutionWarning=el('own-model-resolution-warning');if(resolutionWarning)resolutionWarning.hidden=!(data.backend?.architecture==='yolov8'&&Number(data.backend?.input_width)<=160);
     const modelWarning=el('model-capability-warning');if(modelWarning){modelWarning.textContent=data.backend?.warning||'';modelWarning.hidden=!data.backend?.warning;}
     if(el('image_size')){el('image_size').min='32';el('image_size').max='2048';el('image_size').step='32';}
     el('fps').textContent=m.preview_fps??m.captured_fps??m.fps??'—';el('inference-fps').textContent=data.settings&&data.settings.detection_mode==='manual'?'—':(m.inference_fps??'—');el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
+    el('latency-label').textContent=data.settings?.detection_mode==='manual'?'Total de la solicitud':'Ciclo de captura y salida';
+    el('camera-read-ms').textContent=Number.isFinite(m.camera_read_ms)?m.camera_read_ms.toFixed(1):'—';
+    el('video-encode-ms').textContent=Number.isFinite(m.video_encode_ms)?m.video_encode_ms.toFixed(1):'—';
     const instrument=data.instrumentation||{};
     el('cpu').textContent=Number.isFinite(instrument.process_cpu_percent_one_core)?instrument.process_cpu_percent_one_core.toFixed(1):'—';
     el('rss').textContent=Number.isFinite(instrument.process_rss_bytes)?(instrument.process_rss_bytes/1048576).toFixed(1):'—';
+    const detail=instrument.cpu_detail||{};
+    const cores=el('cpu-cores');cores.replaceChildren();
+    const coreItems=(detail.cores||[]).filter(core=>core.cpu>=0);
+    if(!coreItems.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Sin datos por núcleo en este sistema.';cores.append(empty);}
+    for(const core of coreItems){const card=document.createElement('div');card.className='cpu-core';card.setAttribute('role','listitem');const heading=document.createElement('div');heading.className='cpu-core-heading';const name=document.createElement('span');name.textContent='CPU '+core.cpu;const value=document.createElement('strong');value.textContent=Number.isFinite(core.system_usage_percent)?core.system_usage_percent.toFixed(1)+'%':'Midiendo…';heading.append(name,value);const meter=document.createElement('div');meter.className='cpu-meter';const fill=document.createElement('span');fill.style.width=(Number.isFinite(core.system_usage_percent)?Math.max(0,Math.min(100,core.system_usage_percent)):0)+'%';meter.append(fill);card.append(heading,meter);cores.append(card);}
+    const threadList=el('cpu-threads');threadList.replaceChildren();
+    const threadItems=(detail.threads||[]).slice().sort((a,b)=>(Number(b.cpu_percent_one_core)||0)-(Number(a.cpu_percent_one_core)||0));
+    for(const thread of threadItems){const li=document.createElement('li');const usage=Number.isFinite(thread.cpu_percent_one_core)?thread.cpu_percent_one_core.toFixed(1)+'%':'Midiendo…';li.textContent=(thread.name||'hilo')+' · TID '+thread.tid+' · '+usage+' de un núcleo · último CPU '+(thread.last_cpu>=0?thread.last_cpu:'—');threadList.append(li);}
+    if(!threadItems.length){const li=document.createElement('li');li.textContent='No se pudieron leer los hilos del proceso.';threadList.append(li);}
     if(!populated&&el('configuration')){for(const[key,value]of Object.entries(data.settings)){const input=el('configuration').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=value;else input.value=value;}}syncModelPreset(String(data.settings.model_path||''));populated=true;el('setup').open=!data.configured;}
     const fresh=Date.now()-Date.parse(data.last_frame_at||'')<20000;
     const key=data.runtime_id||JSON.stringify(data.settings);
@@ -77,7 +90,9 @@ async function update() {
     }else stopVideo(data.configured?'Sin imagen actual: '+(stateLabels[data.state]||data.state):'Complete la configuración inicial.');
     sequence=data.sequence??null;
     const inference=data.inference||{};
-    el('frame-info').textContent=data.last_frame_at?'Último fotograma de vista previa: '+new Date(data.last_frame_at).toLocaleString('es')+' · '+(data.dimensions?data.dimensions.width+' × '+data.dimensions.height:'sin dimensiones')+(data.settings&&data.settings.detection_mode==='continuous'?' · Inferencia '+(inference.state||'pendiente')+' · Resultado del fotograma #'+(inference.frame_sequence||0)+(inference.fresh?' (actual)':' (anterior)'):''):'';
+    const shownAt=data.stream?.captured_at||data.last_frame_at;
+    const displayLag=Date.parse(data.last_frame_at||'')-Date.parse(shownAt||'');
+    el('frame-info').textContent=shownAt?'Fotograma mostrado: '+new Date(shownAt).toLocaleString('es')+' · '+(data.dimensions?data.dimensions.width+' × '+data.dimensions.height:'sin dimensiones')+(Number.isFinite(displayLag)&&displayLag>0?' · desfase frente a captura actual '+Math.round(displayLag)+' ms':'')+(data.settings&&data.settings.detection_mode==='continuous'?' · Inferencia '+(inference.state||'pendiente')+' · Resultado del fotograma #'+(inference.frame_sequence||0)+(inference.fresh?' (actual)':' (anterior)'):''):'';
     const current=data.state==='running'&&fresh&&Array.isArray(data.detections)?data.detections:[];
     if(!latestSignal||latestSignal.runtime_id!==data.runtime_id||Number(data.sequence)>=latestSignal.frame_sequence)list('detections',current.map(d=>detectionText(d,inference.captured_at||data.last_frame_at)),'Sin detecciones del último análisis.');
     showManual(data);
@@ -126,7 +141,7 @@ async function cameras(){
 if(el('configuration')){
   if(el('model-preset'))el('model-preset').addEventListener('change',event=>{const preset=nativeModelPresets[event.target.value];if(preset){el('model_path').value=preset.path;el('image_size').value=preset.size;el('notice').textContent=(preset.size===160?'Perfil rápido 160: conserva cuchillo y pistola, pero puede perder objetos pequeños. ':'')+'Detector seleccionado; pulse Guardar e iniciar para aplicarlo.';}});
   el('model_path').addEventListener('input',event=>syncModelPreset(event.target.value));
-  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;if(el('native-stream-options')&&!el('native-stream-options').hidden){body.draw_boxes=el('draw_boxes').checked;}else{delete body.draw_boxes;delete body.stream_mode;}mutate('/configure',body);});
+  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','output_fps','video_delay_ms','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;if(el('native-stream-options')&&!el('native-stream-options').hidden){body.draw_boxes=el('draw_boxes').checked;}else{delete body.draw_boxes;delete body.stream_mode;delete body.inference_fps;delete body.output_fps;delete body.video_delay_ms;}mutate('/configure',body);});
   if(el('detect-now'))el('detect-now').addEventListener('click',async()=>{
     if(detecting)return;detecting=true;el('detect-now').disabled=true;
     el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;

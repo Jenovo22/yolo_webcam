@@ -4,7 +4,7 @@
 
 El proceso de operación es linux_cam_daemon, escrito en C++17. Carga los modelos ncnn directamente desde sus archivos param/bin; Flask, Ultralytics y PyTorch no forman parte del runtime de cámara. Las herramientas offline de entrenamiento, exportación, calibración y evaluación pueden seguir usando Python.
 
-El default es `models/best_map_ncnn_320`, FP32 320×320 y un hilo. El runtime acepta FP16 cuando el build ncnn anuncia un backend compatible; el build RISC-V scalar actual tiene `NCNN_ZFH=OFF` y lo rechaza. Acepta INT8 solo si el build incluye `NCNN_INT8` y el manifest cumple la validación de calibración. No se cambia el default FP32. La precisión no está validada y las mediciones de Lichee son puntuales, no FPS sostenidos. La cámara objetivo es USB/V4L2. Los archivos de vídeo locales no están implementados: `source_kind=video` devuelve HTTP 422.
+El default para bring-up nuevo es `models/best_map_ncnn_320x256`, FP32 con entrada 320×256 (el campo `image_size` sigue siendo 320); en Raspberry Pi 4 usa tres hilos y en host uno. Las configuraciones persistidas conservan su ruta y parámetros anteriores. La captura parte de 30 FPS, la salida del dashboard se limita a 15 FPS, la inferencia continua a 5 FPS y el video de seguimiento usa 1.500 ms de retardo con buffer de hasta 32 MiB. El runtime acepta FP16 cuando el build ncnn anuncia un backend compatible; el build RISC-V scalar actual tiene `NCNN_ZFH=OFF` y lo rechaza. Acepta INT8 solo si el build incluye `NCNN_INT8` y el manifest cumple la validación de calibración. No se cambia el default FP32. La precisión no está validada y las mediciones de Lichee son puntuales, no FPS sostenidos. La cámara objetivo es USB/V4L2. Los archivos de vídeo locales no están implementados: `source_kind=video` devuelve HTTP 422.
 
 ## Compilar y ejecutar en PC Linux
 
@@ -14,7 +14,7 @@ Se necesita un compilador C++17 y una instalación de ncnn que CMake pueda encon
 cmake --build .runtime/native-build/bridge-host -j2
 ./.runtime/native-build/bridge-host/linux_cam_daemon serve \
   --root "$PWD" \
-  --model-dir "$PWD/models/best_map_ncnn_320" \
+  --model-dir "$PWD/models/best_map_ncnn_320x256" \
   --host 127.0.0.1 --port 3001
 ~~~
 
@@ -24,7 +24,7 @@ Abra http://127.0.0.1:3001. Si no existe configuración guardada, aparece bring-
 
 La captura y la inferencia continua usan workers separados. El worker de inferencia consume una sola ranura del fotograma más reciente; si YOLO tarda, los fotogramas pendientes antiguos se sustituyen por el último, sin acumular una cola para inferencia. En modo manual, «Detectar ahora» analiza una copia de la captura más reciente y presenta su resultado anotado por separado, asociado a un ID de resultado; los IDs anteriores devuelven 404.
 
-`fps` controla captura y publicación; `inference_fps` limita el inicio de inferencias continuas. El dashboard y `/status` separan `preview_fps`, `captured_fps` (se conserva `fps` para clientes antiguos) e `inference_fps`, medido al completar inferencias. `/status` informa worker, secuencias/horas de captura e inferencia, latencia, carga del modelo y, en el perfil de seguimiento, delay objetivo/real, frames retenidos/descartados y cajas activas/predichas. Una configuración v1 antigua sin `inference_fps` hereda `fps`; una configuración nueva parte de 5/5 FPS. En modo manual, `inference_fps` no aplica.
+`fps` controla captura; `output_fps` limita la publicación y compresión del dashboard; `inference_fps` limita el inicio de inferencias continuas. En el modo `continuous` con seguimiento, `video_delay_ms` selecciona el retraso del video (0–3000 ms, default 1500). El buffer se limita a 32 MiB y 160 fotogramas, de modo que a resoluciones grandes puede entregar menos retardo. La captura continúa y la inferencia consume la ranura del frame más reciente, sin cola de trabajo acumulada. El dashboard y `/status` separan `preview_fps`, `captured_fps` (se conserva `fps` para clientes antiguos) e `inference_fps`, medido al completar inferencias. `/status` informa worker, secuencias/horas de captura e inferencia, latencia, carga del modelo, CPU por núcleo/hilo y tiempos separados de lectura V4L2 y codificación JPEG. Una configuración v1 antigua sin `inference_fps` hereda `fps`; un bring-up nuevo parte de captura 30, inferencia 5 y salida 15 FPS. En modo manual, `inference_fps` no aplica.
 
 ## Resultado de inferencia gris con vista previa correcta
 
@@ -75,13 +75,7 @@ la cámara entre resultados y `inference` publica solo el frame realmente
 analizado por YOLO. `draw_boxes` decide si se dibujan cajas; ocultarlas conserva
 detecciones, alertas e historial, incluso en las capturas manuales.
 
-En video continuo, la captura copia una imagen limpia para el worker de YOLO.
-La salida dibuja las cajas estimadas para el timestamp del nuevo frame usando
-un tracker C++ por clase, IoU/distancia y velocidad temporal. `TRACK` identifica
-una estimación, sin optical flow ni inferencia adicional; puede desviarse con
-movimiento brusco u oclusiones. El tracker limita el estado a 64 pistas que
-vencen a los cuatro segundos. Este flujo Raspberry Pi no incorpora una cola
-BGR ni un retardo fijo de un segundo: siempre consume la captura más reciente.
+En video continuo, la captura conserva una copia limpia y el worker de YOLO analiza el fotograma más reciente. La salida con seguimiento se toma del buffer acotado, y consulta el estado del tracker usando el timestamp del fotograma mostrado; nunca aplica una detección futura a una imagen anterior. El tracker requiere dos inferencias asociadas para confirmar una pista, asocia por clase/IoU/distancia/tamaño, suaviza la caja y estima velocidad. Las pistas confirmadas se sostienen hasta 1.200 ms de ausencia y el historial temporal se conserva hasta seis segundos. `TRACK` es una estimación sin optical flow ni nuevas inferencias, puede desviarse ante oclusiones/movimientos bruscos, y no modifica las detecciones ni alertas originales de YOLO. La confirmación y persistencia reducen parpadeo visual; no constituyen evidencia de menor tasa de falsos positivos o negativos.
 
 Sin cajas activas o con `draw_boxes=false`, el JPEG MJPEG se pasa directamente
 al cliente, evitando decode/encode. Los cuadros BGR o anotados se codifican una
@@ -92,15 +86,15 @@ excepción C++ del worker de inferencia se informa sin terminar todo el daemon.
 Los errores fatales nativos y el rendimiento físico necesitan diagnóstico en
 la plataforma objetivo; estas medidas no garantizan recuperación de un driver.
 
-El preset **YOLOv8 · cuchillos y pistolas · 320×320** selecciona
-`models/best_map_ncnn_320` con ambas clases. `best.pt` no se carga directamente:
+El preset **YOLOv8 · cuchillos y pistolas · 320×256** selecciona
+`models/best_map_ncnn_320x256` con ambas clases. `best.pt` no se carga directamente:
 el daemon usa `.param`/`.bin` y manifest. `--model-dir` solo define el modelo
 inicial; una configuración existente prevalece hasta guardar otro preset en
 `/control`. FastestV2 COCO incluye knife, pero no pistol.
 
 ```bash
 native/run_daemon.sh --target rpi4 \
-  --model-dir "$PWD/models/best_map_ncnn_320" -- \
+  --model-dir "$PWD/models/best_map_ncnn_320x256" -- \
   --host 127.0.0.1 --port 3001 --threads 3 --inference-only
 ```
 
@@ -113,8 +107,7 @@ mucho menor al límite solicitado. El dashboard conserva un stream de imagen
 activo si demora `/status`; reintenta cuando la imagen informa un error real.
 La página mínima no consulta métricas ni abre SSE.
 
-Para Raspberry Pi 4 comenzar con entrada 320, cámara 320×240, tres hilos y
-JPEG 55; medir antes de aumentar a 640. Los targets RISC-V y sus binarios
+Para Raspberry Pi 4 comenzar con el export 320×256, cámara 320×240, tres hilos, salida 15 FPS y JPEG 55; comparar 2/3/4 hilos en la placa antes de cambiar límites. Mida temperatura, CPU por núcleo e inferencia sostenida antes de aumentar carga o tamaño. Los targets RISC-V y sus binarios
 empaquetados conservan su evidencia histórica; recompilar si se desean estos
 controles allí. Consulte [migración Raspberry Pi](rpi4_migration.md) para los
 límites de validación y los registros anteriores.
@@ -225,7 +218,7 @@ Si hay más de un daemon y la autodetección no puede elegir uno, indique su PID
 python3 native/measure_runtime.py --pid 1234 --duration 180 --interval 1
 ~~~
 
-El resumen agrega mínimo, media, p95 y máximo para FPS, tiempo y latencia de inferencia, CPU de un núcleo, RSS, RAM disponible y temperatura. Describe únicamente esa ejecución y esa máquina; no se ha generado aquí una medición de Lichee.
+El resumen agrega mínimo, media, p95 y máximo para FPS, tiempo y latencia de inferencia, CPU de un núcleo, RSS, RAM disponible y temperatura. `/status.instrumentation.cpu_detail` añade carga del sistema por núcleo y CPU individual por TID; `last_cpu` es solo el último núcleo observado y no una atribución del uso total del hilo, pues puede migrar. `metrics.camera_read_ms` incluye el bloqueo/lectura V4L2, mientras `metrics.video_encode_ms` mide exclusivamente llamadas de codificación JPEG. Describe únicamente esa ejecución y esa máquina; no se ha generado aquí una medición de Lichee.
 
 ## Comparación local FP32/FP16 o FP32/INT8
 

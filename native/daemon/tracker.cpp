@@ -1,188 +1,78 @@
 #include "tracker.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <utility>
-
 namespace lc {
 namespace {
-
-constexpr double kTrackLifetimeSeconds = 4.0;
-constexpr double kBackfillSeconds = 0.0;
-constexpr size_t kMaxTracks = 64;
-constexpr float kVelocitySmoothing = 0.4f;
-
-float center_x(const Detection& d) { return (d.x1 + d.x2) * 0.5f; }
-float center_y(const Detection& d) { return (d.y1 + d.y2) * 0.5f; }
-float box_width(const Detection& d) { return std::max(1.0f, d.x2 - d.x1); }
-float box_height(const Detection& d) { return std::max(1.0f, d.y2 - d.y1); }
-
-float overlap(const Detection& a, const Detection& b) {
-    const float x1 = std::max(a.x1, b.x1);
-    const float y1 = std::max(a.y1, b.y1);
-    const float x2 = std::min(a.x2, b.x2);
-    const float y2 = std::min(a.y2, b.y2);
-    const float intersection = std::max(0.0f, x2 - x1) * std::max(0.0f, y2 - y1);
-    const float union_area = box_width(a) * box_height(a) + box_width(b) * box_height(b) - intersection;
-    return union_area > 0.0f ? intersection / union_area : 0.0f;
+float cx(const Detection& d){ return (d.x1+d.x2)*.5f; }
+float cy(const Detection& d){ return (d.y1+d.y2)*.5f; }
+float bw(const Detection& d){ return std::max(1.f,d.x2-d.x1); }
+float bh(const Detection& d){ return std::max(1.f,d.y2-d.y1); }
+double dt(BoxTracker::Clock::time_point a,BoxTracker::Clock::time_point b){return std::chrono::duration<double>(a-b).count();}
+float iou(const Detection& a,const Detection& b){
+ float area=std::max(0.f,std::min(a.x2,b.x2)-std::max(a.x1,b.x1))*std::max(0.f,std::min(a.y2,b.y2)-std::max(a.y1,b.y1));
+ return area/std::max(1.f,bw(a)*bh(a)+bw(b)*bh(b)-area);
 }
-
-float clamp_velocity(float value, float box_size) {
-    const float limit = std::max(120.0f, box_size * 8.0f);
-    return std::max(-limit, std::min(limit, value));
+bool valid(const Detection& d){return std::isfinite(d.x1)&&std::isfinite(d.y1)&&std::isfinite(d.x2)&&std::isfinite(d.y2)&&std::isfinite(d.confidence)&&d.x2>d.x1&&d.y2>d.y1;}
 }
-
-double seconds_between(BoxTracker::Clock::time_point a, BoxTracker::Clock::time_point b) {
-    return std::chrono::duration<double>(a - b).count();
+void BoxTracker::configure(int hits,int age){ confirmation_hits_=std::clamp(hits,1,5); max_age_ms_=std::clamp(age,200,3000); reset(); }
+void BoxTracker::reset(){tracks_.clear();history_.clear();next_id_=1;last_sequence_=0;}
+Detection BoxTracker::predict(const Track& t,uint64_t seq,Clock::time_point at,int width,int height){
+ Detection d=t.box; const float elapsed=static_cast<float>(std::max(0.,dt(at,t.state_time)));
+ d.x1+=t.vx*elapsed;d.x2+=t.vx*elapsed;d.y1+=t.vy*elapsed;d.y2+=t.vy*elapsed;
+ d.x1=std::clamp(d.x1,0.f,static_cast<float>(std::max(0,width-1))); d.x2=std::clamp(d.x2,0.f,static_cast<float>(width));
+ d.y1=std::clamp(d.y1,0.f,static_cast<float>(std::max(0,height-1)));d.y2=std::clamp(d.y2,0.f,static_cast<float>(height));
+ d.track_id=t.id;d.track_predicted=seq!=t.sequence;return d;
 }
-
-}  // namespace
-
-void BoxTracker::reset() {
-    tracks_.clear();
-    next_id_ = 1;
-    last_update_sequence_ = 0;
+void BoxTracker::update(const std::vector<Detection>& detections,uint64_t seq,Clock::time_point at){
+ if(!seq||seq<=last_sequence_||at.time_since_epoch().count()==0)return;
+ tracks_.erase(std::remove_if(tracks_.begin(),tracks_.end(),[&](const Track&t){return dt(at,t.seen)*1000>max_age_ms_;}),tracks_.end());
+ struct Pair{float cost;size_t track,det;};std::vector<Pair> pairs;
+ const size_t count=std::min<size_t>(detections.size(),300);
+ for(size_t t=0;t<tracks_.size();++t){
+  const auto pred=predict(tracks_[t],seq,at,std::numeric_limits<int>::max(),std::numeric_limits<int>::max());
+  for(size_t d=0;d<count;++d){const auto& box=detections[d];if(!valid(box)||box.class_id!=pred.class_id||box.label!=pred.label)continue;
+   const float ratio=bw(box)*bh(box)/(bw(pred)*bh(pred));if(ratio<.25f||ratio>4.f)continue;
+   const float distance=std::hypot(cx(box)-cx(pred),cy(box)-cy(pred));
+   const float gate=std::max(18.f,.8f*std::hypot(bw(pred),bh(pred)));const float overlap=iou(pred,box);
+   if(distance>gate||(overlap<.02f&&distance>gate*.6f))continue;
+   pairs.push_back({.65f*(1-overlap)+.25f*distance/gate+.1f*std::abs(std::log(ratio)),t,d});
+  }
+ }
+ std::stable_sort(pairs.begin(),pairs.end(),[](const Pair&a,const Pair&b){return a.cost<b.cost;});
+ std::vector<bool> used_track(tracks_.size(),false),used_det(count,false);
+ for(const auto& p:pairs){if(used_track[p.track]||used_det[p.det])continue;
+  auto&t=tracks_[p.track];const auto&measured=detections[p.det];const float elapsed=static_cast<float>(dt(at,t.seen));
+  if(elapsed>.001f){const float limit=std::max(80.f,std::hypot(bw(measured),bh(measured))*3.f);
+   const float vx=std::clamp((cx(measured)-cx(t.box))/elapsed,-limit,limit),vy=std::clamp((cy(measured)-cy(t.box))/elapsed,-limit,limit);
+   t.vx=t.hits>1?.6f*t.vx+.4f*vx:vx;t.vy=t.hits>1?.6f*t.vy+.4f*vy:vy;
+  }
+  const auto predicted=predict(t,seq,at,std::numeric_limits<int>::max(),std::numeric_limits<int>::max());
+  t.box=measured;const float a=.7f;
+  t.box.x1=a*measured.x1+(1-a)*predicted.x1;t.box.y1=a*measured.y1+(1-a)*predicted.y1;
+  t.box.x2=a*measured.x2+(1-a)*predicted.x2;t.box.y2=a*measured.y2+(1-a)*predicted.y2;
+  t.sequence=seq;t.seen=t.state_time=at;t.hits++;t.confirmed=t.confirmed||t.hits>=confirmation_hits_;
+  used_track[p.track]=true;used_det[p.det]=true;
+ }
+ for(size_t t=0;t<tracks_.size();++t)if(!used_track[t]&&!tracks_[t].confirmed)tracks_[t].hits=0;
+ for(size_t d=0;d<count&&tracks_.size()<64;++d)if(!used_det[d]&&valid(detections[d])){
+  Track t;t.box=detections[d];t.id=next_id_++;t.sequence=seq;t.seen=t.state_time=at;t.confirmed=confirmation_hits_==1;tracks_.push_back(t);
+ }
+ last_sequence_=seq;history_.push_back({at,tracks_});
+ while(history_.size()>512||(!history_.empty()&&dt(at,history_.front().time)>6.))history_.pop_front();
 }
-
-Detection BoxTracker::predict(const Track& track, uint64_t frame_sequence,
-                             Clock::time_point captured_at, int frame_width,
-                             int frame_height) {
-    Detection box = track.detection;
-    const double dt = seconds_between(captured_at, track.captured_at);
-    float cx = center_x(track.detection);
-    float cy = center_y(track.detection);
-    float width = box_width(track.detection);
-    float height = box_height(track.detection);
-    if (track.velocity_valid) {
-        cx += track.velocity_x * static_cast<float>(dt);
-        cy += track.velocity_y * static_cast<float>(dt);
-        width = std::max(2.0f, width + track.velocity_width * static_cast<float>(dt));
-        height = std::max(2.0f, height + track.velocity_height * static_cast<float>(dt));
-    }
-
-    box.x1 = cx - width * 0.5f;
-    box.y1 = cy - height * 0.5f;
-    box.x2 = cx + width * 0.5f;
-    box.y2 = cy + height * 0.5f;
-    if (frame_width > 0 && frame_height > 0) {
-        box.x1 = std::max(0.0f, std::min(static_cast<float>(frame_width - 1), box.x1));
-        box.y1 = std::max(0.0f, std::min(static_cast<float>(frame_height - 1), box.y1));
-        box.x2 = std::max(box.x1 + 1.0f, std::min(static_cast<float>(frame_width), box.x2));
-        box.y2 = std::max(box.y1 + 1.0f, std::min(static_cast<float>(frame_height), box.y2));
-    }
-    box.track_id = track.id;
-    box.track_predicted = frame_sequence != track.frame_sequence;
-    return box;
+std::vector<Detection> BoxTracker::boxes_at(uint64_t seq,Clock::time_point at,int width,int height)const{
+ std::vector<Detection> out;if(width<=0||height<=0)return out;
+ // Use only a snapshot at/before this captured frame, never a future position.
+ const Snapshot* selected=nullptr;for(auto i=history_.rbegin();i!=history_.rend();++i)if(i->time<=at){selected=&*i;break;}
+ if(!selected)return out;
+ for(const auto&t:selected->tracks){const double age=dt(at,t.seen)*1000;
+  if(!t.confirmed||age<0||age>max_age_ms_||t.sequence>seq)continue;
+  auto box=predict(t,seq,at,width,height);if(bw(box)>=2&&bh(box)>=2&&box.x2>box.x1&&box.y2>box.y1)out.push_back(box);
+ }
+ return out;
 }
-
-void BoxTracker::update(const std::vector<Detection>& detections, uint64_t frame_sequence,
-                       Clock::time_point captured_at) {
-    if (frame_sequence == 0 || captured_at.time_since_epoch().count() == 0 ||
-        frame_sequence <= last_update_sequence_) return;
-
-    tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), [&](const Track& track) {
-        const double age = seconds_between(captured_at, track.captured_at);
-        return age > kTrackLifetimeSeconds || age < -kBackfillSeconds;
-    }), tracks_.end());
-
-    std::vector<bool> track_used(tracks_.size(), false);
-    std::vector<bool> detection_used(detections.size(), false);
-    std::vector<size_t> detection_order(detections.size());
-    for (size_t i = 0; i < detection_order.size(); ++i) detection_order[i] = i;
-    std::stable_sort(detection_order.begin(), detection_order.end(), [&](size_t a, size_t b) {
-        return detections[a].confidence > detections[b].confidence;
-    });
-
-    if (detection_order.size() > kMaxTracks) detection_order.resize(kMaxTracks);
-    for (size_t detection_index : detection_order) {
-        const Detection& detection = detections[detection_index];
-        size_t best_track = tracks_.size();
-        float best_cost = std::numeric_limits<float>::max();
-        for (size_t track_index = 0; track_index < tracks_.size(); ++track_index) {
-            if (track_used[track_index]) continue;
-            const Track& track = tracks_[track_index];
-            if (track.detection.class_id != detection.class_id || track.detection.label != detection.label) continue;
-            const double dt = seconds_between(captured_at, track.captured_at);
-            if (dt < 0.0 || dt > kTrackLifetimeSeconds) continue;
-            const Detection predicted = predict(track, frame_sequence, captured_at,
-                                                std::numeric_limits<int>::max(),
-                                                std::numeric_limits<int>::max());
-            const float dx = center_x(predicted) - center_x(detection);
-            const float dy = center_y(predicted) - center_y(detection);
-            const float distance = std::sqrt(dx * dx + dy * dy);
-            const float diagonal = std::sqrt(box_width(predicted) * box_width(predicted) +
-                                             box_height(predicted) * box_height(predicted));
-            const float speed = std::sqrt(track.velocity_x * track.velocity_x +
-                                          track.velocity_y * track.velocity_y);
-            const float max_distance = std::max(40.0f, diagonal * 1.5f + speed * static_cast<float>(dt) * 0.25f);
-            const float iou = overlap(predicted, detection);
-            if (iou < 0.01f && distance > max_distance) continue;
-            const float cost = (1.0f - iou) * 0.7f + std::min(1.0f, distance / max_distance) * 0.3f;
-            if (cost < best_cost) { best_cost = cost; best_track = track_index; }
-        }
-
-        if (best_track == tracks_.size()) continue;
-        Track& track = tracks_[best_track];
-        const double dt = seconds_between(captured_at, track.captured_at);
-        if (dt > 0.001) {
-            const float measured_x = (center_x(detection) - center_x(track.detection)) / static_cast<float>(dt);
-            const float measured_y = (center_y(detection) - center_y(track.detection)) / static_cast<float>(dt);
-            const float measured_w = (box_width(detection) - box_width(track.detection)) / static_cast<float>(dt);
-            const float measured_h = (box_height(detection) - box_height(track.detection)) / static_cast<float>(dt);
-            const float alpha = track.velocity_valid ? kVelocitySmoothing : 1.0f;
-            track.velocity_x = clamp_velocity(track.velocity_x * (1.0f - alpha) + measured_x * alpha, box_width(detection));
-            track.velocity_y = clamp_velocity(track.velocity_y * (1.0f - alpha) + measured_y * alpha, box_height(detection));
-            track.velocity_width = clamp_velocity(track.velocity_width * (1.0f - alpha) + measured_w * alpha, box_width(detection));
-            track.velocity_height = clamp_velocity(track.velocity_height * (1.0f - alpha) + measured_h * alpha, box_height(detection));
-            track.velocity_valid = true;
-        }
-        track.detection = detection;
-        track.detection.track_id = track.id;
-        track.detection.track_predicted = false;
-        track.frame_sequence = frame_sequence;
-        track.captured_at = captured_at;
-        track_used[best_track] = true;
-        detection_used[detection_index] = true;
-    }
-
-    for (size_t i : detection_order) {
-        if (detection_used[i] || tracks_.size() >= kMaxTracks) continue;
-        Track track;
-        track.id = next_id_++;
-        track.detection = detections[i];
-        track.detection.track_id = track.id;
-        track.detection.track_predicted = false;
-        track.frame_sequence = frame_sequence;
-        track.captured_at = captured_at;
-        tracks_.push_back(track);
-    }
-    last_update_sequence_ = frame_sequence;
+size_t BoxTracker::active_count(Clock::time_point at)const{
+ return std::count_if(tracks_.begin(),tracks_.end(),[&](const Track&t){return t.confirmed&&dt(at,t.seen)>=0&&dt(at,t.seen)*1000<=max_age_ms_;});
 }
-
-std::vector<Detection> BoxTracker::boxes_at(uint64_t frame_sequence, Clock::time_point captured_at,
-                                            int frame_width, int frame_height) const {
-    std::vector<Detection> boxes;
-    if (captured_at.time_since_epoch().count() == 0 || frame_width <= 0 || frame_height <= 0) return boxes;
-    boxes.reserve(tracks_.size());
-    for (const Track& track : tracks_) {
-        const double age = seconds_between(captured_at, track.captured_at);
-        if (age > kTrackLifetimeSeconds || age < -kBackfillSeconds) continue;
-        Detection box = predict(track, frame_sequence, captured_at, frame_width, frame_height);
-        if (box.x2 - box.x1 < 2.0f || box.y2 - box.y1 < 2.0f) continue;
-        boxes.push_back(std::move(box));
-    }
-    return boxes;
-}
-
-size_t BoxTracker::active_count(Clock::time_point captured_at) const {
-    if (captured_at.time_since_epoch().count() == 0) return 0;
-    size_t count = 0;
-    for (const Track& track : tracks_) {
-        const double age = seconds_between(captured_at, track.captured_at);
-        if (age >= -kBackfillSeconds && age <= kTrackLifetimeSeconds) ++count;
-    }
-    return count;
-}
-
-}  // namespace lc
+} // namespace lc

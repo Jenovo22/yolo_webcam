@@ -4,7 +4,7 @@ set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(cd -- "$script_dir/.." && pwd)
-model_dir=${NCNN_MODEL_DIR:-"$repo_dir/models/best_map_ncnn_320"}
+model_dir=${NCNN_MODEL_DIR:-"$repo_dir/models/best_map_ncnn_320x256"}
 arch=$(uname -m)
 target=auto
 serve_args=()

@@ -84,6 +84,16 @@ void test_default(const std::string& root,const std::filesystem::path& directory
     {std::lock_guard<std::mutex> lock(state.mu);require(state.frames_inferred==0,"default manual does not auto-infer");}
     runtime.stop();
 }
+void test_clean_bringup_defaults(const std::string& root,const std::filesystem::path& directory) {
+    lc::SharedState state;
+    lc::RuntimeController runtime(state,root,directory.string(),"127.0.0.1","","","",true,0,false);
+    std::string error;require(runtime.initialize(error),error.c_str());
+    require(!runtime.configured(),"clean state remains at bring-up until the operator configures it");
+    require(runtime.settings().model_path=="models/best_map_ncnn_320x256","fresh bring-up selects the custom rectangular weights");
+    require(runtime.settings().image_size==320,"rectangular weights retain the manifest input_size");
+    require(runtime.settings().output_fps==15 && runtime.settings().video_delay_ms==1500,"fresh tracking defaults throttle output and retain temporal context");
+    runtime.stop();
+}
 void test_model_capabilities(const std::string& root,const std::filesystem::path& directory) {
     const auto models=std::filesystem::path(root)/"models";
     const std::string fast=(models/"yolofastestv2_coco_352").string();
@@ -177,7 +187,7 @@ void test_stream_controls_positive(const std::string& root,const std::filesystem
     uint64_t captured,inferred,published;
     {std::lock_guard<std::mutex> lock(state.mu);captured=state.frames_captured;inferred=state.frames_inferred;published=state.frames_published;}
     await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_inferred>inferred && state.frames_captured>captured+10 && state.frames_published>published+10;},"video and capture keep advancing after positive inference");
-    {std::lock_guard<std::mutex> lock(state.mu);require(state.worker_alive && state.last_error.empty(),"positive overlay leaves camera alive");require(state.frames_published>state.frames_inferred,"continuous publishes between detections");}
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.worker_alive && state.last_error.empty(),"positive overlay leaves camera alive");require(state.frames_published>0 && state.frames_captured>state.frames_published,"delayed output publishes independently from capture and inference cadence");}
     lc::HttpRequest request;request.method="POST";request.path="/configure";request.peer_ip="127.0.0.1";
     request.headers["content-type"]="application/json";request.headers["x-setup-token"]=runtime.setup_token();
     request.body="{\"stream_mode\":\"inference\",\"draw_boxes\":false}";
@@ -218,6 +228,7 @@ int main(int argc,char** argv) {
         test_stream_controls_positive(root,std::filesystem::path(directory)/"stream-controls");
         test_profile(root,std::filesystem::path(directory)/"profile");
         test_default(root,std::filesystem::path(directory)/"default");
+        test_clean_bringup_defaults(root,std::filesystem::path(directory)/"clean-defaults");
         test_setup_and_boxes(root,std::filesystem::path(directory)/"setup");
         test_model_capabilities(root,std::filesystem::path(directory)/"capabilities");
         test_multithread_and_models(root,std::filesystem::path(directory)/"multithread");

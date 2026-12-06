@@ -550,7 +550,7 @@ int cmd_serve(int argc, char** argv) {
         std::cerr << "--threads must be between 1 and 64\n";
         return 2;
     }
-    if (model_dir.empty()) model_dir = (std::filesystem::path(root_dir) / "models/best_map_ncnn_320").string();
+    if (model_dir.empty()) model_dir = (std::filesystem::path(root_dir) / "models/best_map_ncnn_320x256").string();
     if (state_dir.empty()) {
         const char* override_dir = std::getenv("APP_STATE_DIR");
         state_dir = override_dir ? override_dir : (std::filesystem::path(root_dir) / ".runtime").string();

@@ -65,6 +65,8 @@ struct SharedState {
     double processing_ms = 0.0;
     double inference_latency_ms = 0.0;
     double latency_ms = 0.0;
+    double camera_wait_ms = 0.0;
+    double video_encode_ms = 0.0;
     double process_cpu_percent_one_core = 0.0;
     uint64_t frames_processed = 0;
     uint64_t frames_captured = 0;

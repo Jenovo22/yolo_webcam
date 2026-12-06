@@ -1,6 +1,6 @@
 # Linux Cam — detección local de cuchillos y pistolas
 
-Aplicación de detección local desarrollada inicialmente en PC Linux y adaptada a Lichee RV Dock. El runtime procesa cámara USB mediante ncnn/C++; ofrece detección bajo demanda o continua, y un perfil de inferencia únicamente con video anotado y retardo objetivo de un segundo. Entre inferencias, un tracker ligero extrapola las cajas sin volver a ejecutar YOLO. El runtime C++ aún no admite archivos de vídeo. Las ejecuciones, mediciones puntuales y límites se registran en [runtime nativo](docs/native_runtime.md); la precisión con un dataset etiquetado y el rendimiento sostenido siguen pendientes.
+Aplicación de detección local desarrollada inicialmente en PC Linux y adaptada a Lichee RV Dock. El runtime procesa cámara USB mediante ncnn/C++; ofrece detección bajo demanda o continua, y una vista con seguimiento que puede retrasarse hasta 1.500 ms para alinear las cajas con sus fotogramas. La salida del dashboard está limitada a 15 FPS por defecto; captura e inferencia conservan límites independientes. Entre inferencias, un tracker ligero extrapola las cajas sin volver a ejecutar YOLO. El runtime C++ aún no admite archivos de vídeo. Las ejecuciones, mediciones puntuales y límites se registran en [runtime nativo](docs/native_runtime.md); la precisión con un dataset etiquetado y el rendimiento sostenido siguen pendientes.
 
 El equipo está integrado por Jerónimo Novoa (modelo y lógica/pipeline), Sergio Gil (plataforma Linux embebida e instrumentación) y Sebastián Torres (interfaz y carcasa). El equipo confirma que Sebastián diseñó y materializó físicamente la carcasa; las fotografías están pendientes de incorporación. El video permanece **En elaboración — pendiente de publicación e incorporación del enlace**.
 
@@ -8,18 +8,18 @@ Para una vista previa limpia con análisis únicamente al pulsar **Detectar ahor
 
 ## Runtime de cámara C++
 
-El servicio web de cámara es `linux_cam_daemon` (C++17). El build de PC lo deja en `.runtime/native-build/bridge-host/`; los builds RISC-V preparados para distribución quedan en `native/lib/<target>/`. No hay un ejecutable dentro de `native/daemon/`, que contiene únicamente código fuente. El modelo por defecto es `models/best_map_ncnn_320` (`.param` + `.bin`, FP32 320 × 320). El primer arranque queda en bring-up y no abre la cámara ni carga el modelo. Captura/preview e inferencia continua tienen límites separados. Consulte [runtime y comandos](docs/native_runtime.md).
+El servicio web de cámara es `linux_cam_daemon` (C++17). El build de PC lo deja en `.runtime/native-build/bridge-host/`; los builds RISC-V preparados para distribución quedan en `native/lib/<target>/`. No hay un ejecutable dentro de `native/daemon/`, que contiene únicamente código fuente. El modelo para nuevas configuraciones es `models/best_map_ncnn_320x256` (`.param` + `.bin`, FP32, tensor 320 × 256). Las configuraciones guardadas conservan el modelo previamente elegido. El primer arranque queda en bring-up y no abre la cámara ni carga el modelo. Captura/preview e inferencia continua tienen límites separados. Consulte [runtime y comandos](docs/native_runtime.md).
 
 ```bash
 cmake --build .runtime/native-build/bridge-host -j2
 ./.runtime/native-build/bridge-host/linux_cam_daemon serve \
-  --root "$PWD" --model-dir "$PWD/models/best_map_ncnn_320" \
+  --root "$PWD" --model-dir "$PWD/models/best_map_ncnn_320x256" \
   --host 127.0.0.1 --port 3001
 ```
 
 Abra `http://127.0.0.1:3001`, elija una cámara USB, use «Probar cámara sin guardar» y después «Guardar e iniciar». Para probar el contrato en PC sin webcam agregue `--synthetic`; eso no valida cámara física ni la placa.
 
-En `/control`, el preset **YOLOv8 · cuchillos y pistolas · 320×320** selecciona `models/best_map_ncnn_320`, los pesos personalizados de dos clases exportados a ncnn. `best.pt` no se carga directamente en el daemon: requiere exportarse a `.param`/`.bin` con manifest. Las coordenadas `TRACK` entre inferencias usan asociación por clase/IoU y extrapolación de velocidad temporal, sin optical flow; pueden desviarse cuando hay oclusiones o movimientos bruscos.
+En `/control`, el preset **YOLOv8 · cuchillos y pistolas · 320×320** selecciona `models/best_map_ncnn_320`, los pesos personalizados de dos clases exportados a ncnn. `best.pt` no se carga directamente en el daemon: requiere exportarse a `.param`/`.bin` con manifest. Las coordenadas `TRACK` usan confirmación temporal de dos inferencias, asociación por clase/IoU/distancia, suavizado de caja y extrapolación de velocidad; pueden desviarse ante oclusiones o movimientos bruscos. Las alertas siguen usando las detecciones originales de YOLO: el tracker no demuestra ni corrige falsos positivos o negativos.
 
 ## Detector alternativo YOLO-FastestV2
 
@@ -55,7 +55,7 @@ python app.py
 
 Esta secuencia evita incorporar las dependencias CUDA de la distribución GPU en un entorno dedicado a CPU. Se utiliza una sola distribución de OpenCV: `opencv-python`, compartida con la dependencia de Ultralytics; no instalar también `opencv-python-headless` en el mismo entorno.
 
-Para operar una instalación preparada, abrir `http://127.0.0.1:3001` y seguir [Inicio rápido](docs/user_manual.md#inicio-rápido-persona-operadora), también disponible al comienzo de Proyecto. En Cámara desplegar «Configuración y mantenimiento», elegir el preset YOLOv8 para cargar `models/best_map_ncnn_320` con clases `knife` y `pistol`, probar la fuente y pulsar «Guardar e iniciar». Si la aplicación ya funciona, no ejecutar otra instancia contra la cámara. El daemon C++ requiere modelos ncnn `.param`/`.bin` con manifest, no `best.pt`; `MODEL_PATH` aplica al pipeline Python histórico y no sustituye `model_path` en la configuración del daemon.
+Para operar una instalación preparada, abrir `http://127.0.0.1:3001` y seguir [Inicio rápido](docs/user_manual.md#inicio-rápido-persona-operadora), también disponible al comienzo de Proyecto. En Cámara desplegar «Configuración y mantenimiento», elegir el preset YOLOv8 para cargar `models/best_map_ncnn_320x256` con clases `knife` y `pistol`, probar la fuente y pulsar «Guardar e iniciar». Si la aplicación ya funciona, no ejecutar otra instancia contra la cámara. El daemon C++ requiere modelos ncnn `.param`/`.bin` con manifest, no `best.pt`; `MODEL_PATH` aplica al pipeline Python histórico y no sustituye `model_path` en la configuración del daemon.
 
 El primer arranque queda en `needs_setup`. Guardar una configuración válida inicia un worker; los fallos reales de modelo/fuente se muestran en el dashboard. El reset local devuelve a configuración inicial y conserva modelo y vídeos.
 
@@ -138,7 +138,7 @@ Doctor solo inspecciona dependencias, modelo/configuración, permisos/cámaras, 
 
 Último snapshot de verificación completa registrado históricamente: **41/41 casos OK en `.venv`, sin omisiones**, y 15 aserciones Node de la política sonora. Incluye SSE/cursor/retención/cierre, señal antes de JPEG bloqueado, transición de clases, separación de páginas, coherencia de la guía y rutas documentales protegidas/limitadas. En esta consolidación, el comando dirigido `python3 -m unittest discover -s tests -p 'test_web.py' -v` omitió 10 casos por `Flask no instalado` en el intérprete activo; no es un pase, no se instaló nada y la suite completa no se repitió. Ver matriz para los snapshots previos y su contexto.
 
-Para una SBC, comenzar con el perfil manual fijado: FPS 5, inferencia 320×320, cámara 320×240 y `inference_threads=1`. El valor predeterminado `0` conserva la selección automática de hilos en PC. El equipo confirma adaptación/comprobación en caliente en Lichee, sin especificaciones o resultados por escenario disponibles. Los resultados iniciales PC reportados (14–20 FPS, RSS 410,3 MB y 20 ms inferencia+anotación) se detallan como dato declarado, no benchmark, en la matriz; no se extrapolan a Lichee. No se modificó configuración local ni reinició servicio.
+Para una SBC, iniciar con el perfil de dos clases 320×256, cámara 320×240, tres hilos de inferencia y salida máxima de 15 FPS; comparar 2/3/4 hilos y medir CPU por núcleo, temperatura y FPS sostenidos en la placa. El valor predeterminado `0` conserva la selección automática de hilos en PC. El equipo confirma adaptación/comprobación en caliente en Lichee, sin especificaciones o resultados por escenario disponibles. Los resultados iniciales PC reportados (14–20 FPS, RSS 410,3 MB y 20 ms inferencia+anotación) se detallan como dato declarado, no benchmark, en la matriz; no se extrapolan a Lichee. No se modificó configuración local ni reinició servicio.
 
 El daemon C++/ncnn descrito arriba es el runtime principal para cámara. [C906 y RVV 0.7.1](docs/ncnn_c906.md) documenta sus targets y las herramientas offline de calibración INT8; FP32 sigue como default. El export FP16 320 comparte hash de origen y se puede comparar desde PC, pero su benchmark sintético fue 2,6 % más lento y falta evaluación etiquetada y prueba en Lichee.
 

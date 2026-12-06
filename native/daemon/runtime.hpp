@@ -1,6 +1,7 @@
 #pragma once
 
 #include "detector.hpp"
+#include "cpu_monitor.hpp"
 #include "tracker.hpp"
 #include "v4l2_camera.hpp"
 
@@ -45,6 +46,8 @@ struct RuntimeSettings {
     int width = 320;
     int height = 240;
     int fps = 5;
+    int output_fps = 15;
+    int video_delay_ms = 1500;
     int inference_fps = 5;
     int jpeg_quality = 55;
     bool loop_video = false;
@@ -149,6 +152,7 @@ private:
     std::mutex tracker_mutex_;
     BoxTracker tracker_;
     std::mutex instrumentation_mutex_;
+    CpuMonitor cpu_monitor_;
     std::thread worker_thread_;
     std::thread inference_thread_;
     std::thread manual_thread_;
