@@ -35,6 +35,7 @@ CSV_FIELDS = (
     "input_width",
     "input_height",
     "threads",
+    "confidence_threshold",
     "runs",
     "warmup",
     "load_ms",
@@ -43,6 +44,9 @@ CSV_FIELDS = (
     "p95_ms",
     "mean_ms",
     "inference_fps_from_median",
+    "preprocess_median_ms",
+    "network_median_ms",
+    "postprocess_median_ms",
     "rss_kb",
     "temp_before_c",
     "temp_after_c",
@@ -148,6 +152,7 @@ def run_single_benchmark(
     warmup: int,
     image_path: str | None,
     system_meta: dict[str, str],
+    confidence: float = 0.3,
 ) -> dict[str, object]:
     """Execute one daemon benchmark run and return a flat CSV-ready row."""
     model_path = Path(model_spec)
@@ -169,6 +174,7 @@ def run_single_benchmark(
         "input_width": "",
         "input_height": "",
         "threads": threads,
+        "confidence_threshold": confidence,
         "runs": runs,
         "warmup": warmup,
         "load_ms": "",
@@ -177,6 +183,9 @@ def run_single_benchmark(
         "p95_ms": "",
         "mean_ms": "",
         "inference_fps_from_median": "",
+        "preprocess_median_ms": "",
+        "network_median_ms": "",
+        "postprocess_median_ms": "",
         "rss_kb": "",
         "temp_before_c": temp_before,
         "temp_after_c": "",
@@ -197,6 +206,8 @@ def run_single_benchmark(
         str(runs),
         "--warmup",
         str(warmup),
+        "--conf",
+        str(confidence),
     ]
     if image_path:
         cmd.extend(["--image", image_path])
@@ -241,6 +252,9 @@ def run_single_benchmark(
     ):
         if field in payload:
             row[field] = payload[field]
+    stages = payload.get("stages_ms", {})
+    for stage in ("preprocess", "network", "postprocess"):
+        row[f"{stage}_median_ms"] = stages.get(stage, {}).get("median", "")
     return row
 
 
@@ -309,6 +323,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--runs", type=int, default=30, help="Measured inference runs per configuration.")
     parser.add_argument("--warmup", type=int, default=5, help="Warmup runs before measurement.")
+    parser.add_argument("--confidence", type=float, default=0.3, help="Detection confidence used for postprocessing (default 0.3).")
     parser.add_argument("--image", default=None, help="Optional input image path for realistic frame benchmarking.")
     parser.add_argument("--output-dir", required=True, help="Directory where benchmark.csv and summary.md are written.")
     return parser.parse_args(argv)
@@ -323,6 +338,8 @@ def main(argv: list[str] | None = None) -> int:
 
     models = [item.strip() for item in args.models.split(",") if item.strip()]
     threads_list = [int(item.strip()) for item in args.threads.split(",") if item.strip()]
+    if not 0 <= args.confidence <= 1:
+        raise SystemExit("--confidence must be between 0 and 1.")
     if not models or not threads_list:
         raise SystemExit("--models and --threads must each contain at least one value.")
 
@@ -348,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
                 warmup=args.warmup,
                 image_path=args.image,
                 system_meta=system_meta,
+                confidence=args.confidence,
             )
             rows.append(row)
 

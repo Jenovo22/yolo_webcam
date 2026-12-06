@@ -193,7 +193,7 @@ int cmd_benchmark(int argc, char** argv) {
         std::chrono::steady_clock::now() - load_t0).count();
 
     double first_ms = 0.0;
-    std::vector<double> samples;
+    std::vector<double> samples, preprocess_samples, network_samples, postprocess_samples;
     samples.reserve(static_cast<size_t>(runs));
     std::vector<lc::Detection> detections;
     lc::InferenceDiagnostics diagnostics;
@@ -210,6 +210,9 @@ int cmd_benchmark(int argc, char** argv) {
             first_ms = ms;
         } else if (i > warmup) {
             samples.push_back(ms);
+            preprocess_samples.push_back(diagnostics.preprocess_ms);
+            network_samples.push_back(diagnostics.network_ms);
+            postprocess_samples.push_back(diagnostics.postprocess_ms);
         }
     }
 
@@ -227,6 +230,14 @@ int cmd_benchmark(int argc, char** argv) {
                            static_cast<double>(samples.size());
     const double fps = median_ms > 0.0 ? 1000.0 / median_ms : 0.0;
     const long rss_kb = lc::read_rss_kb();
+    const auto stage_json = [](std::vector<double> values) {
+        const double mean = std::accumulate(values.begin(), values.end(), 0.0) / values.size();
+        std::sort(values.begin(), values.end());
+        const size_t n = values.size();
+        const double median = n % 2 ? values[n/2] : (values[n/2-1]+values[n/2])*0.5;
+        std::ostringstream out; out << "{\"mean\":" << mean << ",\"median\":" << median << "}";
+        return out.str();
+    };
 
     std::ostringstream oss;
     oss << "{"
@@ -244,6 +255,8 @@ int cmd_benchmark(int argc, char** argv) {
         << ",\"p95_ms\":" << p95_ms
         << ",\"mean_ms\":" << mean_ms
         << ",\"inference_fps_from_median\":" << fps
+        << ",\"stages_ms\":{\"preprocess\":" << stage_json(preprocess_samples)
+        << ",\"network\":" << stage_json(network_samples) << ",\"postprocess\":" << stage_json(postprocess_samples) << "}"
         << ",\"rss_kb\":" << rss_kb
         << ",\"detection_count\":" << detections.size()
         << ",\"confidence_threshold\":" << conf

@@ -1,9 +1,11 @@
 #pragma once
 
 #include <net.h>
+#include <allocator.h>
 
 #include <cstdint>
 #include <string>
+#include <mutex>
 #include <vector>
 
 namespace lc {
@@ -51,6 +53,9 @@ struct InferenceDiagnostics {
     int anchors = 0;
     float max_class_score[2] = {0.0f, 0.0f};
     int anchors_above_threshold = 0;
+    double preprocess_ms = 0.0;
+    double network_ms = 0.0;
+    double postprocess_ms = 0.0;
 };
 
 bool load_manifest(const std::string& model_dir, ModelManifest& out, std::string& err);
@@ -82,6 +87,11 @@ private:
                             std::vector<Detection>& detections, std::string& error,
                             InferenceDiagnostics* diagnostics) const;
     ModelManifest manifest_;
+    // Declared before net_: reverse destruction destroys the network first.
+    // PoolAllocator is locked for allocations made inside multithreaded ncnn layers.
+    mutable std::mutex inference_mutex_;
+    mutable ncnn::PoolAllocator blob_pool_;
+    mutable ncnn::PoolAllocator workspace_pool_;
     ncnn::Net net_;
     int expected_anchors_ = 0;
     bool loaded_ = false;

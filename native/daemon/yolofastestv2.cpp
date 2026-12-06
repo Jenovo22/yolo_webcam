@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 
 namespace lc {
 namespace {
@@ -98,12 +99,15 @@ bool decode_yolofastestv2(const std::vector<ncnn::Mat>& heads, const ModelManife
 bool Detector::infer_yolofastestv2(const uint8_t* bgr, int width, int height, float confidence,
                                   std::vector<Detection>& detections, std::string& error,
                                   InferenceDiagnostics* diagnostics) const {
+    const auto preprocess_started = std::chrono::steady_clock::now();
     // These weights were trained with direct BGR resize; do not apply YOLOv8's RGB letterbox.
     ncnn::Mat input=ncnn::Mat::from_pixels_resize(bgr,ncnn::Mat::PIXEL_BGR,width,height,
-                                                 manifest_.input_width,manifest_.input_height);
+                                                 manifest_.input_width,manifest_.input_height,&blob_pool_);
     if (input.empty()) { error="Failed to resize YOLO-FastestV2 input"; return false; }
     const float normalize[3]={1.f/255,1.f/255,1.f/255};
     input.substract_mean_normalize(nullptr,normalize);
+    const auto network_started = std::chrono::steady_clock::now();
+    if (diagnostics) diagnostics->preprocess_ms = std::chrono::duration<double, std::milli>(network_started-preprocess_started).count();
     auto extractor=net_.create_extractor();
     if (extractor.input(manifest_.input_blob.c_str(),input)!=0) {
         error="YOLO-FastestV2 input blob not found"; return false;
@@ -116,6 +120,13 @@ bool Detector::infer_yolofastestv2(const uint8_t* bgr, int width, int height, fl
         if (heads[i].elempack!=1) { ncnn::Mat unpacked; ncnn::convert_packing(heads[i],unpacked,1); heads[i]=unpacked; }
         if (heads[i].elembits()==16) { ncnn::Mat cast; ncnn::cast_float16_to_float32(heads[i],cast); heads[i]=cast; }
     }
-    return decode_yolofastestv2(heads,manifest_,width,height,confidence,detections,error,diagnostics);
+    const auto postprocess_started = std::chrono::steady_clock::now();
+    const bool decoded = decode_yolofastestv2(heads,manifest_,width,height,confidence,detections,error,diagnostics);
+    if (diagnostics) {
+        diagnostics->preprocess_ms = std::chrono::duration<double, std::milli>(network_started-preprocess_started).count();
+        diagnostics->network_ms = std::chrono::duration<double, std::milli>(postprocess_started-network_started).count();
+        diagnostics->postprocess_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-postprocess_started).count();
+    }
+    return decoded;
 }
 } // namespace lc

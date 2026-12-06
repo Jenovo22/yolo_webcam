@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cerrno>
 #include <climits>
@@ -508,6 +509,7 @@ const char* Detector::target_name() {
 }
 
 bool Detector::load(const std::string& model_dir, int threads, std::string& err) {
+    std::lock_guard<std::mutex> inference_lock(inference_mutex_);
     loaded_ = false;
     if (!load_manifest(model_dir, manifest_, err)) {
         return false;
@@ -517,6 +519,12 @@ bool Detector::load(const std::string& model_dir, int threads, std::string& err)
     const bool use_fp16 = (manifest_.precision == "fp16");
 
     net_.clear();
+    blob_pool_.clear();
+    workspace_pool_.clear();
+    blob_pool_.set_size_compare_ratio(0.f);
+    workspace_pool_.set_size_compare_ratio(0.f);
+    net_.opt.blob_allocator = &blob_pool_;
+    net_.opt.workspace_allocator = &workspace_pool_;
     net_.opt.num_threads = safe_threads;
     net_.opt.use_vulkan_compute = false;
     net_.opt.lightmode = true;
@@ -542,6 +550,8 @@ bool Detector::load(const std::string& model_dir, int threads, std::string& err)
 bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_thresh,
                          std::vector<Detection>& out, std::string& err,
                          InferenceDiagnostics* diagnostics) const {
+    std::lock_guard<std::mutex> inference_lock(inference_mutex_);
+    const auto preprocess_started = std::chrono::steady_clock::now();
     out.clear();
     if (diagnostics) *diagnostics = InferenceDiagnostics{};
     if (!loaded_) {
@@ -571,7 +581,7 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
     const int bottom = std::max(0, target_h - resized_h - top);
 
     ncnn::Mat resized = ncnn::Mat::from_pixels_resize(
-        bgr, ncnn::Mat::PIXEL_BGR2RGB, src_w, src_h, resized_w, resized_h);
+        bgr, ncnn::Mat::PIXEL_BGR2RGB, src_w, src_h, resized_w, resized_h, &blob_pool_);
     if (resized.empty()) {
         err = "Failed to resize input frame";
         return false;
@@ -579,7 +589,11 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
 
     ncnn::Mat input;
     if (top > 0 || bottom > 0 || left > 0 || right > 0) {
-        ncnn::copy_make_border(resized, input, top, bottom, left, right, ncnn::BORDER_CONSTANT, 114.0f);
+        // Preserve the preprocessing options independently of network precision.
+        ncnn::Option border_options;
+        border_options.blob_allocator = &blob_pool_;
+        border_options.workspace_allocator = &workspace_pool_;
+        ncnn::copy_make_border(resized, input, top, bottom, left, right, ncnn::BORDER_CONSTANT, 114.0f, border_options);
     } else {
         input = resized;
     }
@@ -587,6 +601,8 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
     const float norm_vals[3] = {1.0f / 255.0f, 1.0f / 255.0f, 1.0f / 255.0f};
     input.substract_mean_normalize(nullptr, norm_vals);
 
+    const auto network_started = std::chrono::steady_clock::now();
+    if (diagnostics) diagnostics->preprocess_ms = std::chrono::duration<double, std::milli>(network_started - preprocess_started).count();
     ncnn::Extractor ex = net_.create_extractor();
     if (ex.input(manifest_.input_blob.c_str(), input) != 0) {
         err = "ncnn input blob not found";
@@ -613,6 +629,8 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
         return false;
     }
 
+    const auto postprocess_started = std::chrono::steady_clock::now();
+    if (diagnostics) diagnostics->network_ms = std::chrono::duration<double, std::milli>(postprocess_started - network_started).count();
     const float* row_cx = result.row(0);
     const float* row_cy = result.row(1);
     const float* row_w = result.row(2);
@@ -622,6 +640,9 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
     if (diagnostics) diagnostics->anchors = result.w;
 
     std::vector<Detection> per_class[2];
+    // Most frames have few candidates; reserve once rather than grow per box.
+    per_class[0].reserve(64);
+    per_class[1].reserve(64);
     for (int i = 0; i < result.w; ++i) {
         const float s0 = row_s0[i];
         const float s1 = row_s1[i];
@@ -680,6 +701,7 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
     if (out.size() > kMaxDet) {
         out.resize(kMaxDet);
     }
+    if (diagnostics) diagnostics->postprocess_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - postprocess_started).count();
     return true;
 }
 

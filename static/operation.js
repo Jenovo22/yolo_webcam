@@ -2,7 +2,7 @@
 'use strict';
 const el = id => document.getElementById(id);
 const notifications = window.CamAlerts.mount();
-const nativeModelPresets={yolov8:{path:'models/best_map_ncnn_320',size:320},yolov8_640:{path:'models/best_map_ncnn_640',size:640},yolofastestv2:{path:'models/yolofastestv2_coco_352',size:352}};
+const nativeModelPresets={yolov8_fast:{path:'models/ncnn160-fp32',size:160},yolov8:{path:'models/best_map_ncnn_320',size:320},yolov8_rect:{path:'models/best_map_ncnn_320x256',size:320},yolov8_640:{path:'models/best_map_ncnn_640',size:640},yolofastestv2:{path:'models/yolofastestv2_coco_352',size:352}};
 function syncModelPreset(path){const select=el('model-preset');if(!select)return;select.value=Object.keys(nativeModelPresets).find(key=>path===nativeModelPresets[key].path||path.endsWith('/'+nativeModelPresets[key].path))||'';}
 const stateLabels = {needs_setup:'Configuración inicial',starting:'Iniciando',running:'Procesando',reconnecting:'Reconectando cámara',completed:'Vídeo finalizado',error:'Error',stopped:'Detenido',testing_camera:'Probando cámara'};
 let populated = false, busy = false, streamKey = null, sequence = null, retryAt = 0;
@@ -61,6 +61,7 @@ async function update() {
     el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'')+(data.backend?.architecture?' · '+data.backend.architecture:'');
     el('error').textContent=data.last_error||'';
     if(el('model-preset-field'))el('model-preset-field').hidden=!data.backend?.architecture;if(el('native-stream-options'))el('native-stream-options').hidden=!data.backend?.architecture;
+    const resolutionWarning=el('own-model-resolution-warning');if(resolutionWarning)resolutionWarning.hidden=!(data.backend?.architecture==='yolov8'&&Number(data.backend?.input_width)<=160);
     const modelWarning=el('model-capability-warning');if(modelWarning){modelWarning.textContent=data.backend?.warning||'';modelWarning.hidden=!data.backend?.warning;}
     if(el('image_size')){el('image_size').min='32';el('image_size').max='2048';el('image_size').step='32';}
     el('fps').textContent=m.preview_fps??m.captured_fps??m.fps??'—';el('inference-fps').textContent=data.settings&&data.settings.detection_mode==='manual'?'—':(m.inference_fps??'—');el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
@@ -123,7 +124,7 @@ async function cameras(){
   }catch(error){el('camera-list-note').textContent=error.message+'; conserve la entrada manual.';}
 }
 if(el('configuration')){
-  if(el('model-preset'))el('model-preset').addEventListener('change',event=>{const preset=nativeModelPresets[event.target.value];if(preset){el('model_path').value=preset.path;el('image_size').value=preset.size;el('notice').textContent='Detector seleccionado; pulse Guardar e iniciar para aplicarlo.';}});
+  if(el('model-preset'))el('model-preset').addEventListener('change',event=>{const preset=nativeModelPresets[event.target.value];if(preset){el('model_path').value=preset.path;el('image_size').value=preset.size;el('notice').textContent=(preset.size===160?'Perfil rápido 160: conserva cuchillo y pistola, pero puede perder objetos pequeños. ':'')+'Detector seleccionado; pulse Guardar e iniciar para aplicarlo.';}});
   el('model_path').addEventListener('input',event=>syncModelPreset(event.target.value));
   el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;if(el('native-stream-options')&&!el('native-stream-options').hidden){body.draw_boxes=el('draw_boxes').checked;}else{delete body.draw_boxes;delete body.stream_mode;}mutate('/configure',body);});
   if(el('detect-now'))el('detect-now').addEventListener('click',async()=>{

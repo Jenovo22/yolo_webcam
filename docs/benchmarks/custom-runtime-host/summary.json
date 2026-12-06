@@ -1,0 +1,83 @@
+{
+  "scope": "Host isolated benchmark, not Raspberry Pi FPS or accuracy",
+  "source_checkpoint_sha256": "1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d",
+  "baseline_commit": "9440dc1",
+  "hardware": "x86_64",
+  "input_jpeg_sha256": "55e97464c031069c1807fe4478948d12f0b78e2aad7d034cf33953ea9ceda9c0",
+  "threads": 1,
+  "confidence": 0.3,
+  "runs": 50,
+  "warmup": 10,
+  "models": {
+    "320": {
+      "baseline": {
+        "median_ms": 22.2687,
+        "mean_ms": 22.4103,
+        "rss_kb": 68908,
+        "detection_count": 0
+      },
+      "pooled": {
+        "median_ms": 22.2792,
+        "mean_ms": 22.3244,
+        "rss_kb": 66568,
+        "detection_count": 0,
+        "stages_ms": {
+          "preprocess": {
+            "mean": 0.309662,
+            "median": 0.298277
+          },
+          "network": {
+            "mean": 21.999,
+            "median": 21.9573
+          },
+          "postprocess": {
+            "mean": 0.0129483,
+            "median": 0.012454
+          }
+        }
+      },
+      "positive_path_parity": {
+        "confidence": 0,
+        "runs": 30,
+        "warmup": 5,
+        "detections": 300,
+        "identical_detections_and_diagnostics": true
+      }
+    },
+    "160": {
+      "baseline": {
+        "median_ms": 7.013,
+        "mean_ms": 7.03213,
+        "rss_kb": 50116,
+        "detection_count": 0
+      },
+      "pooled": {
+        "median_ms": 7.03608,
+        "mean_ms": 7.03235,
+        "rss_kb": 49800,
+        "detection_count": 0,
+        "stages_ms": {
+          "preprocess": {
+            "mean": 0.182207,
+            "median": 0.177592
+          },
+          "network": {
+            "mean": 6.84372,
+            "median": 6.85782
+          },
+          "postprocess": {
+            "mean": 0.00406936,
+            "median": 0.0038365
+          }
+        }
+      },
+      "positive_path_parity": {
+        "confidence": 0,
+        "runs": 30,
+        "warmup": 5,
+        "detections": 197,
+        "identical_detections_and_diagnostics": true
+      }
+    }
+  }
+}

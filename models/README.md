@@ -20,12 +20,18 @@ en [YOLO-FastestV2](../docs/yolofastestv2.md).
 | Directorio | Entrada | Salida | Precisión | Evidencia y uso |
 |---|---|---|---|---|
 | [best_map_ncnn_320](best_map_ncnn_320/) | 320×320 | `[6,2100]` | FP32 | **Recomendado como perfil operativo inicial**: conserva más detalle que 160 y limita el coste frente a 640. Para la cámara 320×240, se aplica letterbox. |
+| [best_map_ncnn_320x256](best_map_ncnn_320x256/) | 320×256 | `[6,1680]` | FP32 | Export real del mismo checkpoint; conserva los 64 bloques convolucionales byte a byte. Reduce relleno para cámara 4:3. Paridad ncnn/PyTorch en tres entradas registrada en `export-validation.json`; precisión etiquetada y rendimiento Raspberry Pi pendientes. |
 | [best_map_ncnn_320_fp16](best_map_ncnn_320_fp16/) | 320×320 | `[6,2100]` | FP16 | Conversión de pesos desde best_map_ncnn_320 con ncnnoptimize, input 320 y source_pt_sha256 coincidente. En A/B host sintético: mediana 18,57 ms vs FP32 18,10 ms; RSS 67.044 vs 68.496 kB; .bin ~49,8 % menor. Sin exactitud etiquetada ni validación Lichee; backend scalar actual no tiene NCNN_ZFH. |
 | [best_map_ncnn_640](best_map_ncnn_640/) | 640×640 | `[6,8400]` | FP32 | Comparación de mayor detalle y mayor cómputo/memoria. No es el perfil inicial de la Lichee. |
-| [ncnn160-fp32](ncnn160-fp32/) | 160×160 | `[6,525]` | FP32 | Variante cuadrada inicial. Pasó comparación numérica contra PyTorch en entrada sintética reproducible del PC; sin evaluación etiquetada ni validación en Lichee. |
+| [ncnn160-fp32](ncnn160-fp32/) | 160×160 | `[6,525]` | FP32 | Perfil rápido explícito del dashboard; conserva ambas clases y el checkpoint de origen, pero puede perder objetos pequeños. Comparación numérica contra PyTorch y medición histórica aislada en Raspberry Pi disponibles; precisión etiquetada pendiente. |
 | [ncnn160-fp16](ncnn160-fp16/) | 160×160 | `[6,525]` | FP16 | Variante cuadrada experimental de menor almacenamiento. No pasó la tolerancia estricta FP32 en esa misma entrada. |
 | [ncnn160x128-fp32](ncnn160x128-fp32/) | 160×128 | `[6,420]` | FP32 | Variante rectangular experimental de menor cómputo, verificada numéricamente en PC (`verification.host.json`); sin ground truth ni validación Lichee. |
 | [ncnn160x128-fp16](ncnn160x128-fp16/) | 160×128 | `[6,420]` | FP16 | Variante rectangular experimental en media precisión (`6.0 MB`). Requiere evaluación etiquetada antes de operar. |
+
+Para elegir los perfiles propios y medir en Raspberry Pi, consulte
+[rendimiento con pesos personalizados](../docs/rpi4_custom_performance.md).
+El cambio de perfil es explícito; no modifica el modelo guardado ni los límites
+de FPS hasta aplicar la configuración.
 
 **Ninguna variante está cuantizada a INT8.** Aún falta un dataset real de
 calibración y una evaluación etiquetada. FP16 no equivale a INT8.
@@ -39,8 +45,7 @@ Cada directorio contiene:
 - `model.ncnn.bin`: pesos exportados.
 - `manifest.json`: hashes de ambos archivos, hash del `.pt`, clases, precisión,
   tamaño fijo, blobs y versiones de exportación. El backend Python comprueba esos
-  hashes; el daemon C++ valida el manifest, las dimensiones y la carga de ncnn,
-  pero no calcula SHA-256 por sí mismo.
+  hashes; el daemon C++ actual comprueba SHA-256, manifest, dimensiones y carga de ncnn.
 - `verification.host.json`, cuando existe: comparación real hecha en PC x86_64,
   con alcance, error numérico y pendientes. No acredita precisión con escenas
   etiquetadas ni funcionamiento en Lichee.

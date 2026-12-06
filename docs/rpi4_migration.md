@@ -119,3 +119,11 @@ camino de detección positiva, verifica que captura/publicación siguen avanzand
 y comprueba cambio, persistencia y validación de estos controles. Ese umbral
 pertenece solo al test y no valida precisión. La prueba física del cambio en
 la Raspberry Pi y la medición sostenida continúan pendientes.
+
+## Rendimiento conservando los pesos personalizados
+
+El [procedimiento actualizado](rpi4_custom_performance.md) compara los perfiles
+propios 320×320, 320×256 y 160×160, documenta los pools reutilizables y las nuevas etapas del
+benchmark. El perfil 160 conserva cuchillo/pistola y el checkpoint de origen,
+pero reduce detalle. Ajustar también los límites de captura e inferencia para
+no conservar un tope heredado de 5 FPS; la selección del modelo no los cambia.

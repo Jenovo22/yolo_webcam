@@ -6,6 +6,8 @@ Para operar el prototipo, comenzar por el [manual de usuario](user_manual.md#ini
 |---|---|
 | [Manual de usuario y desarrollo](user_manual.md) | Inicio rápido, selección/prueba de fuente, audio, errores, bring-up/reset, servicio, diagnóstico y evaluación |
 | [Runtime C++ nativo](native_runtime.md) | Compilar/ejecutar el daemon, contrato operativo, modelo ncnn y límites de plataforma |
+| [Raspberry Pi 4: pesos personalizados y rendimiento](rpi4_custom_performance.md) | Perfiles propios 320×320, 320×256 y 160, pools ncnn, benchmark por etapas y límites de FPS |
+| [Migración Raspberry Pi 4](rpi4_migration.md) | Build ARM64, controles del stream y registros de la placa |
 | [YOLO-FastestV2 y flujo offline](yolofastestv2.md) | Detector alternativo ligero, cobertura pública knife sin pistol, preparación de datos/pesos, exportación y empaquetado |
 | [Optimización para Lichee RV Dock D1](lichee_optimization.md) | Perfil CPU optativo, benchmark, comprobación INT8 y límites de hardware |
 | [Detección manual de capturas](manual_detection.md) | Vista previa limpia, botón de análisis, tiempos y resultado separado; perfil manual para la Lichee |

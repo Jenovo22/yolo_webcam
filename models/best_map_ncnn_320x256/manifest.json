@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "format": "yolov8-decoded-ncnn",
+  "input_size": 320,
+  "input_width": 320,
+  "input_height": 256,
+  "names": [
+    "knife",
+    "pistol"
+  ],
+  "precision": "fp32",
+  "param": "model.ncnn.param",
+  "bin": "model.ncnn.bin",
+  "input_blob": "in0",
+  "output_blob": "out0",
+  "sha256": {
+    "param": "436d135ed0909206f5082453d2b5e8d1c8b774b3a498237f72cd53e09631b4ba",
+    "bin": "71c507e09e780b9a47624533da9a80de6bf9af8a2a9d54ecb2ff8ae9b59a2a7c"
+  },
+  "source_pt_sha256": "1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d",
+  "pnnx_fp16": 0,
+  "fp32_convolution_layers_verified": 64,
+  "export_versions": {
+    "torch": "2.15.0+cpu",
+    "ultralytics": "8.4.226",
+    "pnnx": "20260526",
+    "ncnn": "1.0.20261020"
+  },
+  "validation": "Numerical head parity checked on the recorded inputs; labeled accuracy and target-board performance pending.",
+  "convolution_weights_sha256": "be60ee1d9f945e1bb60d442220a9b361856583357d3a4c1faea594ab14efa438"
+}

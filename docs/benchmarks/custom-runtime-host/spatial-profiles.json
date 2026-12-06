@@ -1,0 +1,89 @@
+{
+  "scope": "Host x86_64 isolated comparison of spatial exports, not Raspberry Pi performance or accuracy",
+  "source_pt_sha256": "1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d",
+  "threads": 1,
+  "confidence": 0.3,
+  "runs": 50,
+  "warmup": 10,
+  "input_jpeg_sha256": "55e97464c031069c1807fe4478948d12f0b78e2aad7d034cf33953ea9ceda9c0",
+  "models": {
+    "best_map_ncnn_320": {
+      "median_ms": 22.9396,
+      "mean_ms": 22.9618,
+      "rss_kb": 66812,
+      "detection_count": 0,
+      "input_width": 320,
+      "input_height": 320,
+      "stages_ms": {
+        "preprocess": {
+          "mean": 0.314267,
+          "median": 0.298449
+        },
+        "network": {
+          "mean": 22.6309,
+          "median": 22.6149
+        },
+        "postprocess": {
+          "mean": 0.0135163,
+          "median": 0.0133335
+        }
+      },
+      "model_sha256": {
+        "param": "734147eba8ead9280c9c21f1f0f83e35bad7a8440f73fc736747450af9a6018c",
+        "bin": "fb784e855a182008ce2522333c2b460f8ea6fbfede6cbbf298eca3ba21847837"
+      }
+    },
+    "best_map_ncnn_320x256": {
+      "median_ms": 18.0318,
+      "mean_ms": 18.1188,
+      "rss_kb": 62980,
+      "detection_count": 0,
+      "input_width": 320,
+      "input_height": 256,
+      "stages_ms": {
+        "preprocess": {
+          "mean": 0.270852,
+          "median": 0.261386
+        },
+        "network": {
+          "mean": 17.8328,
+          "median": 17.7569
+        },
+        "postprocess": {
+          "mean": 0.0118528,
+          "median": 0.011574
+        }
+      },
+      "model_sha256": {
+        "param": "436d135ed0909206f5082453d2b5e8d1c8b774b3a498237f72cd53e09631b4ba",
+        "bin": "71c507e09e780b9a47624533da9a80de6bf9af8a2a9d54ecb2ff8ae9b59a2a7c"
+      }
+    },
+    "ncnn160-fp32": {
+      "median_ms": 7.22711,
+      "mean_ms": 7.19973,
+      "rss_kb": 49824,
+      "detection_count": 0,
+      "input_width": 160,
+      "input_height": 160,
+      "stages_ms": {
+        "preprocess": {
+          "mean": 0.193617,
+          "median": 0.183238
+        },
+        "network": {
+          "mean": 6.99921,
+          "median": 7.01584
+        },
+        "postprocess": {
+          "mean": 0.0043937,
+          "median": 0.0043335
+        }
+      },
+      "model_sha256": {
+        "param": "3d84f2e22153f4ce45b67971a2d7415ecc2d8dbe75d9bec88f22588d223d0d39",
+        "bin": "dbc0fe9b28ce6ff19bac864497d37376f66426ff364546377af44d5f060e5b7f"
+      }
+    }
+  }
+}
