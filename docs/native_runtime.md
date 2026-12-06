@@ -4,7 +4,7 @@
 
 El proceso de operación es linux_cam_daemon, escrito en C++17. Carga los modelos ncnn directamente desde sus archivos param/bin; Flask, Ultralytics y PyTorch no forman parte del runtime de cámara. Las herramientas offline de entrenamiento, exportación, calibración y evaluación pueden seguir usando Python.
 
-El default es models/best_map_ncnn_320, FP32 320 × 320 y un hilo. El runtime acepta FP16 cuando el build ncnn anuncia un backend compatible; el build RISC-V scalar actual tiene NCNN_ZFH=OFF y lo rechaza. Acepta INT8 solo si el build incluye NCNN_INT8 y el manifest cumple la validación de calibración. No se cambia el default FP32. No se afirma precisión validada ni rendimiento en Lichee. La cámara objetivo es USB/V4L2. Los archivos de vídeo locales no están implementados: source_kind=video devuelve HTTP 422.
+El default es `models/best_map_ncnn_320`, FP32 320×320 y un hilo. El runtime acepta FP16 cuando el build ncnn anuncia un backend compatible; el build RISC-V scalar actual tiene `NCNN_ZFH=OFF` y lo rechaza. Acepta INT8 solo si el build incluye `NCNN_INT8` y el manifest cumple la validación de calibración. No se cambia el default FP32. La precisión no está validada y las mediciones de Lichee son puntuales, no FPS sostenidos. La cámara objetivo es USB/V4L2. Los archivos de vídeo locales no están implementados: `source_kind=video` devuelve HTTP 422.
 
 ## Compilar y ejecutar en PC Linux
 
@@ -22,9 +22,9 @@ También se puede ejecutar native/run_daemon.sh; por defecto selecciona un binar
 
 Abra http://127.0.0.1:3001. Si no existe configuración guardada, aparece bring-up sin abrir la cámara ni cargar el modelo. Seleccione una cámara USB, pruébela y pulse «Guardar e iniciar».
 
-La captura publica una vista previa JPEG limpia en su propio hilo. En modo manual, «Detectar ahora» toma el fotograma más reciente, carga el modelo al primer uso y publica el resultado anotado con un ID; IDs anteriores devuelven 404. En modo continuo, un worker independiente consume una sola ranura del fotograma más reciente. Si la inferencia tarda, reemplaza la entrada pendiente con el último frame y descarta los antiguos; no crea una cola atrasada ni dibuja cajas anteriores sobre el preview.
+La captura y la inferencia continua usan workers separados. El worker de inferencia consume una sola ranura del fotograma más reciente; si YOLO tarda, los fotogramas pendientes antiguos se sustituyen por el último, sin acumular una cola para inferencia. En modo manual, «Detectar ahora» analiza una copia de la captura más reciente y presenta su resultado anotado por separado, asociado a un ID de resultado; los IDs anteriores devuelven 404.
 
-fps controla captura/vista previa e inference_fps limita el inicio de inferencias continuas. El dashboard y /status separan preview_fps, captured_fps (se conserva fps para clientes antiguos) e inference_fps, que es el rendimiento real medido. /status informa también estado de worker, frame y fecha de la última inferencia, si corresponde al frame de preview actual, latencia de inferencia y si el modelo se cargó. Una configuración v1 antigua sin inference_fps hereda su fps; una configuración nueva parte de 5/5 FPS. En modo manual, inference_fps no aplica.
+`fps` controla captura y publicación; `inference_fps` limita el inicio de inferencias continuas. El dashboard y `/status` separan `preview_fps`, `captured_fps` (se conserva `fps` para clientes antiguos) e `inference_fps`, medido al completar inferencias. `/status` informa worker, secuencias/horas de captura e inferencia, latencia, carga del modelo y, en el perfil de seguimiento, delay objetivo/real, frames retenidos/descartados y cajas activas/predichas. Una configuración v1 antigua sin `inference_fps` hereda `fps`; una configuración nueva parte de 5/5 FPS. En modo manual, `inference_fps` no aplica.
 
 ## Resultado de inferencia gris con vista previa correcta
 
@@ -68,32 +68,61 @@ La escucha predeterminada es loopback. Las operaciones de configuración requier
 
 ## Vista de inferencia únicamente
 
-El perfil optativo `--inference-only` muestra en `/` un solo recuadro de video
-con el fotograma que acaba de analizarse y las cajas de sus detecciones.
-La captura no publica un segundo stream sin analizar. El worker usa siempre
-la captura más reciente disponible, analiza y publica su propio resultado;
-la frecuencia visible depende de la duración real de cada inferencia.
-Un análisis de cinco segundos actualiza la imagen aproximadamente cada cinco
-segundos, aunque la cámara capture más rápido.
+El perfil `--inference-only` sirve en `/` una sola vista de video anotado y
+fuerza el modo continuo. El detector corre en un worker independiente a la
+cadencia `inference_fps`; no se ejecuta YOLO en los frames intermedios y la
+captura sigue avanzando mientras llega el resultado. Cuando hay clientes de
+video, el runtime conserva una copia limpia para inferencia y pone los frames
+de salida en una cola BGR con **retardo objetivo de 1000 ms** y límite de
+memoria de **32 MiB**. Al llegar la hora de publicación, toma el estado del
+tracker para la secuencia de ese frame, dibuja las cajas y codifica el JPEG.
+Si se llega al límite de frames/memoria, o falla la decodificación/codificación,
+descarta frames y lo cuenta;
+el retardo real y el ritmo pueden variar con la resolución/cadencia de captura.
+Sin clientes, se evita el trabajo adicional de decodificar, anotar y codificar
+el stream; el worker de inferencia continúa de forma autónoma.
+
+El tracker nativo asocia detecciones de la misma clase mediante IoU/distancia
+y extrapola posición y tamaño con velocidad temporal suavizada. No usa optical
+flow ni vuelve a detectar objetos: las etiquetas `DET` son resultados de YOLO,
+mientras `TRACK` son **estimaciones entre inferencias**, no nuevas detecciones.
+Pueden desviarse ante movimientos bruscos, oclusiones o movimiento de cámara;
+las pistas vencen después de cuatro segundos sin una detección asociada. El
+tracker mantiene IDs para distinguir objetos y predice cajas para el timestamp
+del frame demorado, no para una captura distinta.
+
+Los pesos personalizados ya exportados para el runtime son
+`models/best_map_ncnn_320`: YOLOv8 ncnn, 320×320, clases `knife` y `pistol`.
+En `/control`, elegir el preset **YOLOv8 · cuchillos y pistolas · 320×320** y
+guardar aplica esa ruta/tamaño. `best.pt` es un checkpoint y **no se carga
+directamente** en el daemon C++; este lee el directorio ncnn con manifest,
+`.param` y `.bin`. Al seleccionar otro preset, una configuración guardada
+anterior puede prevalecer hasta que se vuelva a guardar desde `/control`.
 
 ~~~bash
-native/run_daemon.sh --target c906-novec -- \
+native/run_daemon.sh --target c906-novec \
+  --model-dir "$PWD/models/best_map_ncnn_320" -- \
   --host 127.0.0.1 --port 3001 --inference-only
 ~~~
 
-La página mínima no consulta métricas ni abre SSE; solo mantiene el stream
-MJPEG y reintenta si se corta. Se evita anotar y codificar cuando no hay
-clientes del stream. Cámara e inferencia siguen operando de forma autónoma.
-El modo continuo se impone al cargar el perfil; la API rechaza elegir manual
-mientras esté activo. `/control` conserva el dashboard y permite completar
-bring-up, cambiar configuración o restablecerla. `/status` conserva métricas
-para diagnóstico, incluyendo `stream.kind`, `frames_published` y `jpeg_encodes`.
+La página mínima `/` no consulta métricas ni abre SSE; solo mantiene el stream
+MJPEG y reintenta si se corta. El parámetro `--model-dir` sirve como modelo
+inicial; si existe una configuración persistida, seleccione y guarde el preset
+desde `/control` para cambiarla. `/control` conserva dashboard y configuración.
+`/status` incluye
+`tracking.enabled`, `algorithm`, `video_delay_target_ms`,
+`video_delay_actual_ms`, `buffered_frames`, `active_tracks` y
+`predicted_boxes`; en `metrics` se exponen también `video_frames_dropped` y
+`frames_with_tracks`. Cada caja indica `track_id` y `track_predicted` para
+distinguir una salida del detector de una posición extrapolada.
 
-Para la Lichee se configura confianza mínima **0,3**, entrada del modelo
-**320×320**, cámara **320×240 a 5 FPS**, un hilo y JPEG 55. El límite de
-inferencia es 5 FPS; es un máximo solicitado, no una promesa de rendimiento.
-Las cajas solo aparecen si el modelo supera la confianza configurada.
-El arranque sin `--inference-only` conserva la interfaz completa y su preview.
+Para la Lichee se recomienda confianza mínima **0,3**, entrada YOLOv8
+**320×320**, cámara **320×240 a 5 FPS**, un hilo y JPEG 55. `inference_fps`
+limita los intentos, pero el rendimiento real depende del tiempo por inferencia
+del modelo y la placa. Las cajas aparecen solo si el modelo supera la
+confianza configurada; use el dataset etiquetado para validar detecciones.
+El arranque sin `--inference-only` conserva la interfaz completa y su preview
+normal.
 
 ## Target y probes en Lichee RV Dock
 

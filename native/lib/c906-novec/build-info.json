@@ -1,11 +1,11 @@
 {
-  "built_at_utc": "2026-12-05",
+  "built_at_utc": "2026-12-06",
   "file": "liblinux_cam_ncnn.so",
   "sha256": "144d129ae28f1a5530f40b1d666f05a768d29d406245731d76e0fab26cee4375",
   "bytes": 1563032,
   "daemon_file": "linux_cam_daemon",
-  "daemon_sha256": "6935bcf3e3e97a7a86d6aad4e6862b62312d5b550b50026f4a7c550ff0dae3c7",
-  "daemon_bytes": 2197888,
+  "daemon_sha256": "3c40ffbd8e0af01688c5ccf56441d395a29c216be658a6d434b13f3889503b2c",
+  "daemon_bytes": 2224104,
   "target": "Linux riscv64 lp64d C906 Zfh + XTheadC (no vector)",
   "ncnn_commit": "b764ebb660a108562bd2754911c0b76a607ac91b",
   "compiler": "riscv64-unknown-linux-gnu-g++ (Xuantie-900 linux-6.6.0 glibc gcc Toolchain V3.2.0 B-20250627) 14.1.1 20240710",
@@ -50,30 +50,33 @@
     "static_libgcc": false
   },
   "bridge_source_sha256": "f95ccdd9ef54deca7f1495ead890e694847ef2b1bb59af8ee4241bf25d1e2544",
-  "cmake_source_sha256": "7bf2bea7c5bf7393f4537ebe9b3233f94b19920132ad2fc0c4aa719506ac0faa",
+  "cmake_source_sha256": "7e85602be933041b92a6259d1377e4284926d33a326482baaee05180a2bf32be",
   "toolchain_cmake_sha256": "92de55607bca0c934cf67c64ff5c6923c66d8adc911778cb0770f6eab049fc3e",
   "verification": {
-    "cross_compilation": "passed",
+    "cross_compilation": "passed; tracking/delayed-stream daemon rebuilt for c906-novec",
     "ELF_vector_extensions": "absent (no xtheadvector, no rvv, no zvfh)",
     "execution_on_lichee": "pending; run probe-isa and probe on target",
     "FPS_on_lichee": "not measured",
     "mjpeg_dht_repair": "Host regression passed; real UVC capture decoded in color; target execution pending",
     "inference_diagnostics": "Host real-camera execution and offline DHT regression passed; target execution pending",
-    "inference_only": "Host focused regressions passed; target execution pending",
-    "yolofastestv2": "Host numerical reference parity passed; target execution pending"
+    "inference_only": "host and c906-novec builds passed; camera execution pending",
+    "yolofastestv2": "Host numerical reference parity passed; target execution pending",
+    "tracking_delay": "cross-compilation passed; target overlay, tracking and delay measurement pending"
   },
   "v4l2_camera_source_sha256": "279d5047c4e5642e2ea496ac78e50a4852f1a2eacc405a704e9ad54203910383",
   "daemon_source_sha256": {
     "main.cpp": "6cf7f572dd0ab3f873b08da8ff1fdf9944309839d20b52aeea1d7663add0de8c",
-    "detector.cpp": "02afd863a8c5150faaa2f1102f1848fbbfc711f7eb2be947b3da5410c2c1c92a",
-    "detector.hpp": "6c79cce49d665d3b9888a20abcc826b61c5be29951009a45e2312a8e228fd0e5",
+    "detector.cpp": "0d70423578625a5cb14212a15cbb47c1aac5fb12a9828c5bf0a1da7642f0007c",
+    "detector.hpp": "95ac94b216902ac824331bbe75e8da53f9d7d54d8c5029046018d568ba07584b",
     "yolofastestv2.cpp": "4c7b4a5a316612ac3a32c9bbdbf9227b0a4c9a5fb8b84f9397d93eb55ba1a65b",
     "model_integrity.hpp": "94d633e92e284aead771e5e613eb0932c6c0f2e23480755d6d2bffa9c0ae86fe",
     "v4l2_camera.cpp": "279d5047c4e5642e2ea496ac78e50a4852f1a2eacc405a704e9ad54203910383",
     "v4l2_camera.hpp": "b11dda2b41f32a187ea36faa6f524386901c062505ce59c848abf0ce527b0934",
-    "runtime.cpp": "e61eb90be724b8fb869d03ad822b773c7ff6310d350acf528ee888bd39b4fd69",
-    "runtime.hpp": "41f496358e9684e5fb25c3de0302d6980100437792d3361768789e81f89000dd",
+    "runtime.cpp": "dbc786359a9d6017075ac026aed921b4c15e424267d05d5c5b9677ff18eb99bc",
+    "runtime.hpp": "951d4bb7b222796cce0202067e8e6dff2dee243a189271f62f2e0dc564a294c2",
     "http_server.cpp": "ccfda485668199c318b07f556b4d525d51f6c0bdb4ddb0cdeedf7188d84260d5",
-    "http_server.hpp": "67a615588bd4e3b6b0b2db5dfdd87c537843a7cb7ce62c164feee2a294d0b640"
+    "http_server.hpp": "2fee6289c8be5f311de2b3bf0e629eb42551e320e92e0b33f7428edae0c114f0",
+    "tracker.cpp": "e3f419395a3c879c541efb9d9c3ad52aed930be8799c5cfb97d2dcfa38b74221",
+    "tracker.hpp": "6616df3bcebb2fbcec466801eb40bcef2571ee3e7edfb242ca57f76710d43e8d"
   }
 }

@@ -12,6 +12,7 @@ add_executable(linux_cam_daemon
   daemon/main.cpp
   daemon/v4l2_camera.cpp
   daemon/detector.cpp
+  daemon/tracker.cpp
   daemon/yolofastestv2.cpp
   daemon/isa_probe.cpp
   daemon/http_server.cpp
@@ -52,6 +53,7 @@ if(LINUX_CAM_BUILD_TESTS)
     daemon/http_server.cpp
     daemon/v4l2_camera.cpp
     daemon/detector.cpp
+    daemon/tracker.cpp
     daemon/yolofastestv2.cpp
     daemon/isa_probe.cpp
   )

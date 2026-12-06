@@ -692,10 +692,18 @@ void annotate_bgr(std::vector<uint8_t>& bgr, int width, int height,
         const int top = std::max(0, std::min(height - 1, static_cast<int>(det.y1)));
         const int right = std::max(0, std::min(width - 1, static_cast<int>(det.x2)));
         const int bottom = std::max(0, std::min(height - 1, static_cast<int>(det.y2)));
-        const cv::Scalar color = det.label == "pistol" ? cv::Scalar(0, 70, 255) : cv::Scalar(0, 190, 255);
+        const cv::Scalar detected_color = det.label == "pistol"
+            ? cv::Scalar(0, 70, 255) : cv::Scalar(0, 190, 255);
+        const cv::Scalar color = det.track_predicted ? cv::Scalar(255, 170, 0) : detected_color;
         cv::rectangle(img, cv::Point(left, top), cv::Point(right, bottom), color, 2);
-        char label_buf[64];
-        std::snprintf(label_buf, sizeof(label_buf), "%s %.0f%%", det.label.c_str(), det.confidence * 100.0f);
+        char label_buf[96];
+        if (det.track_id > 0) {
+            std::snprintf(label_buf, sizeof(label_buf), "%s #%llu %.0f%%%s", det.label.c_str(),
+                          static_cast<unsigned long long>(det.track_id), det.confidence * 100.0f,
+                          det.track_predicted ? " TRACK" : " DET");
+        } else {
+            std::snprintf(label_buf, sizeof(label_buf), "%s %.0f%%", det.label.c_str(), det.confidence * 100.0f);
+        }
         cv::putText(img, label_buf, cv::Point(left, std::max(12, top - 5)),
                     cv::FONT_HERSHEY_SIMPLEX, 0.45, color, 1);
     }

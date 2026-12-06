@@ -1,10 +1,10 @@
 # Linux Cam — detección local de cuchillos y pistolas
 
-Aplicación de detección local desarrollada inicialmente en PC Linux y adaptada a Lichee RV Dock. El runtime procesa cámara USB mediante ncnn/C++; presenta detecciones bajo demanda o continuas, eventos y métricas, y permite una vista mínima de inferencia anotada. El runtime C++ aún no admite archivos de vídeo. Las ejecuciones, mediciones puntuales y límites se registran en [runtime nativo](docs/native_runtime.md); la precisión con un dataset etiquetado y el rendimiento sostenido siguen pendientes.
+Aplicación de detección local desarrollada inicialmente en PC Linux y adaptada a Lichee RV Dock. El runtime procesa cámara USB mediante ncnn/C++; ofrece detección bajo demanda o continua, y un perfil de inferencia únicamente con video anotado y retardo objetivo de un segundo. Entre inferencias, un tracker ligero extrapola las cajas sin volver a ejecutar YOLO. El runtime C++ aún no admite archivos de vídeo. Las ejecuciones, mediciones puntuales y límites se registran en [runtime nativo](docs/native_runtime.md); la precisión con un dataset etiquetado y el rendimiento sostenido siguen pendientes.
 
 El equipo está integrado por Jerónimo Novoa (modelo y lógica/pipeline), Sergio Gil (plataforma Linux embebida e instrumentación) y Sebastián Torres (interfaz y carcasa). El equipo confirma que Sebastián diseñó y materializó físicamente la carcasa; las fotografías están pendientes de incorporación. El video permanece **En elaboración — pendiente de publicación e incorporación del enlace**.
 
-Para vista previa con análisis únicamente al pulsar **Detectar ahora**, ver la sección vigente en [manual de usuario](docs/user_manual.md). El daemon carga ncnn al primer análisis y separa el resultado del vídeo en vivo; docs/manual_detection.md conserva el procedimiento Python histórico.
+Para una vista previa limpia con análisis únicamente al pulsar **Detectar ahora**, use el modo manual descrito en el [manual de usuario](docs/user_manual.md). El perfil `--inference-only` usa el export ncnn YOLOv8 de dos clases y dibuja resultados de detección/seguimiento sobre frames demorados; `DET` identifica una detección del modelo y `TRACK` una caja estimada, no una detección nueva.
 
 ## Runtime de cámara C++
 
@@ -18,6 +18,8 @@ cmake --build .runtime/native-build/bridge-host -j2
 ```
 
 Abra `http://127.0.0.1:3001`, elija una cámara USB, use «Probar cámara sin guardar» y después «Guardar e iniciar». Para probar el contrato en PC sin webcam agregue `--synthetic`; eso no valida cámara física ni la placa.
+
+En `/control`, el preset **YOLOv8 · cuchillos y pistolas · 320×320** selecciona `models/best_map_ncnn_320`, los pesos personalizados de dos clases exportados a ncnn. `best.pt` no se carga directamente en el daemon: requiere exportarse a `.param`/`.bin` con manifest. Las coordenadas `TRACK` entre inferencias usan asociación por clase/IoU y extrapolación de velocidad temporal, sin optical flow; pueden desviarse cuando hay oclusiones o movimientos bruscos.
 
 ## Detector alternativo YOLO-FastestV2
 
@@ -53,7 +55,7 @@ python app.py
 
 Esta secuencia evita incorporar las dependencias CUDA de la distribución GPU en un entorno dedicado a CPU. Se utiliza una sola distribución de OpenCV: `opencv-python`, compartida con la dependencia de Ultralytics; no instalar también `opencv-python-headless` en el mismo entorno.
 
-Para operar una instalación preparada, abrir `http://127.0.0.1:3001` y seguir [Inicio rápido](docs/user_manual.md#inicio-rápido-persona-operadora), también disponible al comienzo de Proyecto. En Cámara desplegar «Configuración y mantenimiento», elegir/probar la fuente y pulsar «Guardar e iniciar». Si la aplicación ya está funcionando, no ejecutar otra instancia contra la cámara. Se espera un modelo con clases `knife` y `pistol`; por defecto se referencia `../best.pt` sin duplicarlo. `MODEL_PATH=/ruta/modelo.pt` define otro valor inicial antes de configurar o después del reset; lo guardado prevalece hasta reconfigurar/restablecer.
+Para operar una instalación preparada, abrir `http://127.0.0.1:3001` y seguir [Inicio rápido](docs/user_manual.md#inicio-rápido-persona-operadora), también disponible al comienzo de Proyecto. En Cámara desplegar «Configuración y mantenimiento», elegir el preset YOLOv8 para cargar `models/best_map_ncnn_320` con clases `knife` y `pistol`, probar la fuente y pulsar «Guardar e iniciar». Si la aplicación ya funciona, no ejecutar otra instancia contra la cámara. El daemon C++ requiere modelos ncnn `.param`/`.bin` con manifest, no `best.pt`; `MODEL_PATH` aplica al pipeline Python histórico y no sustituye `model_path` en la configuración del daemon.
 
 El primer arranque queda en `needs_setup`. Guardar una configuración válida inicia un worker; los fallos reales de modelo/fuente se muestran en el dashboard. El reset local devuelve a configuración inicial y conserva modelo y vídeos.
 

@@ -25,15 +25,16 @@ window.addEventListener('camera-signal',event=>{
 function stopVideo(message) { streamKey=null;el('video').removeAttribute('src');el('video').style.display='none';el('placeholder').hidden=false;el('placeholder').textContent=message; }
 el('video').addEventListener('error', () => { if (!streamKey) return;stopVideo('Vídeo temporalmente no disponible; reintentando.');retryAt=Date.now()+3000; });
 function showManual(data){
-  const manual=data.settings&&data.settings.detection_mode==='manual', job=data.manual||{};
+  const manual=data.settings&&data.settings.detection_mode==='manual', job=data.manual||{}, tracking=data.tracking||{};
   el('manual-panel').hidden=!manual;
-  el('video-mode-label').textContent=data.stream?.kind==='inference'?'INFERENCIA · CAPTURA ANOTADA':manual?'VISTA PREVIA · SIN ANÁLISIS':'VISTA PREVIA LIMPIA · YOLO SEPARADO';
-  el('fps-label').textContent=manual?'FPS vista previa':'FPS de cámara y vista previa';
+  el('video-heading').textContent=tracking.enabled?'Video de inferencia con seguimiento':'Vista de la fuente';
+  el('video-mode-label').textContent=tracking.enabled?'INFERENCIA · TRACKING · 1 S':manual?'VISTA PREVIA · SIN ANÁLISIS':'VIDEO · DETECCIÓN';
+  el('fps-label').textContent=manual?'FPS vista previa':tracking.enabled?'FPS del video retardado':'FPS de cámara y vista previa';
   el('processing-label').textContent=manual?'Análisis de captura':'Inferencia';
   el('latency-label').textContent=manual?'Total de la solicitud':'Captura + JPEG';
   el('frames-label').textContent=manual?'Fotogramas de vista previa':'Inferencias completadas';
   el('detections-heading').textContent=manual?'Última captura analizada':'Último resultado de inferencia';
-  el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'La vista previa no conserva cajas anteriores. El resultado indica su número de fotograma y puede quedar por detrás del vídeo. Confianza no equivale a precisión validada.';
+  el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':tracking.enabled?'El video tiene un retardo objetivo de '+(tracking.video_delay_target_ms||1000)+' ms. DET son cajas medidas por YOLO; TRACK son posiciones estimadas por velocidad entre inferencias. La confianza no equivale a precisión validada.':'El resultado se identifica por su fotograma. Confianza no equivale a precisión validada.';
   if(el('detect-now'))el('detect-now').disabled=!manual||detecting||job.busy||data.state!=='running';
   if(!manual){el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;return;}
   const labels={idle:'Pulse Detectar ahora para analizar una captura.',loading:'Cargando modelo por primera vez. La vista previa continúa; puede tardar.',processing:'Analizando la captura. Espere; no se encolan solicitudes.',completed:'Análisis terminado.',error:'Error al analizar: '+(job.error||'sin detalle'),cancelled:'Análisis cancelado o procesamiento detenido.'};
@@ -64,6 +65,7 @@ async function update() {
     const modelWarning=el('model-capability-warning');if(modelWarning){modelWarning.textContent=data.backend?.warning||'';modelWarning.hidden=!data.backend?.warning;}
     if(el('image_size')){el('image_size').min='32';el('image_size').max='2048';el('image_size').step='32';}
     el('fps').textContent=m.preview_fps??m.captured_fps??m.fps??'—';el('inference-fps').textContent=data.settings&&data.settings.detection_mode==='manual'?'—':(m.inference_fps??'—');el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
+    el('tracking-count').textContent=data.tracking?.active_tracks??'—';el('video-delay').textContent=data.tracking?.video_delay_actual_ms!==undefined?Math.round(data.tracking.video_delay_actual_ms):'—';
     const instrument=data.instrumentation||{};
     el('cpu').textContent=Number.isFinite(instrument.process_cpu_percent_one_core)?instrument.process_cpu_percent_one_core.toFixed(1):'—';
     el('rss').textContent=Number.isFinite(instrument.process_rss_bytes)?(instrument.process_rss_bytes/1048576).toFixed(1):'—';
@@ -76,7 +78,7 @@ async function update() {
     }else stopVideo(data.configured?'Sin imagen actual: '+(stateLabels[data.state]||data.state):'Complete la configuración inicial.');
     sequence=data.sequence??null;
     const inference=data.inference||{};
-    el('frame-info').textContent=data.last_frame_at?'Último fotograma de vista previa: '+new Date(data.last_frame_at).toLocaleString('es')+' · '+(data.dimensions?data.dimensions.width+' × '+data.dimensions.height:'sin dimensiones')+(data.settings&&data.settings.detection_mode==='continuous'?' · Inferencia '+(inference.state||'pendiente')+' · Resultado del fotograma #'+(inference.frame_sequence||0)+(inference.fresh?' (actual)':' (anterior)'):''):'';
+    el('frame-info').textContent=data.last_frame_at?'Último fotograma capturado: '+new Date(data.last_frame_at).toLocaleString('es')+' · '+(data.dimensions?data.dimensions.width+' × '+data.dimensions.height:'sin dimensiones')+(data.settings&&data.settings.detection_mode==='continuous'?' · Inferencia '+(inference.state||'pendiente')+' · Resultado del fotograma #'+(inference.frame_sequence||0)+(inference.fresh?' (actual)':' (anterior)')+(data.tracking?.enabled?' · Stream retrasado '+Math.round(data.tracking.video_delay_actual_ms||0)+' ms':''):''):'';
     const current=data.state==='running'&&fresh&&Array.isArray(data.detections)?data.detections:[];
     if(!latestSignal||latestSignal.runtime_id!==data.runtime_id||Number(data.sequence)>=latestSignal.frame_sequence)list('detections',current.map(d=>detectionText(d,inference.captured_at||data.last_frame_at)),'Sin detecciones del último análisis.');
     showManual(data);
