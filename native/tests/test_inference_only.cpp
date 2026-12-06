@@ -157,6 +157,44 @@ void test_multithread_and_models(const std::string& root,const std::filesystem::
 
     runtime.stop();
 }
+// Confidence zero intentionally forces a positive detector path on synthetic pixels.
+// This is a pipeline regression, never evidence of precision on real objects.
+void test_stream_controls_positive(const std::string& root,const std::filesystem::path& directory) {
+    const std::string model=(std::filesystem::path(root)/"models/best_map_ncnn_320").string();
+    make_state(directory,model);
+    std::ifstream input(directory/"config.json");
+    std::string config{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>()};
+    auto pos=config.find("\"confidence\":0.3");
+    config.replace(pos,std::string("\"confidence\":0.3").size(),"\"confidence\":0");
+    pos=config.rfind("}}");config.insert(pos,",\"stream_mode\":\"continuous\",\"draw_boxes\":true");
+    std::ofstream(directory/"config.json")<<config;
+    lc::SharedState state;
+    lc::RuntimeController runtime(state,root,directory.string(),"127.0.0.1","","",model,true,0,true);
+    std::string error;require(runtime.initialize(error),error.c_str());
+    require(runtime.settings().stream_mode=="continuous","persisted stream overrides minimal launch profile");
+    state.mjpeg_clients.store(1);
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_inferred>=2 && !state.detections.empty();},"positive detections produced");
+    uint64_t captured,inferred,published;
+    {std::lock_guard<std::mutex> lock(state.mu);captured=state.frames_captured;inferred=state.frames_inferred;published=state.frames_published;}
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_inferred>inferred && state.frames_captured>captured+10 && state.frames_published>published+10;},"video and capture keep advancing after positive inference");
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.worker_alive && state.last_error.empty(),"positive overlay leaves camera alive");require(state.frames_published>state.frames_inferred,"continuous publishes between detections");}
+    lc::HttpRequest request;request.method="POST";request.path="/configure";request.peer_ip="127.0.0.1";
+    request.headers["content-type"]="application/json";request.headers["x-setup-token"]=runtime.setup_token();
+    request.body="{\"stream_mode\":\"inference\",\"draw_boxes\":false}";
+    require(runtime.handle(request).status==200,"stream mode and draw boxes configurable");
+    require(!runtime.settings().draw_boxes && runtime.settings().stream_mode=="inference","settings applied");
+    require(runtime.settings().confidence==0,"partial update preserves existing detector configuration");
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_published>=2;},"inference-only output publishes with boxes hidden");
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.frame_seq==state.inference_frame_seq,"analysed-only stream belongs to inference frame");require(!state.detections.empty(),"hidden boxes preserve detections and alerts");}
+    request.body="{\"draw_boxes\":\"false\"}";require(runtime.handle(request).status==400,"reject nonboolean draw_boxes");
+    request.body="{\"stream_mode\":\"invalid\"}";require(runtime.handle(request).status==422,"reject unknown stream mode");
+    runtime.stop();
+    lc::SharedState restored;
+    lc::RuntimeController reload(restored,root,directory.string(),"127.0.0.1","","",model,true,0,true);
+    require(reload.initialize(error),error.c_str());
+    require(!reload.settings().draw_boxes && reload.settings().stream_mode=="inference","stream controls survive restart");
+    reload.stop();
+}
 void test_setup_and_boxes(const std::string& root,const std::filesystem::path& directory) {
     lc::SharedState state;
     lc::RuntimeController runtime(state,root,directory.string(),"127.0.0.1","","","",true,0,true);
@@ -177,6 +215,7 @@ int main(int argc,char** argv) {
     if(!directory)return 2;
     try {
         const std::string root=std::filesystem::absolute(argv[1]).string();
+        test_stream_controls_positive(root,std::filesystem::path(directory)/"stream-controls");
         test_profile(root,std::filesystem::path(directory)/"profile");
         test_default(root,std::filesystem::path(directory)/"default");
         test_setup_and_boxes(root,std::filesystem::path(directory)/"setup");

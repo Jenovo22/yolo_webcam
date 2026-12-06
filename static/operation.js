@@ -27,13 +27,13 @@ el('video').addEventListener('error', () => { if (!streamKey) return;stopVideo('
 function showManual(data){
   const manual=data.settings&&data.settings.detection_mode==='manual', job=data.manual||{};
   el('manual-panel').hidden=!manual;
-  el('video-mode-label').textContent=data.stream?.kind==='inference'?'INFERENCIA · CAPTURA ANOTADA':manual?'VISTA PREVIA · SIN ANÁLISIS':'VISTA PREVIA LIMPIA · YOLO SEPARADO';
+  el('video-mode-label').textContent=data.stream?.kind==='inference'?'SOLO FOTOGRAMAS ANALIZADOS':manual?'VISTA PREVIA · SIN ANÁLISIS':(data.settings?.draw_boxes?'VIDEO CONTINUO · SEGUIMIENTO':'VIDEO CONTINUO · CAJAS OCULTAS');
   el('fps-label').textContent=manual?'FPS vista previa':'FPS de cámara y vista previa';
   el('processing-label').textContent=manual?'Análisis de captura':'Inferencia';
   el('latency-label').textContent=manual?'Total de la solicitud':'Captura + JPEG';
   el('frames-label').textContent=manual?'Fotogramas de vista previa':'Inferencias completadas';
   el('detections-heading').textContent=manual?'Última captura analizada':'Último resultado de inferencia';
-  el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'La vista previa no conserva cajas anteriores. El resultado indica su número de fotograma y puede quedar por detrás del vídeo. Confianza no equivale a precisión validada.';
+  el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'YOLO confirma detecciones; TRACK estima cajas entre inferencias y puede desviarse. Ocultar cajas no desactiva alertas. Confianza no equivale a precisión validada.';
   if(el('detect-now'))el('detect-now').disabled=!manual||detecting||job.busy||data.state!=='running';
   if(!manual){el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;return;}
   const labels={idle:'Pulse Detectar ahora para analizar una captura.',loading:'Cargando modelo por primera vez. La vista previa continúa; puede tardar.',processing:'Analizando la captura. Espere; no se encolan solicitudes.',completed:'Análisis terminado.',error:'Error al analizar: '+(job.error||'sin detalle'),cancelled:'Análisis cancelado o procesamiento detenido.'};
@@ -60,7 +60,7 @@ async function update() {
     el('state').textContent=stateLabels[data.state]||data.state;el('state').dataset.state=data.state;
     el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'')+(data.backend?.architecture?' · '+data.backend.architecture:'');
     el('error').textContent=data.last_error||'';
-    if(el('model-preset-field'))el('model-preset-field').hidden=!data.backend?.architecture;
+    if(el('model-preset-field'))el('model-preset-field').hidden=!data.backend?.architecture;if(el('native-stream-options'))el('native-stream-options').hidden=!data.backend?.architecture;
     const modelWarning=el('model-capability-warning');if(modelWarning){modelWarning.textContent=data.backend?.warning||'';modelWarning.hidden=!data.backend?.warning;}
     if(el('image_size')){el('image_size').min='32';el('image_size').max='2048';el('image_size').step='32';}
     el('fps').textContent=m.preview_fps??m.captured_fps??m.fps??'—';el('inference-fps').textContent=data.settings&&data.settings.detection_mode==='manual'?'—':(m.inference_fps??'—');el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
@@ -90,7 +90,7 @@ async function update() {
       el('worker-status').textContent='Telemetría demorada ('+statusFailures+'/3); manteniendo vista previa…';
       el('error').textContent='';
     }else{
-      el('state').textContent='Sin conexión';el('state').dataset.state='offline';el('worker-status').textContent='Telemetría no disponible; consulte el canal de alertas.';el('error').textContent=message;for(const id of ['fps','inference-fps','processing','latency','frames','cpu','rss'])el(id).textContent='—';stopVideo('No se puede confirmar una imagen actual.');notifications.unavailable();
+      el('state').textContent='Sin conexión';el('state').dataset.state='offline';el('worker-status').textContent='Telemetría no disponible; consulte el canal de alertas.';el('error').textContent=message;for(const id of ['fps','inference-fps','processing','latency','frames','cpu','rss'])el(id).textContent='—';if(!streamKey)stopVideo('Sin telemetría; esperando reconexión.');notifications.unavailable();
     }
   }
   finally{clearTimeout(timeout);setTimeout(update,2500);}
@@ -125,7 +125,7 @@ async function cameras(){
 if(el('configuration')){
   if(el('model-preset'))el('model-preset').addEventListener('change',event=>{const preset=nativeModelPresets[event.target.value];if(preset){el('model_path').value=preset.path;el('image_size').value=preset.size;el('notice').textContent='Detector seleccionado; pulse Guardar e iniciar para aplicarlo.';}});
   el('model_path').addEventListener('input',event=>syncModelPreset(event.target.value));
-  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;mutate('/configure',body);});
+  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;if(el('native-stream-options')&&!el('native-stream-options').hidden){body.draw_boxes=el('draw_boxes').checked;}else{delete body.draw_boxes;delete body.stream_mode;}mutate('/configure',body);});
   if(el('detect-now'))el('detect-now').addEventListener('click',async()=>{
     if(detecting)return;detecting=true;el('detect-now').disabled=true;
     el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;

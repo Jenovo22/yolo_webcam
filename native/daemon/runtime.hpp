@@ -1,6 +1,7 @@
 #pragma once
 
 #include "detector.hpp"
+#include "tracker.hpp"
 #include "v4l2_camera.hpp"
 
 #include <atomic>
@@ -49,6 +50,10 @@ struct RuntimeSettings {
     bool loop_video = false;
     int inference_threads = 1;
     std::string detection_mode = "manual";
+    bool draw_boxes = true;
+    std::string stream_mode = "continuous";
+
+    bool analysed_stream() const { return detection_mode == "continuous" && stream_mode == "inference"; }
 };
 
 class RuntimeController {
@@ -141,6 +146,8 @@ private:
     std::mutex frame_mutex_;
     std::condition_variable inference_cv_;
     std::mutex detector_mutex_;
+    std::mutex tracker_mutex_;
+    BoxTracker tracker_;
     std::mutex instrumentation_mutex_;
     std::thread worker_thread_;
     std::thread inference_thread_;

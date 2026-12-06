@@ -66,63 +66,58 @@ La escucha predeterminada es loopback. Las operaciones de configuración requier
 
 /cameras enumera nodos y nombres mediante sysfs sin abrir /dev/video*. «Probar cámara» pausa al worker, obtiene una captura y trata de restaurar la configuración anterior. El reset no elimina la carpeta de modelos ni los vídeos.
 
-## Vista de inferencia únicamente
+## Vista mínima y selección del video
 
-El perfil `--inference-only` sirve en `/` una sola vista de video anotado y
-fuerza el modo continuo. El detector corre en un worker independiente a la
-cadencia `inference_fps`; no se ejecuta YOLO en los frames intermedios y la
-captura sigue avanzando mientras llega el resultado. Cuando hay clientes de
-video, el runtime conserva una copia limpia para inferencia y pone los frames
-de salida en una cola BGR con **retardo objetivo de 1000 ms** y límite de
-memoria de **32 MiB**. Al llegar la hora de publicación, toma el estado del
-tracker para la secuencia de ese frame, dibuja las cajas y codifica el JPEG.
-Si se llega al límite de frames/memoria, o falla la decodificación/codificación,
-descarta frames y lo cuenta;
-el retardo real y el ritmo pueden variar con la resolución/cadencia de captura.
-Sin clientes, se evita el trabajo adicional de decodificar, anotar y codificar
-el stream; el worker de inferencia continúa de forma autónoma.
+`--inference-only` sirve en `/` un recuadro de video y fuerza la inferencia
+continua. `/control` conserva el dashboard y sus opciones. El modo guardado
+`stream_mode` prevalece sobre el valor inicial del perfil: `continuous` muestra
+la cámara entre resultados y `inference` publica solo el frame realmente
+analizado por YOLO. `draw_boxes` decide si se dibujan cajas; ocultarlas conserva
+detecciones, alertas e historial, incluso en las capturas manuales.
 
-El tracker nativo asocia detecciones de la misma clase mediante IoU/distancia
-y extrapola posición y tamaño con velocidad temporal suavizada. No usa optical
-flow ni vuelve a detectar objetos: las etiquetas `DET` son resultados de YOLO,
-mientras `TRACK` son **estimaciones entre inferencias**, no nuevas detecciones.
-Pueden desviarse ante movimientos bruscos, oclusiones o movimiento de cámara;
-las pistas vencen después de cuatro segundos sin una detección asociada. El
-tracker mantiene IDs para distinguir objetos y predice cajas para el timestamp
-del frame demorado, no para una captura distinta.
+En video continuo, la captura copia una imagen limpia para el worker de YOLO.
+La salida dibuja las cajas estimadas para el timestamp del nuevo frame usando
+un tracker C++ por clase, IoU/distancia y velocidad temporal. `TRACK` identifica
+una estimación, sin optical flow ni inferencia adicional; puede desviarse con
+movimiento brusco u oclusiones. El tracker limita el estado a 64 pistas que
+vencen a los cuatro segundos. Este flujo Raspberry Pi no incorpora una cola
+BGR ni un retardo fijo de un segundo: siempre consume la captura más reciente.
 
-Los pesos personalizados ya exportados para el runtime son
-`models/best_map_ncnn_320`: YOLOv8 ncnn, 320×320, clases `knife` y `pistol`.
-En `/control`, elegir el preset **YOLOv8 · cuchillos y pistolas · 320×320** y
-guardar aplica esa ruta/tamaño. `best.pt` es un checkpoint y **no se carga
-directamente** en el daemon C++; este lee el directorio ncnn con manifest,
-`.param` y `.bin`. Al seleccionar otro preset, una configuración guardada
-anterior puede prevalecer hasta que se vuelva a guardar desde `/control`.
+Sin cajas activas o con `draw_boxes=false`, el JPEG MJPEG se pasa directamente
+al cliente, evitando decode/encode. Los cuadros BGR o anotados se codifican una
+vez para todos los clientes. Sin suscriptores se evita codificar la salida;
+la inferencia sigue autónoma. Un fallo de codificación incrementa
+`metrics.video_encode_errors` y no detiene la cámara ni el detector. Una
+excepción C++ del worker de inferencia se informa sin terminar todo el daemon.
+Los errores fatales nativos y el rendimiento físico necesitan diagnóstico en
+la plataforma objetivo; estas medidas no garantizan recuperación de un driver.
 
-~~~bash
-native/run_daemon.sh --target c906-novec \
+El preset **YOLOv8 · cuchillos y pistolas · 320×320** selecciona
+`models/best_map_ncnn_320` con ambas clases. `best.pt` no se carga directamente:
+el daemon usa `.param`/`.bin` y manifest. `--model-dir` solo define el modelo
+inicial; una configuración existente prevalece hasta guardar otro preset en
+`/control`. FastestV2 COCO incluye knife, pero no pistol.
+
+```bash
+native/run_daemon.sh --target rpi4 \
   --model-dir "$PWD/models/best_map_ncnn_320" -- \
-  --host 127.0.0.1 --port 3001 --inference-only
-~~~
+  --host 127.0.0.1 --port 3001 --threads 3 --inference-only
+```
 
-La página mínima `/` no consulta métricas ni abre SSE; solo mantiene el stream
-MJPEG y reintenta si se corta. El parámetro `--model-dir` sirve como modelo
-inicial; si existe una configuración persistida, seleccione y guarde el preset
-desde `/control` para cambiarla. `/control` conserva dashboard y configuración.
-`/status` incluye
-`tracking.enabled`, `algorithm`, `video_delay_target_ms`,
-`video_delay_actual_ms`, `buffered_frames`, `active_tracks` y
-`predicted_boxes`; en `metrics` se exponen también `video_frames_dropped` y
-`frames_with_tracks`. Cada caja indica `track_id` y `track_predicted` para
-distinguir una salida del detector de una posición extrapolada.
+En `/control`, configure modo de detección continuo, seleccione «Video mostrado»
+y «Dibujar cajas», y guarde. `/status.settings` informa las opciones persistidas;
+`stream.kind` identifica el modo efectivo, `stream.draw_boxes` la superposición,
+y `metrics` distingue `captured_fps`, `preview_fps` e `inference_fps`.
+El video solo analizado actualiza al ritmo real de inferencia, que puede ser
+mucho menor al límite solicitado. El dashboard conserva un stream de imagen
+activo si demora `/status`; reintenta cuando la imagen informa un error real.
+La página mínima no consulta métricas ni abre SSE.
 
-Para la Lichee se recomienda confianza mínima **0,3**, entrada YOLOv8
-**320×320**, cámara **320×240 a 5 FPS**, un hilo y JPEG 55. `inference_fps`
-limita los intentos, pero el rendimiento real depende del tiempo por inferencia
-del modelo y la placa. Las cajas aparecen solo si el modelo supera la
-confianza configurada; use el dataset etiquetado para validar detecciones.
-El arranque sin `--inference-only` conserva la interfaz completa y su preview
-normal.
+Para Raspberry Pi 4 comenzar con entrada 320, cámara 320×240, tres hilos y
+JPEG 55; medir antes de aumentar a 640. Los targets RISC-V y sus binarios
+empaquetados conservan su evidencia histórica; recompilar si se desean estos
+controles allí. Consulte [migración Raspberry Pi](rpi4_migration.md) para los
+límites de validación y los registros anteriores.
 
 ## Target y probes en Lichee RV Dock
 

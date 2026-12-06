@@ -84,3 +84,38 @@ Si se expone fuera de `127.0.0.1` (`--host 0.0.0.0`), configurar `DASHBOARD_USER
 - Para volver al código previo en Git: `git switch main` (los cambios quedaron aislados en la rama `perf/rpi4-vision`).
 - Para cambiar de modelo o hilos sin recompilar: ajustar `model_path`, `image_size` e `inference_threads` desde la interfaz `/control` o en `.runtime/config.json`.
 - Para volver temporalmente al runtime Python histórico: detener el daemon nativo y ejecutar `python app.py` dentro de `.venv`.
+
+
+## Controles de video y correcciones de continuidad
+
+En `/control` (o la página principal si se inicia sin `--inference-only`),
+**Video mostrado** permite elegir `continuous` (cámara completa con cajas
+estimadas entre resultados) o `inference` (solo el fotograma realmente
+analizado). **Dibujar cajas** controla la superposición y se guarda como
+`draw_boxes`; ocultarlas mantiene detecciones, alertas e historial. Ambos
+campos persisten tras reiniciar. El modo manual conserva vista previa limpia
+y resultado separado. `--inference-only` mantiene la página mínima y fuerza
+inferencia continua, pero respeta la selección guardada del stream.
+
+El video continuo usa el último fotograma disponible, sin cola de imágenes.
+El tracker C++ asocia clase/IoU/distancia y extrapola velocidad, con un máximo
+de 64 pistas y caducidad de cuatro segundos; `TRACK` es una estimación y puede
+desviarse con movimiento brusco u oclusiones. No ejecuta YOLO sobre cada frame.
+Sin cajas activas o con `draw_boxes=false`, MJPEG pasa directamente al cliente
+sin decodificar/recodificar. Un único JPEG de salida se comparte entre clientes.
+Sin suscriptores se evita codificar la salida. Para dar margen a captura/JPEG
+y HTTP, empezar con tres hilos de inferencia y entrada 320; comparar 640 solo
+con escenas representativas y medición de recursos. No se cambiaron librerías.
+
+Un fallo al codificar JPEG ya no termina la captura ni se transforma en un
+fallo definitivo de inferencia. `metrics.video_encode_errors` cuenta esos
+fallos. El dashboard conserva el stream activo si demora `/status`; reintenta
+cuando la imagen reporta un error real. Esto corrige rutas observadas en el
+código que podían congelar u ocultar video; no identifica por sí solo la causa
+de una caída física en Raspberry Pi sin sus logs.
+
+La comprobación local usa cámara sintética y confianza cero para forzar el
+camino de detección positiva, verifica que captura/publicación siguen avanzando
+y comprueba cambio, persistencia y validación de estos controles. Ese umbral
+pertenece solo al test y no valida precisión. La prueba física del cambio en
+la Raspberry Pi y la medición sostenida continúan pendientes.

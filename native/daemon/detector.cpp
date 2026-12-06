@@ -685,19 +685,24 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
 
 void annotate_bgr(std::vector<uint8_t>& bgr, int width, int height,
                   const std::vector<Detection>& detections) {
-    if (detections.empty() || bgr.size() < static_cast<size_t>(width) * static_cast<size_t>(height) * 3) {
+    if (width <= 0 || height <= 0 || detections.empty() || bgr.size() < static_cast<size_t>(width) * static_cast<size_t>(height) * 3) {
         return;
     }
     cv::Mat img(height, width, CV_8UC3, bgr.data());
     for (const auto& det : detections) {
-        const int left = std::max(0, std::min(width - 1, static_cast<int>(det.x1)));
-        const int top = std::max(0, std::min(height - 1, static_cast<int>(det.y1)));
-        const int right = std::max(0, std::min(width - 1, static_cast<int>(det.x2)));
-        const int bottom = std::max(0, std::min(height - 1, static_cast<int>(det.y2)));
-        const cv::Scalar color = det.label == "pistol" ? cv::Scalar(0, 70, 255) : cv::Scalar(0, 190, 255);
+        if (!std::isfinite(det.x1) || !std::isfinite(det.y1) || !std::isfinite(det.x2) ||
+            !std::isfinite(det.y2) || !std::isfinite(det.confidence) || det.x2 <= det.x1 || det.y2 <= det.y1) continue;
+        const int left = std::max(0, std::min(width - 1, static_cast<int>(std::max(0.0f, std::min(static_cast<float>(width - 1), det.x1)))));
+        const int top = std::max(0, std::min(height - 1, static_cast<int>(std::max(0.0f, std::min(static_cast<float>(height - 1), det.y1)))));
+        const int right = std::max(0, std::min(width - 1, static_cast<int>(std::max(0.0f, std::min(static_cast<float>(width - 1), det.x2)))));
+        const int bottom = std::max(0, std::min(height - 1, static_cast<int>(std::max(0.0f, std::min(static_cast<float>(height - 1), det.y2)))));
+        const cv::Scalar color = det.track_predicted ? cv::Scalar(255, 170, 0)
+            : det.label == "pistol" ? cv::Scalar(0, 70, 255) : cv::Scalar(0, 190, 255);
         cv::rectangle(img, cv::Point(left, top), cv::Point(right, bottom), color, 2);
         char label_buf[64];
-        std::snprintf(label_buf, sizeof(label_buf), "%s %.0f%%", det.label.c_str(), det.confidence * 100.0f);
+        std::snprintf(label_buf, sizeof(label_buf), "%s %.0f%%%s",
+                      det.label == "pistol" ? "pistol" : "knife", det.confidence * 100.0f,
+                      det.track_predicted ? " TRACK" : "");
         cv::putText(img, label_buf, cv::Point(left, std::max(12, top - 5)),
                     cv::FONT_HERSHEY_SIMPLEX, 0.45, color, 1);
     }
