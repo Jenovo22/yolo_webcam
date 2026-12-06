@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arquitectura del software · Linux Cam",
+    "output": "docs/diagrams/software.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Jenovo22/yolo_webcam",
+      "revision": "caed00c9da5d1d945d90e32a808d0de61dcff25d",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "browser",
+      "type": "frontend",
+      "label": "Dashboard",
+      "sublabel": "templates/ + static/",
+      "pos": [
+        40,
+        230
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "templates/index.html",
+          "line": 1,
+          "end_line": 45
+        }
+      ],
+      "tag": "templates/ + static/"
+    },
+    {
+      "id": "http",
+      "type": "backend",
+      "label": "Servidor HTTP",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        230
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/http_server.cpp",
+          "line": 249,
+          "end_line": 308
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "control",
+      "type": "backend",
+      "label": "RuntimeController",
+      "sublabel": "native/daemon/",
+      "pos": [
+        680,
+        230
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1347,
+          "end_line": 1410
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "config",
+      "type": "database",
+      "label": "Configuración local",
+      "sublabel": ".runtime/ (generada)",
+      "pos": [
+        680,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 605,
+          "end_line": 645
+        }
+      ],
+      "tag": ".runtime/ (generada)"
+    },
+    {
+      "id": "capture",
+      "type": "backend",
+      "label": "Worker de captura",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        460
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 835,
+          "end_line": 1056
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "infer",
+      "type": "backend",
+      "label": "Worker de inferencia",
+      "sublabel": "native/daemon/",
+      "pos": [
+        680,
+        460
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1070,
+          "end_line": 1260
+        }
+      ],
+      "tag": "native/daemon/"
+    }
+  ],
+  "connections": [
+    {
+      "id": "browser-http",
+      "from": "browser",
+      "to": "http",
+      "label": "HTTP"
+    },
+    {
+      "id": "http-control",
+      "from": "http",
+      "to": "control",
+      "label": "rutas"
+    },
+    {
+      "id": "control-config",
+      "from": "control",
+      "to": "config",
+      "label": "guardar"
+    },
+    {
+      "id": "control-capture",
+      "from": "control",
+      "to": "capture",
+      "label": "iniciar"
+    },
+    {
+      "id": "control-infer",
+      "from": "control",
+      "to": "infer",
+      "label": "iniciar"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Un proceso nativo",
+      "items": [
+        "linux_cam_daemon reúne servidor y workers C++17.",
+        "El navegador recibe una imagen ya codificada."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Control local",
+      "items": [
+        "Bring-up valida y persiste antes de iniciar cámara.",
+        "Factory reset devuelve el equipo a configuración inicial."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Modos de operación",
+      "items": [
+        "Continuo: worker toma el frame más reciente.",
+        "Manual: una captura inmutable a petición; sin cola."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Dashboard · browser",
+      "items": [
+        "Carpeta: templates/ + static/",
+        "Función: Presenta controles, imagen y avisos.",
+        "Entradas: Acciones locales, JPEG, JSON y SSE.",
+        "Salidas: HTTP de configuración, vista y audio."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Servidor HTTP · http",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Autoriza y transporta peticiones/streams.",
+        "Entradas: Conexiones HTTP, SharedState y controlador.",
+        "Salidas: Respuestas JSON, multipart MJPEG y SSE."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "RuntimeController · control",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Valida ajustes y coordina ciclo de vida.",
+        "Entradas: Rutas autorizadas, configuración y acciones.",
+        "Salidas: Workers iniciados/detenidos, estado y errores."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Configuración local · config",
+      "items": [
+        "Carpeta: .runtime/ (generada)",
+        "Función: Conserva ajustes validados entre arranques.",
+        "Entradas: Guardado atómico de RuntimeController.",
+        "Salidas: Configuración persistida; configured=false tras reset."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Worker de captura · capture",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Posee V4L2 y publica capturas/vista.",
+        "Entradas: Fuente USB y límites de captura/salida.",
+        "Salidas: Último frame, JPEG compartido y tiempos."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Worker de inferencia · infer",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Analiza el último frame a cadencia propia.",
+        "Entradas: Captura inmutable, modelo y confianza.",
+        "Salidas: Detecciones crudas, tracker, eventos y métricas."
+      ]
+    }
+  ]
+}

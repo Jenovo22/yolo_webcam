@@ -234,7 +234,6 @@ def compare(directory, library, model, image=None, runs=3):
 
 def benchmark_native(directory, library, image=None, runs=5, warmup=1):
     from ncnn_backend import NativeRuntime, preprocess, postprocess
-    from inference import annotate
     import cv2
     import numpy as np
     import statistics
@@ -251,7 +250,6 @@ def benchmark_native(directory, library, image=None, runs=5, warmup=1):
         started=time.perf_counter()
         tensor,transform=preprocess(frame,(runtime.width, runtime.height))
         detections=postprocess(runtime.infer(tensor),transform,.5)
-        annotate(frame,detections)
         elapsed=(time.perf_counter()-started)*1000
         if index==0:first_ms=elapsed
         elif index>warmup:samples.append(elapsed)
@@ -261,7 +259,7 @@ def benchmark_native(directory, library, image=None, runs=5, warmup=1):
             "input":str(image) if image else "synthetic_black_320x240",
             "load_ms":load_ms,"first_prediction_ms":first_ms,"samples_ms":samples,
             "median_ms":statistics.median(samples),"inference_fps_from_median":1000/statistics.median(samples),
-            "scope":"Preprocesado + inferencia + NMS + anotación. Sin cámara/JPEG/HTTP ni evaluación de precisión."}
+            "scope":"Preprocesado + inferencia + NMS. Sin anotación/cámara/JPEG/HTTP ni evaluación de precisión."}
     runtime.close()
     return report
 

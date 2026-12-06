@@ -205,6 +205,64 @@ void test_stream_controls_positive(const std::string& root,const std::filesystem
     require(!reload.settings().draw_boxes && reload.settings().stream_mode=="inference","stream controls survive restart");
     reload.stop();
 }
+void test_diagram_routes(const std::filesystem::path& root) {
+    // Isolate routing/security behavior from generated artifacts and their size.
+    const auto diagrams = root / "docs" / "diagrams";
+    std::filesystem::create_directories(diagrams);
+    for (const auto* name : {"software", "vision", "video", "optimizations", "functional", "code-graph"})
+        std::ofstream(diagrams / (std::string(name) + ".html")) << "<!doctype html><title>Diagram fixture</title>";
+    const auto verification = root / "docs" / "verification";
+    std::filesystem::create_directories(verification);
+    std::ofstream(verification / "index.html") << "<!doctype html><title>Verification fixture</title>";
+    std::ofstream(root / "docs" / "functional_catalog.md") << "Function catalog fixture";
+    std::ofstream(root / "docs" / "dashboard_metrics.md") << "Metric provenance fixture";
+    lc::SharedState state;
+    lc::RuntimeController runtime(state, root.string(), (root / "state").string(),
+                                  "127.0.0.1", "", "", "", true);
+    for (const auto* name : {"software", "vision", "video", "optimizations", "functional", "code-graph"}) {
+        const auto response = runtime.handle(get("/diagrams/" + std::string(name) + ".html"));
+        require(response.status == 200 && response.content_type == "text/html; charset=utf-8" &&
+                response.body.find("Diagram fixture") != std::string::npos,
+                "allowlisted diagrams are served as standalone HTML");
+    }
+    const auto matrix = runtime.handle(get("/verification.html"));
+    require(matrix.status == 200 && matrix.content_type == "text/html; charset=utf-8" &&
+            matrix.body.find("Verification fixture") != std::string::npos,
+            "fixed visual verification matrix is served as HTML");
+    auto matrix_query = get("/verification.html");
+    matrix_query.query = "file=../state/config.json";
+    require(runtime.handle(matrix_query).status == 404, "matrix queries are rejected");
+    require(runtime.handle(get("/verification/../state/config.json")).status == 404,
+            "matrix does not create an arbitrary path route");
+    for (const auto* key : {"functions", "metrics"}) {
+        const auto doc = runtime.handle(get("/documents/" + std::string(key)));
+        require(doc.status == 200 && doc.content_type == "text/plain; charset=utf-8",
+                "catalog and metric documents have fixed routes");
+        auto doc_query = get("/documents/" + std::string(key));
+        doc_query.query = "file=../state/config.json";
+        require(runtime.handle(doc_query).status == 404, "new document queries are rejected");
+    }
+    auto query = get("/diagrams/software.html");
+    query.query = "file=../state/config.json";
+    require(runtime.handle(query).status == 404, "diagram queries are rejected");
+    require(runtime.handle(get("/diagrams/../user_manual.md")).status == 404,
+            "diagram traversal is rejected");
+    require(runtime.handle(get("/diagrams/unknown.html")).status == 404,
+            "only known generated diagrams are served");
+    std::ofstream(root / "outside.html") << "private";
+    std::filesystem::remove(diagrams / "software.html");
+    std::filesystem::create_symlink(root / "outside.html", diagrams / "software.html");
+    require(runtime.handle(get("/diagrams/software.html")).status == 404,
+            "allowlisted filename cannot escape via symlink");
+    std::filesystem::remove(verification / "index.html");
+    std::filesystem::create_symlink(root / "outside.html", verification / "index.html");
+    require(runtime.handle(get("/verification.html")).status == 404,
+            "matrix filename cannot escape via symlink");
+    const auto project = runtime.handle(get("/project")).body;
+    for (const auto* path : {"/diagrams/video.html", "/diagrams/functional.html", "/diagrams/code-graph.html",
+                             "/verification.html", "/documents/functions", "/documents/metrics"})
+        require(project.find(path) != std::string::npos, "project page links documentation tools");
+}
 void test_setup_and_boxes(const std::string& root,const std::filesystem::path& directory) {
     lc::SharedState state;
     lc::RuntimeController runtime(state,root,directory.string(),"127.0.0.1","","","",true,0,true);
@@ -225,6 +283,7 @@ int main(int argc,char** argv) {
     if(!directory)return 2;
     try {
         const std::string root=std::filesystem::absolute(argv[1]).string();
+        test_diagram_routes(std::filesystem::path(directory)/"diagram-root");
         test_stream_controls_positive(root,std::filesystem::path(directory)/"stream-controls");
         test_profile(root,std::filesystem::path(directory)/"profile");
         test_default(root,std::filesystem::path(directory)/"default");

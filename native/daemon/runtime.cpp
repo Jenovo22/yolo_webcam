@@ -845,6 +845,8 @@ void RuntimeController::capture_loop(uint64_t generation) {
         uint64_t sequence = 0;
         size_t bytes = 0;
     };
+    // Owned only by capture: no inference work queue is created here. MJPEG
+    // sources retain compressed bytes; YUYV/synthetic sources retain owned BGR.
     std::deque<BufferedPreview> delayed_preview;
     size_t delayed_bytes = 0;
     auto previous_frame = std::chrono::steady_clock::now();
@@ -901,6 +903,7 @@ void RuntimeController::capture_loop(uint64_t generation) {
             continue;
         }
         const auto frame_captured = std::chrono::steady_clock::now();
+        // Wall time includes V4L2 poll/read and is not a CPU-time measurement.
         const double camera_read_ms = std::chrono::duration<double, std::milli>(frame_captured - iteration_start).count();
         const std::string captured_at = utc_now();
         uint64_t sequence = 0;
@@ -959,6 +962,8 @@ void RuntimeController::capture_loop(uint64_t generation) {
             if (preview_due) {
                 const auto ready_before = frame_captured - std::chrono::milliseconds(settings.video_delay_ms);
                 bool selected = false;
+                // Consume all eligible frames and publish the newest one. This
+                // drops intermediate output instead of replaying a growing backlog.
                 while (!delayed_preview.empty() && delayed_preview.front().captured <= ready_before) {
                     delayed_frame = std::move(delayed_preview.front().frame);
                     preview_time = delayed_preview.front().captured;
@@ -1048,6 +1053,8 @@ void RuntimeController::capture_loop(uint64_t generation) {
                 } else if (!preview_requested && state_.jpeg.capacity() > 0) std::vector<uint8_t>().swap(state_.jpeg);
             }
         }
+        // Wake all MJPEG subscribers only after the shared bytes and sequence
+        // are visible; jpeg now contains the previous buffer after swap().
         if (!settings.analysed_stream() && published_frame) state_.frame_cv.notify_all();
         const auto period = std::chrono::milliseconds(1000 / std::max(1, settings.fps));
         next_frame += period;
@@ -1229,6 +1236,8 @@ void RuntimeController::inference_loop(uint64_t generation) {
             state_.inference_fps = completed_fps;
             state_.processing_ms = processing_ms;
             state_.inference_latency_ms = age_ms;
+            // Dashboard signals use raw YOLO results; confirmation/prediction
+            // affects the displayed continuous boxes only.
             state_.detections = detections;
             ++state_.frames_inferred;
             ++state_.frames_processed;
@@ -1330,6 +1339,8 @@ HttpResponse RuntimeController::handle(const HttpRequest& request) {
         if (request.path == "/cameras") return cameras();
         if (request.path == "/documents/index" || request.path.rfind("/documents/", 0) == 0) return document(request);
         if (request.path.rfind("/static/", 0) == 0) return static_asset(request);
+        if (request.path.rfind("/diagrams/", 0) == 0) return diagram(request);
+        if (request.path == "/verification.html") return verification_view(request);
         if (request.path == "/detection-result.jpg") return detection_result(request);
         if (request.path == "/video_feed") return {501, "application/json; charset=utf-8", "{\"error\":\"El servidor administra la secuencia MJPEG.\"}", {}};
         if (request.path == "/events") return {501, "application/json; charset=utf-8", "{\"error\":\"El servidor administra SSE.\"}", {}};
@@ -2064,7 +2075,8 @@ HttpResponse RuntimeController::document(const HttpRequest& request) const {
         {"verification", "verification_matrix.md"}, {"system", "system_description.md"},
         {"architecture", "architecture.md"}, {"team", "team_contributions.md"},
         {"ai", "ai_usage.md"}, {"history", "history/documentacion-inicial.md"},
-        {"native-runtime", "native_runtime.md"}, {"yolofastestv2", "yolofastestv2.md"}
+        {"native-runtime", "native_runtime.md"}, {"yolofastestv2", "yolofastestv2.md"},
+        {"functions", "functional_catalog.md"}, {"metrics", "dashboard_metrics.md"}
     };
     const std::string key = request.path.substr(std::string("/documents/").size());
     const auto it = files.find(key);
@@ -2074,9 +2086,45 @@ HttpResponse RuntimeController::document(const HttpRequest& request) const {
     return {200, "text/plain; charset=utf-8", body, {"Content-Disposition: inline; filename=\"" + std::filesystem::path(it->second).filename().string() + "\"\r\n"}};
 }
 
+// Diagrams are checked standalone HTML artifacts, not a general file server.
+// Exact names and canonical containment keep query/path/symlink traversal out.
+HttpResponse RuntimeController::diagram(const HttpRequest& request) const {
+    const HttpResponse missing{404, "application/json; charset=utf-8", "{\"error\":\"not found\"}", {}};
+    if (!request.query.empty()) return missing;
+    static const std::set<std::string> allow = {
+        "software.html", "vision.html", "video.html", "optimizations.html",
+        "functional.html", "code-graph.html"
+    };
+    const std::string name = request.path.substr(std::string("/diagrams/").size());
+    if (!allow.count(name)) return missing;
+    std::error_code error;
+    const auto directory = std::filesystem::canonical(std::filesystem::path(root_dir_) / "docs" / "diagrams", error);
+    if (error) return missing;
+    const auto file = std::filesystem::canonical(directory / name, error);
+    if (error || file.parent_path() != directory) return missing;
+    const std::string body = read_text(file.string());
+    if (body.empty()) return missing;
+    return {200, "text/html; charset=utf-8", body, {}};
+}
+
+// One fixed standalone matrix artifact. This never exposes its data directory
+// as a general file server, and canonical containment rejects external symlinks.
+HttpResponse RuntimeController::verification_view(const HttpRequest& request) const {
+    const HttpResponse missing{404, "application/json; charset=utf-8", "{\"error\":\"not found\"}", {}};
+    if (!request.query.empty()) return missing;
+    std::error_code error;
+    const auto directory = std::filesystem::canonical(std::filesystem::path(root_dir_) / "docs" / "verification", error);
+    if (error) return missing;
+    const auto file = std::filesystem::canonical(directory / "index.html", error);
+    if (error || file.parent_path() != directory) return missing;
+    const std::string body = read_text(file.string());
+    if (body.empty()) return missing;
+    return {200, "text/html; charset=utf-8", body, {}};
+}
+
 HttpResponse RuntimeController::static_asset(const HttpRequest& request) const {
     if (!request.query.empty()) return {404, "application/json; charset=utf-8", "{\"error\":\"not found\"}", {}};
-    static const std::set<std::string> allow = {"alerts.js", "dashboard.css", "operation.js", "project.js"};
+    static const std::set<std::string> allow = {"alerts.js", "dashboard.css", "operation.js"};
     const std::string name = request.path.substr(std::string("/static/").size());
     if (!allow.count(name)) return {404, "application/json; charset=utf-8", "{\"error\":\"not found\"}", {}};
     const std::string body = read_text((std::filesystem::path(root_dir_) / "static" / name).string());
@@ -2102,7 +2150,7 @@ HttpResponse RuntimeController::inference_view() const {
 
 HttpResponse RuntimeController::dashboard(bool project) const {
     if (project) {
-        const std::string html = R"HTML(<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Cam · Proyecto</title><link rel="stylesheet" href="/static/dashboard.css"></head><body><a class="skip-link" href="#main">Saltar al contenido</a><header class="app-header"><a class="brand" href="/"><span class="brand-mark">LC</span><span>LINUX CAM<small>Supervisión visual local</small></span></a><nav class="tabs"><a href="/">Cámara</a><a href="/project" aria-current="page">Proyecto</a></nav><span class="header-context">Runtime ncnn en C++</span></header><main id="main"><div class="page-heading"><div><p class="eyebrow">DOCUMENTACIÓN Y ENTREGA</p><h1>Proyecto</h1><p class="muted">Manual, requisitos y evidencias del equipo.</p></div></div><section class="panel operator-guide"><h2>Inicio rápido</h2><ol><li>Abra Cámara y complete la configuración inicial desde el equipo local.</li><li>Elija una cámara USB y use Probar cámara antes de guardar.</li><li>Seleccione el detector y su tamaño desde Configuración: YOLOv8 320 o YOLO-FastestV2 352. Los pesos COCO públicos no detectan pistolas.</li><li>Use Detectar ahora para una captura puntual; el modo continuo analiza cada fotograma.</li><li>Consulte las métricas, alertas e historial en la pestaña Cámara.</li></ol><h2>Documentos del proyecto</h2><ul class="source-list"><li><a href="/documents/manual">Manual de usuario</a></li><li><a href="/documents/requirements">Requisitos</a></li><li><a href="/documents/verification">Matriz de verificación</a></li><li><a href="/documents/system">Descripción del sistema</a></li><li><a href="/documents/architecture">Arquitectura</a></li><li><a href="/documents/team">Roles y aportes</a></li><li><a href="/documents/ai">Uso de IA</a></li><li><a href="/documents/native-runtime">Runtime C++ nativo</a></li><li><a href="/documents/yolofastestv2">YOLO-FastestV2: capacidades y entrenamiento</a></li><li><a href="/documents/history">Historial documental</a></li><li><a href="/documents/index">Índice documental</a></li></ul><p class="muted">Los documentos se sirven como texto de solo lectura mediante una lista fija de rutas.</p></section></main><footer class="app-footer">Linux Cam · Prototipo de supervisión. Las detecciones requieren verificación.</footer></body></html>)HTML";
+        const std::string html = R"HTML(<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Cam · Proyecto</title><link rel="stylesheet" href="/static/dashboard.css"></head><body><a class="skip-link" href="#main">Saltar al contenido</a><header class="app-header"><a class="brand" href="/"><span class="brand-mark">LC</span><span>LINUX CAM<small>Supervisión visual local</small></span></a><nav class="tabs"><a href="/">Cámara</a><a href="/project" aria-current="page">Proyecto</a></nav><span class="header-context">Runtime ncnn en C++</span></header><main id="main"><div class="page-heading"><div><p class="eyebrow">DOCUMENTACIÓN Y ENTREGA</p><h1>Proyecto</h1><p class="muted">Manual, requisitos y evidencias del equipo.</p></div></div><section class="panel operator-guide"><h2>Inicio rápido</h2><ol><li>Abra Cámara y complete la configuración inicial desde el equipo local.</li><li>Elija una cámara USB y use Probar cámara antes de guardar.</li><li>Seleccione el detector y su tamaño desde Configuración: YOLOv8 propio 320×256 por defecto o YOLO-FastestV2 352. Los pesos COCO públicos no detectan pistolas.</li><li>Use Detectar ahora para una captura puntual; el modo continuo analiza el fotograma más reciente al ritmo configurado y mantiene el video con seguimiento temporal.</li><li>Consulte las métricas, alertas e historial en la pestaña Cámara.</li></ol><h2>Diagramas interactivos</h2><ul class="source-list"><li><a href="/diagrams/functional.html">Diagrama funcional</a></li><li><a href="/diagrams/code-graph.html">Grafo del código</a></li><li><a href="/diagrams/software.html">Arquitectura del software</a></li><li><a href="/diagrams/vision.html">Arquitectura de visión</a></li><li><a href="/diagrams/video.html">Flujo de video y seguimiento</a></li><li><a href="/diagrams/optimizations.html">Optimizaciones y límites</a></li></ul><h2>Documentos del proyecto</h2><ul class="source-list"><li><a href="/documents/manual">Manual de usuario</a></li><li><a href="/documents/requirements">Requisitos</a></li><li><a href="/verification.html">Matriz visual de verificación</a></li><li><a href="/documents/verification">Matriz de verificación y registros</a></li><li><a href="/documents/functions">Catálogo de funcionalidades</a></li><li><a href="/documents/metrics">Origen de las métricas del dashboard</a></li><li><a href="/documents/system">Descripción del sistema</a></li><li><a href="/documents/architecture">Arquitectura</a></li><li><a href="/documents/team">Roles y aportes</a></li><li><a href="/documents/ai">Uso de IA</a></li><li><a href="/documents/native-runtime">Runtime C++ nativo</a></li><li><a href="/documents/yolofastestv2">YOLO-FastestV2: capacidades y entrenamiento</a></li><li><a href="/documents/history">Historial documental</a></li><li><a href="/documents/index">Índice documental</a></li></ul><p class="muted">Los documentos se sirven como texto de solo lectura mediante una lista fija de rutas.</p></section></main><footer class="app-footer">Linux Cam · Prototipo de supervisión. Las detecciones requieren verificación.</footer></body></html>)HTML";
         return {200, "text/html; charset=utf-8", html, {}};
     }
     std::string page = read_text((std::filesystem::path(root_dir_) / "templates" / "index.html").string());

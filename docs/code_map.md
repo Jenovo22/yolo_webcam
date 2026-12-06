@@ -1,66 +1,53 @@
 # Mapa de código y guía de lectura
 
-Esta guía describe el árbol de trabajo local revisado el 5 de diciembre de 2026. El runtime nativo de cámara está en desarrollo local y aún no forma parte del commit actual de `main`; por eso, los diagramas enlazados aquí explican el estado de trabajo y no se deben interpretar como una versión ya publicada.
-
-## Por dónde empezar
-
-| Quiero entender… | Empiezo en… | Después sigo por… |
-|---|---|---|
-| Cómo arranca el proceso C++ | `native/daemon/main.cpp` | `native/daemon/runtime.cpp` → `native/daemon/http_server.cpp` |
-| Cómo se abre y lee una USB | `native/daemon/v4l2_camera.cpp` | `RuntimeController::capture_loop` en `native/daemon/runtime.cpp` |
-| Cómo llega el modelo a la inferencia | `native/daemon/detector.cpp` | `RuntimeController::inference_loop` o `manual_job` en `native/daemon/runtime.cpp` |
-| Qué envía el dashboard | `static/operation.js`, `static/alerts.js` | `native/daemon/http_server.cpp` y `RuntimeController::handle` |
-| Cómo funcionan bring-up y factory reset | `native/daemon/runtime.cpp` | `templates/index.html` y [manual de usuario](user_manual.md) |
-| Cómo se compila para host y RISC-V | `native/CMakeLists.txt`, `native/build.sh` | [Runtime C++ nativo](native_runtime.md) |
-| Cómo funciona el pipeline anterior de Python | `app.py` | `pipeline.py`, `manual_pipeline.py`, `inference.py` |
-| Cómo exportar y comparar modelos | `ncnn_tools.py`, `native/compare_models.py` | [NCNN/C906](ncnn_c906.md) y [modelos](../models/README.md) |
-
-## Organización del repositorio
+## Organización
 
 ```text
 yolo_webcam/
-├── native/
-│   ├── daemon/        # Runtime principal de cámara: V4L2, ncnn, HTTP y control
-│   ├── lib/           # Bibliotecas y binarios precompilados por target
-│   ├── CMakeLists.txt # Targets de compilación
-│   ├── build.sh       # Builds de host y targets RISC-V
-│   └── *.py, *.sh     # Comparación, medición, probes y lanzadores
-├── models/            # Exports ncnn y manifests; no mezclar con best.pt
-├── templates/         # HTML del dashboard y la pestaña Proyecto
-├── static/            # JavaScript y CSS compartidos por las interfaces
-├── docs/              # Manuales, requisitos, evidencia y notas de arquitectura
-│   └── history/       # Material histórico separado de instrucciones vigentes
-├── deployment/        # Ejemplos de unidad/servicio del sistema
-├── tests/             # Pruebas existentes de Python, web y frontend
-├── app.py, pipeline.py,
-│   inference.py, ...  # Pipeline Python anterior y herramientas offline
-├── best.pt            # Checkpoint YOLO para exportación / pipeline histórico
-└── .runtime/          # Builds y estado local generados; no es código fuente
+├── native/daemon/       # Runtime C++17 de operación
+├── native/tests/        # Regresiones del runtime y detector
+├── native/CMakeLists.txt# Daemon + puente C offline + tests opcionales
+├── native/build.sh      # Builds reproducibles host/Pi y targets históricos
+├── native/*.py          # Medición, benchmark y comparación A/B
+├── native/yolofastestv2/ # Preparación/exportación del detector alternativo
+├── templates/           # Dashboard/base usados por el renderer nativo
+├── static/              # Video, alertas y estilos de operación
+├── models/              # Exports ncnn con manifest y hashes
+├── best.pt              # Checkpoint de origen: no se carga en el daemon
+├── tools/               # Exportación y validación numérica offline
+├── ncnn_backend.py      # Referencia Python de pre/postproceso y puente ncnn
+├── ncnn_tools.py        # Probes, benchmark/calibración offline
+├── evaluate.py          # Evaluación etiquetada del checkpoint
+├── tests/               # Herramientas offline y regresiones de frontend
+├── deployment/          # Servicio Raspberry Pi 4
+├── docs/                # Manuales, diagramas, evidencia y entregables
+└── .runtime/            # Builds/estado local generado e ignorado
 ```
 
-Los módulos Python de la raíz se mantienen allí porque los scripts y herramientas existentes los importan por sus rutas actuales. El daemon C++/ncnn es la ruta de operación principal documentada para cámara. No iniciar el servidor Python y el daemon a la vez con la misma webcam: ambos intentarían controlar el mismo dispositivo. `templates/` y `static/` son recursos del dashboard y no pertenecen a un solo lenguaje de backend.
+## Recorrido recomendado
 
-## Ciclo de vida del runtime C++
+| Pregunta | Punto de entrada | Continuación |
+|---|---|---|
+| ¿Cómo arranca? | `main.cpp::cmd_serve` | `RuntimeController::initialize`, `HttpServer` |
+| ¿Cómo se captura? | `Camera::open_device`, `Camera::read` | `RuntimeController::capture_loop` |
+| ¿Cómo se selecciona un frame? | `capture_loop` | `latest_frame_` → `inference_loop` |
+| ¿Cómo entra a YOLO? | `Detector::load`, `infer_bgr` | Manifest → letterbox → ncnn → NMS → restauración de coordenadas |
+| ¿Cómo se alinean las cajas? | `BoxTracker::update`, `boxes_at` | Historial con timestamp → frame retrasado |
+| ¿Cómo se analiza a petición? | `RuntimeController::detect` | `start_manual_job`, `manual_job`, `detection_result` |
+| ¿Cómo se configura/restablece? | `RuntimeController::handle` | `configure`, `save_config`, `factory_reset` |
+| ¿Cómo llega a navegador? | `HttpServer::handle_mjpeg`, `handle_sse` | `static/operation.js`, `static/alerts.js` |
+| ¿Cómo se mide? | `status_json`, `instrumentation_json` | `CpuMonitor`, `native/measure_runtime.py` |
+| ¿Cómo se exporta? | `tools/export_rectangular_custom.py` | `tools/best_map_export.py`, `ncnn_backend.py` |
+| ¿Cómo comparar? | `native/benchmark_rpi4.py`, `native/compare_models.py` | Mismo modelo/escenas, etapas y límites de evidencia |
 
-`main.cpp` resuelve el subcomando (`serve`, `capture`, `detect-once`, `benchmark` o `probe`), instala el manejo de señales y construye el controlador/servidor necesarios. `RuntimeController::initialize` carga la configuración persistente. Si `configured` está en falso, el proceso queda en bring-up sin abrir la cámara ni cargar el modelo. Las acciones HTTP del dashboard se validan en el controlador; el servidor transmite MJPEG y SSE y enruta las demás solicitudes.
+## Contratos que deben preservarse al modificar
 
-Al guardar una configuración, el controlador valida modelo y fuente, detiene y une los workers existentes, comprueba la cámara, persiste `config.json` de forma atómica y arranca los workers. Si hay error al configurar, intenta restaurar el estado previo. Factory reset detiene los workers, borra los datos de uso y deja `configured=false`, para volver al bring-up; conserva el modelo y los medios.
+1. V4L2 devuelve frames propios: no mantener punteros a mmap después de reencolarlo.
+2. La inferencia selecciona la ranura más reciente; no crear una cola acumulativa de frames pendientes.
+3. Las cajas pertenecen al timestamp de origen; nunca aplicar una detección futura a un frame anterior.
+4. El preview limpio, el stream analizado y la captura manual tienen propietarios/rutas distintos.
+5. Cambiar preset necesita manifest, dimensiones, preprocesado y mapping de clases compatibles.
+6. Reconfigurar/reset requiere detener workers y descartar trabajos de generación anterior.
+7. Las alertas siguen detecciones reales de YOLO; una estimación `TRACK` no es evidencia adicional.
 
-## Camino de un fotograma
-
-1. `Camera::read` obtiene una copia propia de un buffer V4L2 antes de reencolarlo. Para MJPEG conserva los bytes comprimidos; YUYV se convierte a BGR. La fuente sintética también produce BGR.
-2. `capture_loop` publica una sola ranura con el último fotograma y aumenta su secuencia. Si el dashboard pidió preview, reenvía el JPEG MJPEG de la cámara; si la fuente es BGR, lo codifica a JPEG solo cuando hay clientes de preview. Sin clientes, omite la codificación del preview.
-3. En modo continuo, `inference_loop` espera la secuencia más reciente, con una ranura de capacidad uno. Mientras la inferencia trabaja, las capturas nuevas reemplazan la pendiente; no se forma una cola atrasada. MJPEG se decodifica a BGR una vez que se selecciona el fotograma para analizar.
-4. `Detector::infer_bgr` prepara el tensor de entrada y llama a ncnn. El runtime publica detecciones/eventos y sus métricas. En modo manual, el botón toma una copia de la captura más reciente y el worker la decodifica y analiza sin bloquear la petición HTTP.
-
-Esta separación protege la fluidez del preview del coste de inferencia. No garantiza una tasa de detección ni precisión concreta: ambas dependen del equipo, cámara, modelo y configuración.
-
-## Diagrama y documentos relacionados
-
-- [Arquitectura de componentes](../.archify/architecture-yolo-webcam-20261205-112813/yolo-webcam-architecture.html)
-- [Ciclo de bring-up, operación y factory reset](../.archify/architecture-yolo-webcam-20261205-112813/yolo-webcam-lifecycle.html)
-- [Arquitectura detallada en texto](architecture.md)
-- [Runtime y comandos](native_runtime.md)
-- [Manual de usuario](user_manual.md)
-
-Los HTML son diagramas interactivos autocontenidos generados desde el árbol de trabajo local. Sus fuentes C++ todavía no están fijadas a una revisión de Git; las rutas de código indicadas en esta página son la guía para cotejarlos con el checkout local. El recorrido detallado de MJPEG/BGR, preview, captura manual e inferencia se explica en “Camino de un fotograma”. No se publica un tercer diagrama de flujo porque las dos composiciones automáticas evaluadas conservaron cruces entre rutas.
+[Diagramas interactivos](diagrams/README.md) · [Arquitectura](architecture.md) · [Runtime](native_runtime.md) · [Registro de limpieza](repository_cleanup.md)

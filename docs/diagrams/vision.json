@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arquitectura de visión · pesos propios",
+    "output": "docs/diagrams/vision.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Jenovo22/yolo_webcam",
+      "revision": "caed00c9da5d1d945d90e32a808d0de61dcff25d",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "pixels",
+      "type": "backend",
+      "label": "Píxeles de cámara",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/v4l2_camera.cpp",
+          "line": 460,
+          "end_line": 498
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "prep",
+      "type": "backend",
+      "label": "Preprocesamiento",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        60
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/detector.cpp",
+          "line": 572,
+          "end_line": 602
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "network",
+      "type": "backend",
+      "label": "Red YOLOv8 / ncnn",
+      "sublabel": "native/daemon/",
+      "pos": [
+        680,
+        60
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/detector.cpp",
+          "line": 604,
+          "end_line": 630
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "weights",
+      "type": "database",
+      "label": "Modelo exportado",
+      "sublabel": "models/",
+      "pos": [
+        680,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/detector.cpp",
+          "line": 511,
+          "end_line": 547
+        }
+      ],
+      "tag": "models/"
+    },
+    {
+      "id": "filter",
+      "type": "backend",
+      "label": "Filtrado de cajas",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/detector.cpp",
+          "line": 632,
+          "end_line": 700
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "output",
+      "type": "backend",
+      "label": "Resultado original",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/detector.cpp",
+          "line": 666,
+          "end_line": 700
+        }
+      ],
+      "tag": "native/daemon/"
+    }
+  ],
+  "connections": [
+    {
+      "id": "pixels-prep",
+      "from": "pixels",
+      "to": "prep",
+      "label": "BGR"
+    },
+    {
+      "id": "prep-network",
+      "from": "prep",
+      "to": "network",
+      "label": "tensor"
+    },
+    {
+      "id": "weights-network",
+      "from": "weights",
+      "to": "network",
+      "label": "cargar"
+    },
+    {
+      "id": "network-filter",
+      "from": "network",
+      "to": "filter",
+      "label": "6 × 1680"
+    },
+    {
+      "id": "filter-output",
+      "from": "filter",
+      "to": "output",
+      "label": "cajas"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Geometría coherente",
+      "items": [
+        "Letterbox conserva la proporción y usa relleno 114.",
+        "Las cajas vuelven a coordenadas de la imagen original."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Pesos personalizados",
+      "items": [
+        "El daemon carga param/bin; best.pt sirve de origen offline.",
+        "knife y pistol conservan su identidad de clase."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Límites de precisión",
+      "items": [
+        "El perfil actual es FP32; no afirma cuantización INT8.",
+        "FastestV2 COCO es otro modelo y no incluye pistol."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Píxeles de cámara · pixels",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Decodifica MJPEG y completa DHT si falta.",
+        "Entradas: JPEG UVC o píxeles YUYV/sintéticos.",
+        "Salidas: BGR propio validado y dimensiones."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Preprocesamiento · prep",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Conserva aspecto y normaliza RGB.",
+        "Entradas: BGR fuente, tamaño del manifest.",
+        "Salidas: Tensor RGB con letterbox 114 y escala 1/255."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Red YOLOv8 / ncnn · network",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Ejecuta la red propia en ncnn CPU.",
+        "Entradas: Tensor 1×3×256×320 y pesos cargados.",
+        "Salidas: Head decodificado 6×1680: cajas y dos scores."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Modelo exportado · weights",
+      "items": [
+        "Carpeta: models/",
+        "Función: Define parámetros y contrato del modelo.",
+        "Entradas: Exportación offline desde best.pt.",
+        "Salidas: Manifest, param/bin, clases, dimensiones y hashes."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Filtrado de cajas · filter",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Filtra confianza, NMS y restaura geometría.",
+        "Entradas: Head, umbral y escala/padding del letterbox.",
+        "Salidas: Cajas válidas en coordenadas de captura."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Resultado original · output",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Entrega evidencia original del detector.",
+        "Entradas: Cajas supervivientes y mapping knife/pistol.",
+        "Salidas: Detecciones para estado, alertas y tracker."
+      ]
+    }
+  ]
+}

@@ -1,37 +1,34 @@
 # Documentación de Linux Cam
 
-Para operar el prototipo, comenzar por el [manual de usuario](user_manual.md#inicio-rápido-persona-operadora). Desde la aplicación, la pestaña Proyecto muestra la misma guía antes del seguimiento CTX; Cámara contiene los controles.
+La ruta vigente es **cámara USB → V4L2 → ncnn/C++ → tracking/video HTTP → navegador**, con Raspberry Pi 4 como destino actual. El servidor Flask anterior se retiró; Python se utiliza para exportar y evaluar en PC.
 
-| Documento | Uso |
+## Lectura recomendada
+
+| Necesidad | Documento |
 |---|---|
-| [Manual de usuario y desarrollo](user_manual.md) | Inicio rápido, selección/prueba de fuente, audio, errores, bring-up/reset, servicio, diagnóstico y evaluación |
-| [Runtime C++ nativo](native_runtime.md) | Compilar/ejecutar el daemon, contrato operativo, modelo ncnn y límites de plataforma |
-| [Raspberry Pi 4: pesos personalizados y rendimiento](rpi4_custom_performance.md) | Perfiles propios 320×320, 320×256 y 160, pools ncnn, benchmark por etapas y límites de FPS |
-| [Migración Raspberry Pi 4](rpi4_migration.md) | Build ARM64, controles del stream y registros de la placa |
-| [YOLO-FastestV2 y flujo offline](yolofastestv2.md) | Detector alternativo ligero, cobertura pública knife sin pistol, preparación de datos/pesos, exportación y empaquetado |
-| [Optimización para Lichee RV Dock D1](lichee_optimization.md) | Perfil CPU optativo, benchmark, comprobación INT8 y límites de hardware |
-| [Detección manual de capturas](manual_detection.md) | Vista previa limpia, botón de análisis, tiempos y resultado separado; perfil manual para la Lichee |
-| [Descripción del sistema](system_description.md) | Propósito, funcionamiento y límites conocidos |
-| [Arquitectura](architecture.md) | Módulos, flujo de vídeo/eventos y responsabilidades |
-| [Mapa de código](code_map.md) | Entradas, carpetas, módulos, comandos y recorridos principales |
-| [Revisión de código y optimización](code_review.md) | Hallazgos, cambios aplicados, riesgos y siguientes mejoras |
-| [Requisitos](requirements.md) | Criterios de aceptación de la implementación |
-| [Matriz de verificación](verification_matrix.md) | Pruebas, herramientas, resultados y escenarios pendientes |
-| [Guion del video explicativo](video_script.md) | Storyboard y narración listos para grabar; evidencia física pendiente |
-| [Integrantes y aportes](team_contributions.md) | Responsabilidades confirmadas, verificación por área y asignaciones cruzadas |
-| [Uso de IA](ai_usage.md) | Declaración, resumen no literal de conversaciones y verificación de resultados; exportaciones completas pendientes |
-| [Backend nativo C906 y cuantización](ncnn_c906.md) | ncnn opcional, compilación cruzada, paridad, captura y calibración INT8 real |
-| [Historia documental](history/README.md) | Antecedentes preservados, separados del estado vigente |
-| [Bitácoras históricas](history/task-logs/) | Registros de tareas previas, conservados para trazabilidad |
+| Operar, probar la USB y recuperar la configuración | [Manual de usuario](user_manual.md) |
+| Entender componentes, concurrencia y responsabilidades | [Arquitectura](architecture.md) |
+| Explorar diagramas interactivos de software, visión, video y optimización | [Diagramas](diagrams/README.md) |
+| Encontrar funciones, archivos y puntos de extensión | [Mapa de código](code_map.md) |
+| Consultar entradas, salidas y referencias de cada función | [Catálogo funcional](functional_catalog.md) |
+| Explicar de dónde salen las cifras del dashboard | [Origen de métricas](dashboard_metrics.md) |
+| Presentar las pruebas, evidencia y pendientes con filtros | [Matriz visual](verification/index.html) |
+| Seguir decisiones y modos de operación | [Diagrama funcional](diagrams/functional.html) |
+| Explorar relaciones entre archivos y módulos | [Grafo del código](diagrams/code-graph.html) |
+| Compilar, ejecutar y consultar el contrato HTTP | [Runtime C++](native_runtime.md) |
+| Instalar en la placa actual | [Raspberry Pi 4](rpi4_migration.md) |
+| Comprender perfiles propios y mediciones | [Rendimiento de pesos personalizados](rpi4_custom_performance.md) |
+| Comprender la exportación desde best.pt | [Exportación ncnn](exportacion-best-map-ncnn.md) |
+| Comparar el detector público alternativo | [YOLO-FastestV2](yolofastestv2.md) |
+| Revisar qué se retiró y qué dependencias siguen activas | [Limpieza del repositorio](repository_cleanup.md) |
+| Conocer propósito y límites | [Descripción del sistema](system_description.md) |
 
-El catálogo de la interfaz Python anterior contiene **17 entradas CTX**. El Proyecto del daemon C++ ofrece el inicio rápido y enlaces documentales; el detalle de requisitos sigue en [requirements.md](requirements.md). CTX-17 conserva el antecedente de comunicación SBC–microcontrolador con estado **No aplica — excepción autorizada por el docente**; no es un pendiente. Desarrollo inicial en PC Linux y adaptación/comprobaciones en caliente PC/Lichee son confirmados por el equipo. La plataforma objetivo informada es Lichee RV Dock con Ubuntu 24.04.5 Server; las pruebas de ciclo de vida y la evaluación etiquetada del modelo siguen pendientes. La carcasa fue diseñada y materializada por Sebastián Torres; fotos pendientes y Sergio Gil propuesto para verificación, sin inspección declarada. El [guion de video](video_script.md) está preparado; la grabación y publicación siguen pendientes.
+## Entrega académica y evidencia
 
-Las rutas fijas `/documents/index`, `/documents/manual`, `/documents/native-runtime`, `/documents/requirements`, `/documents/verification`, `/documents/system`, `/documents/architecture`, `/documents/team`, `/documents/ai` y `/documents/history` sirven únicamente estos archivos Markdown como texto. La lista es cerrada: no se aceptan rutas o consultas para leer otros archivos. Heredan la autenticación de la aplicación. Los enlaces Markdown relativos se resuelven al leer los archivos en el repositorio; en el dashboard utilice los enlaces de Proyecto.
+- [Requisitos](requirements.md) y [matriz de verificación](verification_matrix.md).
+- [Roles y aportes](team_contributions.md), [uso de IA](ai_usage.md) y [guion del video](video_script.md).
+- [Revisión de código](code_review.md), [historia documental](history/README.md) y [registros originales](history/task-logs/).
 
-## Organización
+Los registros históricos conservan nombres de módulos eliminados y mediciones de Python/Lichee: son antecedentes, no comandos vigentes ni validación del runtime Pi 4. Los resultados físicos y la precisión etiquetada deben documentarse por plataforma, duración y escena. La excepción SBC–microcontrolador permanece documentada; no se implementa un subsistema nuevo.
 
-El daemon C++/ncnn y su servidor HTTP están en `native/daemon/`; sus páginas y recursos siguen en `templates/` y `static/`. Los módulos Python permanecen en la raíz para conservar las herramientas offline y el pipeline anterior. `tests/` contiene pruebas; `deployment/` guarda ejemplos de despliegue; `docs/` agrupa documentación. El modelo y el estado local no se trasladan como parte de esta organización.
-
-Los diagramas interactivos de arquitectura y ciclo de vida se guardan en `.archify/`; el mapa textual incluye además el recorrido del fotograma y enlaza los diagramas desde [code_map.md](code_map.md). Los documentos de `history/task-logs/` registran procesos pasados y no gobiernan el trabajo actual.
-
-La interfaz Python anterior conserva en `project_catalog.py` el catálogo histórico y una guía de referencia cuyos pasos coinciden con el manual vigente del runtime nativo. Al editar esa guía, actualizar también su sección Markdown: las pruebas comprueban que no diverjan. El daemon C++ sirve su propio dashboard y enlaza los documentos vigentes. El equipo confirma desarrollo inicial en PC Linux y comprobaciones en caliente posteriores en Lichee; faltan resultados detallados por escenario y mediciones sostenidas de la Lichee RV Dock. Los registros de pruebas son evidencia técnica; no implican precisión de detección acreditada.
+El dashboard sirve un conjunto cerrado de Markdown por `/documents/*`; `/documents/manual` ofrece el manual y `/documents/index` este índice. Los enlaces relativos se consultan en el repositorio. Los HTML interactivos se abren desde su índice local o desde Proyecto: `/diagrams/*` sirve los seis diagramas permitidos y `/verification.html` la matriz visual. `/documents/functions` y `/documents/metrics` exponen los catálogos como texto. Estas rutas de lectura no ejecutan inferencia.

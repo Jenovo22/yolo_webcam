@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Grafo del código · módulos y llamadas",
+    "output": "docs/diagrams/code-graph.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Jenovo22/yolo_webcam",
+      "revision": "caed00c9da5d1d945d90e32a808d0de61dcff25d",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "entry",
+      "type": "backend",
+      "label": "main.cpp",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/main.cpp",
+          "line": 510,
+          "end_line": 581
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "server",
+      "type": "backend",
+      "label": "http_server.cpp",
+      "sublabel": "native/daemon/",
+      "pos": [
+        665,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/http_server.cpp",
+          "line": 249,
+          "end_line": 308
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "operation.js / alerts.js",
+      "sublabel": "static/ + templates/",
+      "pos": [
+        980,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "static/operation.js",
+          "line": 50,
+          "end_line": 105
+        }
+      ],
+      "tag": "static/ + templates/"
+    },
+    {
+      "id": "runtime",
+      "type": "backend",
+      "label": "runtime.cpp / .hpp",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 706,
+          "end_line": 780
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "camera",
+      "type": "backend",
+      "label": "v4l2_camera.cpp",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        480
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/v4l2_camera.cpp",
+          "line": 406,
+          "end_line": 498
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "detector",
+      "type": "backend",
+      "label": "detector.cpp",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        480
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/detector.cpp",
+          "line": 511,
+          "end_line": 630
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "tracker",
+      "type": "backend",
+      "label": "tracker.cpp",
+      "sublabel": "native/daemon/",
+      "pos": [
+        665,
+        480
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/tracker.cpp",
+          "line": 18,
+          "end_line": 76
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "cpu",
+      "type": "backend",
+      "label": "cpu_monitor.cpp",
+      "sublabel": "native/daemon/",
+      "pos": [
+        980,
+        480
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/cpu_monitor.cpp",
+          "line": 104,
+          "end_line": 175
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "config",
+      "type": "database",
+      "label": "config.json",
+      "sublabel": ".runtime/ (generada)",
+      "pos": [
+        40,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 489,
+          "end_line": 645
+        }
+      ],
+      "tag": ".runtime/ (generada)"
+    },
+    {
+      "id": "weights",
+      "type": "database",
+      "label": "manifest / param / bin",
+      "sublabel": "models/",
+      "pos": [
+        360,
+        700
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/detector.cpp",
+          "line": 511,
+          "end_line": 547
+        }
+      ],
+      "tag": "models/"
+    }
+  ],
+  "connections": [
+    {
+      "id": "entry-server",
+      "from": "entry",
+      "to": "server",
+      "label": "crea"
+    },
+    {
+      "id": "entry-runtime",
+      "from": "entry",
+      "to": "runtime",
+      "label": "crea"
+    },
+    {
+      "id": "server-ui",
+      "from": "server",
+      "to": "ui",
+      "label": "HTTP / SSE"
+    },
+    {
+      "id": "runtime-camera",
+      "from": "runtime",
+      "to": "camera",
+      "label": "open / read"
+    },
+    {
+      "id": "runtime-detector",
+      "from": "runtime",
+      "to": "detector",
+      "label": "load / infer"
+    },
+    {
+      "id": "runtime-tracker",
+      "from": "runtime",
+      "to": "tracker",
+      "label": "update / boxes_at"
+    },
+    {
+      "id": "runtime-cpu",
+      "from": "runtime",
+      "to": "cpu",
+      "label": "snapshot_json"
+    },
+    {
+      "id": "runtime-config",
+      "from": "runtime",
+      "to": "config",
+      "label": "leer / guardar"
+    },
+    {
+      "id": "weights-detector",
+      "from": "weights",
+      "to": "detector",
+      "label": "cargar"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cómo leer este grafo",
+      "items": [
+        "Las flechas del runtime son llamadas entre clases.",
+        "HTTP/SSE es transporte hacia el navegador, no un include."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Dependencias de compilación",
+      "items": [
+        "runtime.hpp incluye detector, tracker, cpu_monitor y cámara.",
+        "CMake enlaza ncnn y Threads; OpenMP en Pi 4."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "main.cpp · entry",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Crear controlador y servidor; resolver CLI.",
+        "Entradas: Argumentos, rutas, señales del proceso.",
+        "Salidas: Runtime y HttpServer en un proceso."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "http_server.cpp · server",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Despachar solicitudes autorizadas y streams.",
+        "Entradas: Peticiones HTTP y SharedState.",
+        "Salidas: JSON/HTML, multipart MJPEG y eventos SSE."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "operation.js / alerts.js · ui",
+      "items": [
+        "Carpeta: static/ + templates/",
+        "Función: Consultar estado y presentar controles/avisos.",
+        "Entradas: /status, JPEG, SSE y acciones del usuario.",
+        "Salidas: DOM, sonido y POST local con token."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "runtime.cpp / .hpp · runtime",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Coordinar workers y producir telemetría.",
+        "Entradas: Config, cámara, /proc/self/stat, self/status, meminfo y net/dev.",
+        "Salidas: Frames/resultados y /status; red total de interfaces, no exclusiva del proceso."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "v4l2_camera.cpp · camera",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Poseer V4L2 y validar/decode frames.",
+        "Entradas: /dev/video*, MJPEG/YUYV y parámetros.",
+        "Salidas: CapturedFrame propio BGR/JPEG o error."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "detector.cpp · detector",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Cargar manifest y ejecutar ncnn.",
+        "Entradas: Píxeles, param/bin, umbral e hilos.",
+        "Salidas: Detections y diagnóstico por etapas."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "tracker.cpp · tracker",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Asociar cajas y consultar su historia.",
+        "Entradas: Detections, secuencia y timestamp origen.",
+        "Salidas: Cajas confirmadas/predichas para display."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "cpu_monitor.cpp · cpu",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Calcular deltas de CPU Linux.",
+        "Entradas: /proc/stat por CPU; /proc/self/task/*/stat por TID.",
+        "Salidas: cpu_detail.cores y threads en /status; last_cpu solo descriptivo."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "config.json · config",
+      "items": [
+        "Carpeta: .runtime/ (generada)",
+        "Función: Persistir configuración atómicamente",
+        "Entradas: Lectura/escritura por RuntimeController.",
+        "Salidas: Ajustes cargados y marca configured."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "manifest / param / bin · weights",
+      "items": [
+        "Carpeta: models/",
+        "Función: Aportar contrato y pesos al detector",
+        "Entradas: Exportación offline desde checkpoint.",
+        "Salidas: Dimensiones/clases/hash y tensores entrenados."
+      ]
+    }
+  ]
+}

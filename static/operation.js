@@ -28,9 +28,9 @@ function showManual(data){
   const manual=data.settings&&data.settings.detection_mode==='manual', job=data.manual||{};
   el('manual-panel').hidden=!manual;
   el('video-mode-label').textContent=data.stream?.kind==='inference'?'SOLO FOTOGRAMAS ANALIZADOS':manual?'VISTA PREVIA · SIN ANÁLISIS':(data.settings?.draw_boxes?'VIDEO CONTINUO · SEGUIMIENTO':'VIDEO CONTINUO · CAJAS OCULTAS');
-  el('fps-label').textContent=manual?'FPS vista previa':'FPS de cámara y vista previa';
-  el('processing-label').textContent=manual?'Análisis de captura':'Inferencia';
-  el('latency-label').textContent=manual?'Total de la solicitud':'Captura + JPEG';
+  el('fps-label').textContent='FPS vista publicada';
+  el('processing-label').textContent=manual?'Análisis de captura':'Procesamiento del análisis';
+  el('latency-label').textContent=manual?'Total de la solicitud':'Ciclo de captura y salida';
   el('frames-label').textContent=manual?'Fotogramas de vista previa':'Inferencias completadas';
   el('detections-heading').textContent=manual?'Última captura analizada':'Último resultado de inferencia';
   el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'YOLO confirma detecciones; TRACK estima cajas entre inferencias y puede desviarse. Ocultar cajas no desactiva alertas. Confianza no equivale a precisión validada.';

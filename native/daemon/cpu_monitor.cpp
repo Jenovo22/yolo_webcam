@@ -19,6 +19,8 @@ namespace {
 struct CpuTicks { std::string name; uint64_t idle = 0, total = 0, iowait = 0; };
 struct ThreadTicks { int tid = 0, last_cpu = -1; std::string name; uint64_t ticks = 0; };
 
+// cpuN rows describe the whole system, including other processes. iowait is
+// reported separately and excluded from busy time along with idle.
 std::vector<CpuTicks> read_system(const std::string& root) {
     std::ifstream input(root + "/stat");
     std::vector<CpuTicks> cpus;
@@ -69,6 +71,8 @@ bool parse_thread(const std::string& path, int tid, ThreadTicks& out) {
     return true;
 }
 
+// Threads may exit while /proc is read; skip those entries and treat new TIDs
+// as unmeasured until a later sample provides a delta.
 std::map<int, ThreadTicks> read_threads(const std::string& root) {
     std::map<int, ThreadTicks> threads;
     DIR* dir = ::opendir((root + "/self/task").c_str());

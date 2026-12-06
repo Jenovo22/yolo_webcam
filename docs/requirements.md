@@ -1,6 +1,42 @@
+> Alcance vigente: cámara USB en Raspberry Pi 4/PC con daemon C++/ncnn; fuente archivo de video no soportada. Las menciones Python/Lichee que siguen registran antecedentes académicos, no el runtime actual. Véase [descripción vigente](system_description.md).
+
 # Requisitos de esta implementación
 
-Alcance: desarrollo inicial en PC Linux, posteriormente adaptado y comprobado en caliente en plataforma Lichee según confirmación del equipo; fuente USB/archivo local, modelo `knife`/`pistol` y seguimiento web. La plataforma objetivo se identifica como **Lichee RV Dock** con **Ubuntu 24.04.5 Server**, según el usuario; una salida previa de `doctor.py` mostró `riscv64` y `Linux-7.0.0-31-generic-riscv64-with-glibc2.39`. Estos datos describen la plataforma reportada y no acreditan pruebas de ciclo de vida ni precisión en la placa. No constan revisión exacta, RAM total ni condiciones térmicas/electricidad. «Implementado» significa presente en código; ver [matriz de evidencia](verification_matrix.md) para distinguir registros, confirmaciones y límites.
+Alcance vigente: cámara USB V4L2 en Raspberry Pi 4 ARM64 y PC Linux, pesos propios knife/pistol en ncnn y seguimiento web mediante daemon C++17. El servicio no admite archivos de video ni carga directa de checkpoints `.pt`. Lichee RV Dock y el runtime Python son antecedentes de desarrollo. «Implementado» significa presente en código; la [matriz](verification_matrix.md) distingue pruebas host, registros físicos y pendientes.
+
+## Correspondencia con el enunciado académico
+
+La [matriz visual](verification/index.html) identifica `ACA-01…08` para equipo, comunicación MCU, sensado, bring-up, reset, interfaz, carcasa e instrumentación; `ENT-01…05` para descripción/requisitos, repositorio, aportes, declaración IA y video. `FUN-01…14` relacionan funcionalidades concretas con pruebas y límites. La existencia de código o un test host no acredita por sí sola un requisito físico.
+
+| Exigencia original | Estado sustentado ahora | Evidencia para cerrar |
+|---|---|---|
+| Equipo ≤4 | Tres integrantes documentados | Confirmación/reporte final del equipo |
+| SBC–microcontrolador | Excepción reportada en documentos históricos; sin soporte docente adjunto | Adjuntar excepción o implementar comunicación si no es aceptada |
+| Sensado/actuación física | Cámara USB implementada; operación previa reportada | Registrar captura física y confirmar aceptación del sensado visual |
+| Bring-up + manual | Manual y estado inicial probados parcialmente host | Ensayo real con usuario no experto y reinicio |
+| Factory reset | Ruta/capacidades probadas host | Reset→bring-up completo y persistencia en Pi |
+| Interfaz local o LEDs+web | Dashboard web implementado; no hay LED/interfaz local física añadida | Confirmar alternativa aceptada por docente y demostrarla |
+| Carcasa | Materialización reportada por equipo | Fotos e inspección del prototipo |
+| Instrumentación soft y red | Código/telemetría implementados, CPU con prueba host | Contrastar métricas y registrar uso sostenido Pi |
+| Matriz con implementador/verificador/herramientas | Matriz visual explica responsabilidades y ejecutor automático | Completar persona efectiva y resultado de cada ensayo físico |
+| IA con chats y verificación | Declaración y pruebas disponibles | Exportaciones completas reales de chats |
+| Video | Guion disponible | Grabación y enlace del sistema actual |
+
+El antecedente CTX-17 no se usa como evidencia de autorización docente independiente. Tampoco se interpreta la exclusión inicial de micros de esta tarea documental como aprobación académica del requisito.
+
+## Criterios operativos vigentes
+
+| Área | Aceptación actual | Evidencia y pendiente |
+|---|---|---|
+| Fuente/modelo | USB, manifest/clases/hashes y dimensiones coherentes | CTest host y herramientas offline; cámara física por plataforma requiere registro |
+| Bring-up/reset | Guardado atómico, workers autónomos, retorno a needs_setup conservando pesos | Pruebas de contrato nativo; reboot/power-cycle físico pendiente |
+| Video/tracking | Cadencias separadas, memoria acotada, cajas asociadas al timestamp de captura | Regresión host; calidad visual y estabilidad sostenida Pi pendientes |
+| Instrumentación | FPS, espera V4L2, JPEG, CPU total/núcleo/hilo y RSS con alcance explícito | CTest y contrato JSON; comparación sostenida en placa pendiente |
+| Detección | Dos clases propias sin inventar cajas ni clases del preset público | Paridad de exportación; precisión/recall requieren escenas etiquetadas |
+
+## Matriz académica histórica
+
+Las filas siguientes preservan IDs y resultados originales del pipeline anterior. Archivo de video, worker único, comandos Python y escenarios Lichee que aparecen aquí no describen funciones vigentes ni amplían el alcance del daemon actual.
 
 | ID | Requisito | Criterio de aceptación | Estado |
 |---|---|---|---|

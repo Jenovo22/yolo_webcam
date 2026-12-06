@@ -203,36 +203,8 @@ def probe_report(directory, library, timeout=120):
 
 
 def probe(directory, library, timeout=120):
-    """Raise an actionable error for Flask; a failed native child never enables it."""
+    """Raise an actionable error when the isolated native probe fails."""
     report = probe_report(directory, library, timeout)
     if not report["ok"]:
         raise RuntimeError("Prueba NCNN falló: " + json.dumps(report, ensure_ascii=False))
     return report
-
-
-class NativeDetector:
-    def __init__(self, settings, annotator):
-        self.settings, self.annotator = settings, annotator
-        self.runtime = None
-
-    def initialize(self):
-        directory = os.environ.get("NCNN_MODEL_DIR", "")
-        library = os.environ.get("NCNN_LIBRARY", "")
-        if not directory or not library:
-            raise ValueError("Backend ncnn requiere NCNN_MODEL_DIR y NCNN_LIBRARY locales.")
-        directory, manifest = load_manifest(directory)
-        if self.settings.image_size != manifest["input_size"]:
-            raise ValueError("image_size guardado debe coincidir con input_size del manifest NCNN.")
-        probe(directory, library)
-        self.runtime = NativeRuntime(directory, library, self.settings.inference_threads or 1)
-        w, h = manifest_dimensions(manifest)
-        self.description = {"name": "ncnn", "target": self.runtime.lib.lc_ncnn_target().decode(),
-                            "precision": manifest["precision"], "input_size": manifest["input_size"],
-                            "input_width": w, "input_height": h}
-
-    def predict(self, frame):
-        if self.runtime is None:
-            raise RuntimeError("NCNN no inicializado.")
-        tensor, transform = preprocess(frame, (self.runtime.width, self.runtime.height))
-        detections = postprocess(self.runtime.infer(tensor), transform, self.settings.confidence)
-        return self.annotator(frame, detections), detections

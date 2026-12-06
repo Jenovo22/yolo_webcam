@@ -14,6 +14,8 @@ public:
     using Clock = std::chrono::steady_clock;
 
     explicit CpuMonitor(std::string proc_root = "/proc");
+    // Advances the baseline on each call. First/new/reset counters yield null.
+    // Caller serializes access; runtime uses instrumentation_mutex_.
     std::string snapshot_json();
 
 private:

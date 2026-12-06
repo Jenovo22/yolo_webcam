@@ -1,5 +1,15 @@
 # Uso de inteligencia artificial
 
+## Estado vigente tras limpieza (2026-12-06)
+
+El runtime operativo es C++/ncnn en Raspberry Pi 4/PC. Se retiraron Flask, sus módulos exclusivos y las pruebas del servidor histórico. Las herramientas offline que permanecen pasan **32/32 tests Python** y la política de audio **15 aserciones Node**; la suite nativa actual cuenta con **6 tests CTest** (resultado host del cambio documentado, sin cámara física). No confundir los conteos históricos de abajo con cobertura actual. Véase [registro de limpieza](repository_cleanup.md), [arquitectura](architecture.md) y [diagramas](diagrams/README.md).
+
+La asistencia Codex de esta actualización revisó imports y rutas CMake/HTTP, retiró código duplicado, reorganizó documentación y contrastó funcionamiento con fuentes. Las verificaciones automáticas no son revisión humana ni pruebas Pi 4. No se produjeron transcripciones completas ficticias ni se atribuyeron ejecuciones a integrantes sin evidencia. Precisión etiquetada, rendimiento sostenido, video y exportaciones completas de chats siguen pendientes.
+
+## Registros históricos preservados
+
+Las instrucciones y nombres de archivo que siguen documentan versiones anteriores; algunos ya se retiraron y no deben ejecutarse como guía actual.
+
 Esta declaración distingue los registros disponibles, la confirmación del equipo y las verificaciones técnicas. La revisión humana por cada integrante de su propia área está confirmada por el equipo; no equivale a una aprobación cruzada ni atribuye correcciones individuales.
 
 | Herramienta/modelo | Propósito conocido | Base de la afirmación | Verificación y límite |

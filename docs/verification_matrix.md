@@ -1,5 +1,45 @@
 # Matriz de verificación y resultados
 
+## Matriz visual vigente
+
+Abra la [matriz interactiva](verification/index.html): 27 escenarios filtrables por requisito, estado y tipo. Cada fila muestra entrada/acción, resultado esperado/observado, herramienta, fuente, responsabilidad de implementación y verificación, fecha, plataforma y evidencia pendiente. Permite expandir, imprimir como PDF y descargar la [evidencia JSON](verification/data.json). El [generador y alcance](verification/README.md) explican mantenimiento.
+
+**Ejecución host de esta actualización:** compilación nativa correcta; CTest **6/6**, Python **32/32**, Node **15/15 aserciones**. CTest agrupa varios escenarios en cada ejecutable: seis tests no significan seis requisitos completos. No hubo cámara física ni sesión remota Pi. La ejecución corresponde a Codex y no constituye verificación humana por integrante.
+
+### Cobertura y criterios de cierre
+
+| Área | Evidencia vigente | Límite que sigue abierto |
+|---|---|---|
+| Modelo/decodificación/geométrica | CTest `mjpeg_dht`, `yolofastestv2`, `detector_reuse`; Python offline | No son accuracy/recall con objetos etiquetados |
+| Configuración, reset y video | CTest `inference_only`, fixtures y fuente sintética | Bring-up no experto, reset→bring-up, USB y reboot físicos Pi pendientes |
+| Tracking/CPU | CTest `tracker`, `cpu_monitor` | No validan optical flow, reducción estadística de errores ni exactitud numérica completa de todas las métricas |
+| Audio | 15 aserciones Node de política | No miden altavoz, latencia audible ni autoplay físico |
+| Manual/diagramas/roles | Documentos disponibles | Revisión humana y ejecución individual/cross-review pendientes |
+| Carcasa | Construcción reportada por equipo | Fotos, inspección y aprobación de montaje pendientes |
+| IA/video/repositorio | Declaración, guion y fuentes locales | Chats completos, grabación/enlace y publicación de revisión actual pendientes |
+
+**Requisito SBC–microcontrolador:** la matriz histórica registra una excepción docente reportada, pero no se adjunta aquí aprobación docente verificable. Se marca como *excepción reportada*, no como implementación ni exención probada. Confirme también la aceptación académica del sensado visual y de la alternativa web sin LEDs.
+
+### Lista concreta de entrega pendiente
+
+1. Registrar pruebas físicas Pi con fuente/modelo/confianza/tamaño/hilos, fecha, procedimiento, resultado y responsable/verificador humano; incluir desconexión USB, reboot, bring-up y reset.
+2. Adjuntar respaldo de excepción MCU y confirmación del criterio de interfaz/sensado del enunciado original.
+3. Incorporar fotos/inspección de carcasa y completar reporte de actividades y revisiones cruzadas.
+4. Adjuntar chats reales completos de IA y el video del funcionamiento actual; publicar SHA/rama de la revisión demostrada.
+5. Si se afirma calidad del detector, ejecutar evaluación etiquetada independiente y medir falsos positivos/negativos; usar ensayos sostenidos para afirmar rendimiento Pi.
+
+Los estados completos por escenario están en [data.json](verification/data.json). Sus rutas de código y pruebas son referencias del árbol local; los resultados históricos de abajo permanecen identificados como anteriores.
+
+## Estado vigente tras limpieza (2026-12-06)
+
+El runtime operativo es C++/ncnn en Raspberry Pi 4/PC. Se retiraron Flask, sus módulos exclusivos y las pruebas del servidor histórico. Las herramientas offline que permanecen pasan **32/32 tests Python** y la política de audio **15 aserciones Node**; la suite nativa actual cuenta con **6 tests CTest** (resultado host del cambio documentado, sin cámara física). No confundir los conteos históricos de abajo con cobertura actual. Véase [registro de limpieza](repository_cleanup.md), [arquitectura](architecture.md) y [diagramas](diagrams/README.md).
+
+La asistencia Codex de esta actualización revisó imports y rutas CMake/HTTP, retiró código duplicado, reorganizó documentación y contrastó funcionamiento con fuentes. Las verificaciones automáticas no son revisión humana ni pruebas Pi 4. No se produjeron transcripciones completas ficticias ni se atribuyeron ejecuciones a integrantes sin evidencia. Precisión etiquetada, rendimiento sostenido, video y exportaciones completas de chats siguen pendientes.
+
+## Registros históricos preservados
+
+Las instrucciones y nombres de archivo que siguen documentan versiones anteriores; algunos ya se retiraron y no deben ejecutarse como guía actual.
+
 Última actualización de los registros históricos: **2026-12-04, America/Bogota**. Entorno PC usado en esas ejecuciones previas: `.venv` (ignorado por Git), Python 3.12, PyTorch `2.15.0+cpu`, CUDA `False`, Flask `3.1.3`, OpenCV `4.14.0` y Ultralytics `8.4.226`. Se eligió entonces el índice CPU de PyTorch para evitar dependencias CUDA; OpenCV utilizó una sola distribución `opencv-python`. Este entorno no describe la sesión documental actual ni el estado de hardware, que está desconectado.
 
 Línea base previa: `python -m unittest discover -s tests -v` terminó **14/14 OK, cero omisiones**. Antecedente del 2026-12-03: 11 OK y tres HTTP omitidos antes de instalar Flask. Los tests usan `unittest`, directorios temporales y fuentes/modelos controlados. Las pruebas reales históricas se detallan por separado; las realizó el agente coordinador y no se atribuyen a un verificador humano.

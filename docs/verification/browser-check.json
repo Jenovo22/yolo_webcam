@@ -1,0 +1,26 @@
+{
+  "date_utc": "2026-12-06T13:11:26Z",
+  "tool": "Google Chrome headless via CDP",
+  "results": {
+    "local": {
+      "scenarios": 27,
+      "pending_filter": 2,
+      "academic_filter": 8,
+      "search_cpu_results": 2,
+      "expand_collapse": "pass",
+      "mobile_width_390": "no horizontal overflow",
+      "links": "context-aware"
+    },
+    "served": {
+      "scenarios": 27,
+      "pending_filter": 2,
+      "academic_filter": 8,
+      "search_cpu_results": 2,
+      "expand_collapse": "pass",
+      "mobile_width_390": "no horizontal overflow",
+      "links": "context-aware"
+    }
+  },
+  "visual_review": "Inspección visual de preview.png a1440×1000: títulos, filtros, tarjetas y filas legibles, sin solapamiento observado. No inspección visual individual de todos los detalles expandidos.",
+  "limits": "No physical camera, Pi or audio test. Filters exercised local file and actual native HTTP route."
+}

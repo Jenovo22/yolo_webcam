@@ -1,5 +1,7 @@
 # Migración y optimización en Raspberry Pi 4 (ARM64)
 
+> Este documento conserva mediciones originales de la migración. El estado actual reinstala tracking temporal, usa 320×256 por defecto en bring-up nuevo, salida 15 FPS y retardo 1500 ms. Consulte [arquitectura vigente](architecture.md) y [manual](user_manual.md); las cifras siguientes pertenecen a las versiones indicadas, no son un rerun actual.
+
 Registro de la migración del runtime nativo `linux_cam_daemon` (C++17 / ncnn) desde Lichee RV Dock (RISC-V) hacia Raspberry Pi 4 Model B con Ubuntu 24.04.5 LTS ARM64.
 
 ## 1. Auditoría real de hardware y plataforma
@@ -83,7 +85,7 @@ Si se expone fuera de `127.0.0.1` (`--host 0.0.0.0`), configurar `DASHBOARD_USER
 
 - Para volver al código previo en Git: `git switch main` (los cambios quedaron aislados en la rama `perf/rpi4-vision`).
 - Para cambiar de modelo o hilos sin recompilar: ajustar `model_path`, `image_size` e `inference_threads` desde la interfaz `/control` o en `.runtime/config.json`.
-- Para volver temporalmente al runtime Python histórico: detener el daemon nativo y ejecutar `python app.py` dentro de `.venv`.
+- El runtime Python histórico se retiró. Para rollback use una revisión Git compatible con su configuración y recompile el daemon.
 
 
 ## Controles de video y correcciones de continuidad

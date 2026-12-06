@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "a9b1c23b-fecb-46dc-8a1a-78d5515da194",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/docs/diagrams/functional.json",
+  "output": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/docs/diagrams/functional.html",
+  "specification": {
+    "sha256": "618d58cc364ab03e7cd27854afeb8158b74c08a7c38409a79084b645ae5bd7ca",
+    "bytes": 12730
+  },
+  "artifact": {
+    "sha256": "9ecdfeacece84303fdb82c0b1e4735d451f0d7f65c9d3c3a29a0627bf7bdd22a",
+    "bytes": 778087
+  }
+}

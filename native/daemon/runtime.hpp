@@ -106,6 +106,8 @@ private:
     HttpResponse detect(const HttpRequest& request);
     HttpResponse cameras() const;
     HttpResponse document(const HttpRequest& request) const;
+    HttpResponse diagram(const HttpRequest& request) const;
+    HttpResponse verification_view(const HttpRequest& request) const;
     HttpResponse static_asset(const HttpRequest& request) const;
     HttpResponse dashboard(bool project) const;
     HttpResponse inference_view() const;
@@ -144,13 +146,20 @@ private:
     RuntimeSettings defaults_;
     RuntimeSettings settings_;
 
+    // Lifecycle/configuration operations serialize here before stopping workers.
+    // Workers own a settings snapshot; changes become visible after restart.
     mutable std::mutex operation_mutex_;
     std::mutex worker_mutex_;
+    // frame_mutex_: latest_frame_ and its capture metadata form one atomic slot.
+    // Copy under this lock, then release it before decode/inference/encoding.
     std::mutex frame_mutex_;
     std::condition_variable inference_cv_;
+    // Serialize model loading/manual/continuous use of the shared detector.
     std::mutex detector_mutex_;
+    // Capture queries historical tracks while inference appends new snapshots.
     std::mutex tracker_mutex_;
     BoxTracker tracker_;
+    // Sampling advances CPU/network baselines, so concurrent HTTP readers serialize.
     std::mutex instrumentation_mutex_;
     CpuMonitor cpu_monitor_;
     std::thread worker_thread_;

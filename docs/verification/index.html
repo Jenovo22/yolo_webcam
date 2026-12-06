@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Cam · Matriz de verificación</title>
+<style>
+:root{color-scheme:light;--bg:#eef2f6;--panel:#fff;--ink:#14283f;--muted:#52667c;--line:#d4dfe9;--nav:#102b46;--accent:#2563a8;--green:#176c55;--amber:#895a08;--red:#9e343c;--blue:#305e97}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}header{background:var(--nav);color:#fff;padding:28px max(24px,calc((100% - 1280px)/2)) 34px}.eyebrow{font-size:11px;letter-spacing:.18em;font-weight:750;color:#a9c5e1;margin:0 0 10px}h1{font-size:clamp(25px,4vw,38px);line-height:1.15;margin:0 0 12px}header p{max-width:840px;color:#d0deed;margin:0}header nav{margin-top:20px;display:flex;gap:18px;flex-wrap:wrap}a{color:var(--accent)}header a{color:#e4f0fc}main{max-width:1328px;padding:24px;margin:auto}.summary{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}.stat strong{display:block;font-size:30px;line-height:1.2}.stat span{font-size:12px;color:var(--muted)}.legend{font-size:13px;color:var(--muted);margin:0 0 24px;border-left:4px solid var(--accent);padding:12px 16px;background:#e4edf6}.execution{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 20px}.execution div{background:#e4eee9;border:1px solid #c6dbd1;border-radius:7px;padding:13px 16px}.execution strong{display:block;color:#18553f}.execution small{color:#446854}.filters{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:12px}.filters label{font-size:12px;font-weight:700}select,input{width:100%;margin-top:6px;font:inherit;padding:10px;border:1px solid #9fb2c5;border-radius:5px;color:var(--ink);background:var(--panel)}button{font:inherit;font-size:12px;font-weight:650;padding:9px 13px;border:1px solid #a7bacd;background:#fff;color:var(--ink);border-radius:5px;cursor:pointer}button:hover{background:#e9f1f8}button.primary{background:var(--accent);color:white;border-color:var(--accent)}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}.toolbar p{font-size:13px;color:var(--muted);margin:0}.actions{display:flex;gap:8px;flex-wrap:wrap}.cases{display:grid;gap:12px}details.case{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;border-left:4px solid #929faf}details.case[data-status=tested]{border-left-color:var(--green)}details.case[data-status=partial],details.case[data-status=exception]{border-left-color:var(--amber)}details.case[data-status=pending]{border-left-color:var(--red)}details.case[data-status=documented]{border-left-color:var(--blue)}summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:88px 1fr auto;gap:14px;padding:17px 20px;align-items:center}summary::-webkit-details-marker{display:none}summary:after{content:'+';font-size:22px;grid-column:3;color:var(--muted);display:none}summary .id{font:12px ui-monospace,monospace;color:var(--muted)}summary h2{font-size:15px;line-height:1.35;margin:0}summary small{display:block;color:var(--muted);font-weight:400;margin-top:4px;font-size:11px}.badge{white-space:nowrap;font-size:11px;font-weight:700;padding:5px 9px;border-radius:4px;color:var(--muted);background:#eef1f5}.badge.tested{background:#dfefe8;color:var(--green)}.badge.partial,.badge.exception{background:#fff0d5;color:var(--amber)}.badge.pending{background:#fce8e9;color:var(--red)}.badge.documented{background:#e4edf9;color:var(--blue)}.case-body{border-top:1px solid var(--line);padding:20px}.step-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px 28px}h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 6px}.step-grid p,.case-body p{font-size:13px;margin:0}.observed{background:#f1f6fa;padding:12px;border-radius:6px}.remaining{background:#fff8e9;border:1px solid #e7d5ac;padding:14px;margin-top:18px;border-radius:6px}.remaining h3{color:var(--amber)}.refs{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}code{font:11px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}.chips{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.chip{background:#edf2f7;padding:4px 8px;border-radius:4px;font-size:11px}.responsibility{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:15px}.pending-list{margin-top:26px}.pending-list li{font-size:13px;padding:5px 0}.pending-list h2{font-size:18px;margin:0 0 8px}footer{font-size:12px;color:var(--muted);padding:24px 0}.empty{padding:30px;background:white;border:1px dashed var(--line);text-align:center}.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0)}:focus-visible{outline:3px solid #5898d6;outline-offset:3px}@media(max-width:850px){.summary{grid-template-columns:repeat(3,1fr)}.filters{grid-template-columns:repeat(2,1fr)}summary{grid-template-columns:70px 1fr}.badge{grid-column:2;justify-self:start}.step-grid,.responsibility{grid-template-columns:1fr}.execution{grid-template-columns:1fr}}@media(max-width:500px){main{padding:14px}.filters{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,1fr)}summary{padding:14px;gap:9px}.case-body{padding:14px}}@media print{header{background:white;color:black;padding:0}header p{color:black}header nav,.filters,.toolbar,.actions{display:none}body{background:white;font-size:11px}main{padding:0}.case{break-inside:avoid}details.case .case-body{display:block!important}.summary{grid-template-columns:repeat(5,1fr)}footer{padding:10px}.pending-list{break-before:page}}
+</style></head><body>
+<header><p class="eyebrow">LINUX CAM / EVIDENCIA DE IMPLEMENTACIÓN</p><h1>Matriz de verificación</h1><p>Requisitos académicos, funcionalidades y pruebas explicadas por escenario. Cada resultado conserva su alcance: código implementado, prueba host, documento disponible o evidencia física pendiente.</p><nav><a data-doc="index" href="../README.md">Índice documental</a><a data-doc="requirements" href="../requirements.md">Requisitos</a><a data-doc="metrics" href="../dashboard_metrics.md">Origen de métricas</a><a data-doc="functions" href="../functional_catalog.md">Catálogo funcional</a><a id="functional" href="../diagrams/functional.html">Diagrama funcional</a></nav></header>
+<main><div class="summary" id="summary" aria-label="Conteo por estado"></div><p class="legend" id="disclaimer"></p><section class="execution" aria-label="Ejecuciones registradas"><div><strong id="native"></strong><small>Contratos y regresiones C++ · PC</small></div><div><strong id="python"></strong><small>Exportación y evaluación offline · PC</small></div><div><strong id="audio"></strong><small>Política de avisos · sin altavoz físico</small></div></section>
+<section class="panel" aria-label="Filtros de matriz"><div class="filters"><label>Buscar requisito, prueba o archivo<input id="search" type="search" placeholder="Ej.: reset, CPU, USB, tracker"></label><label>Grupo<select id="group"><option value="">Todos los grupos</option></select></label><label>Estado<select id="status"><option value="">Todos los estados</option></select></label><label>Tipo de comprobación<select id="kind"><option value="">Todos los tipos</option></select></label></div></section>
+<div class="toolbar"><p id="count" role="status" aria-live="polite"></p><div class="actions"><button id="clear">Limpiar filtros</button><button id="expand">Expandir visibles</button><button id="collapse">Contraer visibles</button><button id="download">Descargar evidencia JSON</button><button class="primary" id="print">Imprimir / guardar PDF</button></div></div>
+<section id="cases" class="cases" aria-label="Escenarios y evidencia"></section>
+<section class="panel pending-list"><h2>Qué falta para cerrar la entrega</h2><ol><li>Ejecutar en Raspberry Pi los ciclos USB, bring-up, reset → bring-up, reinicio y estabilidad sostenida; guardar fecha, condiciones, resultado e implementador/verificador humano efectivos.</li><li>Adjuntar respaldo de la excepción SBC–microcontrolador reportada y confirmar el criterio académico de sensado visual/interfaz web.</li><li>Incorporar fotos e inspección de la carcasa reportada; mantener responsable y verificador separados.</li><li>Completar reporte individual de actividades, revisiones cruzadas y exportaciones reales completas de chats de IA.</li><li>Grabar y enlazar el video del sistema actual en Pi y publicar la revisión Git utilizada.</li><li>Evaluar el modelo con datos etiquetados si se van a afirmar precisión, recall o reducción de falsos positivos/negativos. El tracking visual y las pruebas sintéticas no lo acreditan.</li></ol></section>
+<footer id="footer"></footer></main>
+<script id="matrix-data" type="application/json">{
+  "meta": {
+    "title": "Matriz de verificación · Linux Cam",
+    "review_date": "2026-12-06",
+    "scope": "Árbol local Raspberry Pi4/PC, C++17/ncnn, cámara USB; cambios documentales todavía sin publicar.",
+    "execution": {
+      "native": "6/6 CTest correctos",
+      "python": "32/32 unittest correctos",
+      "audio": "15/15 aserciones Node correctas",
+      "platform": "PC Linux sin cámara física; fuente sintética/fixtures; ninguna operación remota",
+      "executor": "Codex; no es aprobación humana ni validación docente"
+    },
+    "statuses": {
+      "tested": "Prueba host OK",
+      "partial": "Parcial / falta evidencia",
+      "pending": "Pendiente",
+      "documented": "Documento disponible",
+      "exception": "Excepción reportada"
+    },
+    "disclaimer": "Estado por fila no equivale a porcentaje académico. Una prueba host correcta no completa por sí sola el requisito físico o de entrega. Las responsabilidades por área no prueban autoría ni ejecución individual."
+  },
+  "rows": [
+    {
+      "id": "ACA-01",
+      "title": "Equipo de máximo cuatro personas",
+      "group": "Académico",
+      "status": "documented",
+      "kind": "Documento",
+      "scenario": "Comprobar organización del equipo",
+      "input_action": "Leer registro de integrantes",
+      "expected": "Como máximo cuatro integrantes",
+      "observed": "Tres integrantes registrados; responsabilidades por área documentadas",
+      "evidence": "docs/team_contributions.md",
+      "tool": "Inspección documental",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Confirmar reporte final de actividades y fechas; no inventar commits individuales",
+      "refs": [
+        "docs/team_contributions.md"
+      ]
+    },
+    {
+      "id": "ACA-02",
+      "title": "Comunicación SBC–microcontrolador",
+      "group": "Académico",
+      "status": "exception",
+      "kind": "Documento",
+      "scenario": "Contrastar requisito original con excepción reportada",
+      "input_action": "Revisar CTX-17 y material disponible",
+      "expected": "Comunicación implementada o excepción formal acreditada",
+      "observed": "No existe subsistema MCU. La documentación anterior afirma excepción docente; no hay soporte docente adjunto revisado",
+      "evidence": "docs/requirements.md: CTX-17",
+      "tool": "Inspección documental",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Adjuntar aprobación docente o aclaración formal antes de declarar cumplimiento/exención verificada",
+      "refs": [
+        "docs/requirements.md"
+      ]
+    },
+    {
+      "id": "ACA-03",
+      "title": "Sensado de variable física mediante cámara USB",
+      "group": "Académico",
+      "status": "partial",
+      "kind": "Hardware",
+      "scenario": "Adquirir imagen real del entorno",
+      "input_action": "Conectar USB; Probar cámara; mostrar imagen y contador",
+      "expected": "Frames físicos legibles sin detener el servicio",
+      "observed": "V4L2 implementado; pruebas host actuales usan fuente sintética/fixtures; existen reportes previos de cámara en placa",
+      "evidence": "native/daemon/v4l2_camera.cpp",
+      "tool": "V4L2; v4l2-ctl y registro manual pendiente",
+      "implementer": "Sergio Gil: área plataforma/periféricos; autoría de cada cambio no atribuida",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Grabar captura real identificando Pi, cámara, resolución y fecha; confirmar aceptación docente del sensado visual",
+      "refs": [
+        "native/daemon/v4l2_camera.cpp",
+        "docs/user_manual.md"
+      ]
+    },
+    {
+      "id": "ACA-04",
+      "title": "Bring-up con manual para usuario no experto",
+      "group": "Académico",
+      "status": "partial",
+      "kind": "Integración",
+      "scenario": "Arranque sin estado y configuración inicial",
+      "input_action": "Abrir /control, elegir USB/modelo, probar y guardar",
+      "expected": "needs_setup sin cámara/modelo hasta configuración; manual reproducible",
+      "observed": "CTest test_clean_bringup_defaults confirma defaults y no configuración; manual disponible",
+      "evidence": "native/tests/test_inference_only.cpp::test_clean_bringup_defaults",
+      "tool": "CTest inference_only",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Ensayo con persona no experta y nueva alimentación/reinicio real Pi; registrar ejecución y verificador",
+      "refs": [
+        "native/tests/test_inference_only.cpp",
+        "docs/user_manual.md"
+      ]
+    },
+    {
+      "id": "ACA-05",
+      "title": "Factory reset y retorno al bring-up",
+      "group": "Académico",
+      "status": "partial",
+      "kind": "Integración",
+      "scenario": "Regresar de estado configurado al inicial",
+      "input_action": "POST /factory-reset con confirmación y token local",
+      "expected": "Detener workers, conservar pesos y volver a configuración",
+      "observed": "CTest test_model_capabilities ejecuta reset y comprueba capacidades restauradas; no demuestra ciclo físico completo",
+      "evidence": "native/tests/test_inference_only.cpp::test_model_capabilities",
+      "tool": "CTest inference_only",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Ejecutar reset → bring-up completo en Pi; verificar archivo, pesos, persistencia y reinicio",
+      "refs": [
+        "native/tests/test_inference_only.cpp",
+        "native/daemon/runtime.cpp",
+        "docs/user_manual.md"
+      ]
+    },
+    {
+      "id": "ACA-06",
+      "title": "Interfaz de usuario y seguimiento web",
+      "group": "Académico",
+      "status": "partial",
+      "kind": "Integración",
+      "scenario": "Operar mediante navegador",
+      "input_action": "Abrir /control, cambiar modo/cajas y revisar eventos",
+      "expected": "Video, controles, métricas y manual disponibles",
+      "observed": "Rutas y render nativo probados; política de audio 15 aserciones. Pantalla táctil/LED no implementados; aceptación alternativa web pendiente de confirmar si exige LED",
+      "evidence": "CTest inference_only + tests/test_alerts.cjs",
+      "tool": "CTest, Node y revisión de HTML",
+      "implementer": "Sebastián Torres: área interfaz/carcasa; autoría de cada cambio no atribuida",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Ensayo de usuario/navegador/audio físico; confirmar con docente alternativa web sin LED local",
+      "refs": [
+        "templates/index.html",
+        "static/operation.js",
+        "static/alerts.js",
+        "docs/user_manual.md"
+      ]
+    },
+    {
+      "id": "ACA-07",
+      "title": "Carcasa prototipo",
+      "group": "Académico",
+      "status": "partial",
+      "kind": "Hardware",
+      "scenario": "Revisar materialización y montaje",
+      "input_action": "Inspeccionar carcasa, conectores, cámara y ventilación",
+      "expected": "Caja física funcional y documentada",
+      "observed": "Sebastián Torres reportado como constructor; ninguna fotografía/inspección nueva disponible",
+      "evidence": "docs/team_contributions.md: ACT-002",
+      "tool": "Inspección física pendiente",
+      "implementer": "Sebastián Torres: área interfaz/carcasa; autoría de cada cambio no atribuida",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Adjuntar fotos y comprobar montaje/ventilación; Sergio Gil es verificador propuesto, no ejecución atribuida",
+      "refs": [
+        "docs/team_contributions.md"
+      ]
+    },
+    {
+      "id": "ACA-08",
+      "title": "Instrumentación soft de recursos/periféricos/red",
+      "group": "Académico",
+      "status": "partial",
+      "kind": "Integración",
+      "scenario": "Explicar y contrastar telemetría del dashboard",
+      "input_action": "Comparar /status con /proc, descriptores y red durante carga",
+      "expected": "CPU, RSS, RAM disponible, periféricos, RX/TX y puertos con alcance claro",
+      "observed": "CPU core/hilo tiene CTest; runtime lee /proc. No hay contrastación numérica completa ni ensayo sostenido Pi",
+      "evidence": "native/daemon/cpu_monitor.cpp + runtime.cpp::instrumentation_json",
+      "tool": "CTest cpu_monitor; /proc",
+      "implementer": "Sergio Gil: área plataforma/periféricos; autoría de cada cambio no atribuida",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Medir sesión sostenida Pi y contrastar intervalos; tráfico de red es interfaz/sistema, no exclusivo del proceso",
+      "refs": [
+        "native/daemon/cpu_monitor.cpp",
+        "native/daemon/runtime.cpp",
+        "docs/dashboard_metrics.md"
+      ]
+    },
+    {
+      "id": "ENT-01",
+      "title": "Descripción y análisis de requerimientos",
+      "group": "Entregable",
+      "status": "documented",
+      "kind": "Documento",
+      "scenario": "Explicar alcance y diseño actual",
+      "input_action": "Leer descripción, requisitos y arquitectura",
+      "expected": "Documentos coherentes con USB/C++/Pi y límites",
+      "observed": "Descripción, requisitos y mapa disponibles con distinción histórico/actual",
+      "evidence": "docs/system_description.md y docs/requirements.md",
+      "tool": "Revisión documental",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Revisión final del equipo/docente; matriz no equivale a aprobación académica",
+      "refs": [
+        "docs/system_description.md",
+        "docs/requirements.md",
+        "docs/architecture.md"
+      ]
+    },
+    {
+      "id": "ENT-02",
+      "title": "Repositorio GitHub y fuentes reproducibles",
+      "group": "Entregable",
+      "status": "partial",
+      "kind": "Documento",
+      "scenario": "Entregar revisión utilizada para demostración",
+      "input_action": "Registrar commit, rama y comandos build",
+      "expected": "Código/modelos/documentación publicados identificables",
+      "observed": "Checkout local con cambios sin publicar; URL del proyecto conocida",
+      "evidence": "README.md y estado Git local",
+      "tool": "Git; CMake",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Publicar revisión autorizada y registrar SHA usado en Pi; comprobar clon limpio",
+      "refs": [
+        "README.md",
+        "native/CMakeLists.txt",
+        "docs/rpi4_migration.md"
+      ]
+    },
+    {
+      "id": "ENT-03",
+      "title": "Roles, actividades y aportes individuales",
+      "group": "Entregable",
+      "status": "partial",
+      "kind": "Documento",
+      "scenario": "Explicar aportes y quién implementa/prueba",
+      "input_action": "Contrastar roles con registro de actividades y casos",
+      "expected": "Responsable y verificador por caso con evidencia",
+      "observed": "Responsabilidades por área confirmadas; no hay ejecuciones individuales o revisión cruzada atribuibles por caso",
+      "evidence": "docs/team_contributions.md",
+      "tool": "Inspección documental",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Completar fecha, implementador y verificador humano efectivo en cada ensayo; responsables por área no son autoría probada",
+      "refs": [
+        "docs/team_contributions.md"
+      ]
+    },
+    {
+      "id": "ENT-04",
+      "title": "Declaración IA, chats y verificación",
+      "group": "Entregable",
+      "status": "partial",
+      "kind": "Documento",
+      "scenario": "Explicar uso de IA y cómo se verificó",
+      "input_action": "Leer declaración y enlazar conversaciones reales",
+      "expected": "Mecanismos/propósitos y chats completos, con validación",
+      "observed": "Declaración/resumen existentes y pruebas automáticas reales; transcripciones completas no adjuntas",
+      "evidence": "docs/ai_usage.md",
+      "tool": "Inspección documental + pruebas automatizadas",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Exportar chats reales y relacionarlos con cambios/pruebas; no reconstruir conversación ficticia",
+      "refs": [
+        "docs/ai_usage.md"
+      ]
+    },
+    {
+      "id": "ENT-05",
+      "title": "Video explicativo del sistema",
+      "group": "Entregable",
+      "status": "pending",
+      "kind": "Documento",
+      "scenario": "Demostrar flujo y prototipo real",
+      "input_action": "Grabar operaciones y métricas con condiciones visibles",
+      "expected": "Video reproducible publicado con enlace",
+      "observed": "Guion existe; grabación/enlace no disponibles en evidencia revisada",
+      "evidence": "docs/video_script.md",
+      "tool": "Grabación pendiente",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Grabar cámara, detección, tracker, métricas, carcasa, reset y bring-up en Pi; ajustar guion histórico Lichee a Pi",
+      "refs": [
+        "docs/video_script.md"
+      ]
+    },
+    {
+      "id": "FUN-01",
+      "title": "Carga/integridad/clases y geometría del modelo",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Integración",
+      "scenario": "Cambiar exports y rechazar artefactos incoherentes",
+      "input_action": "Cargar presets, hashes inválidos, heads y dimensiones incorrectas",
+      "expected": "Rechazo explícito; mantener knife/pistol y geometría",
+      "observed": "CTest yolofastestv2 + detector_reuse correctos; rect export 1680 anchors; prueba positiva con umbral cero no acredita accuracy",
+      "evidence": "native/tests/test_yolofastestv2.cpp; test_detector_reuse.cpp",
+      "tool": "CTest yolofastestv2, detector_reuse",
+      "implementer": "Jerónimo Novoa: área modelo/lógica; autoría de cada cambio no atribuida",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Validar detecciones con escenas reales etiquetadas y umbral operativo",
+      "refs": [
+        "native/tests/test_yolofastestv2.cpp",
+        "native/tests/test_detector_reuse.cpp",
+        "models/best_map_ncnn_320x256/manifest.json"
+      ]
+    },
+    {
+      "id": "FUN-02",
+      "title": "Decodificación MJPEG UVC sin tablas DHT",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Unitaria",
+      "scenario": "Evitar inferencia gris con preview correcto",
+      "input_action": "Decodificar JPEG completo y versión sin DHT; tablas personalizadas/truncadas",
+      "expected": "Píxeles equivalentes y errores explícitos",
+      "observed": "CTest mjpeg_dht correcto con fixtures generados",
+      "evidence": "native/tests/test_mjpeg_dht.cpp",
+      "tool": "CTest mjpeg_dht",
+      "implementer": "Sergio Gil: área plataforma/periféricos; autoría de cada cambio no atribuida",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Repetir con webcam objetivo tras reconstrucción; fixtures no ejercitan driver físico",
+      "refs": [
+        "native/tests/test_mjpeg_dht.cpp",
+        "native/daemon/v4l2_camera.cpp"
+      ]
+    },
+    {
+      "id": "FUN-03",
+      "title": "Inferencia autónoma y salida solo analizados",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Integración",
+      "scenario": "Captura más rápida que inferencia",
+      "input_action": "Arrancar sintético sin clientes; añadir/quitar suscriptor",
+      "expected": "Inferencia avanza sin navegador; JPEG solo con cliente y frame correcto",
+      "observed": "CTest test_profile confirma secuencia/píxel/timestamp y ausencia de JPEG sin suscriptor",
+      "evidence": "native/tests/test_inference_only.cpp::test_profile",
+      "tool": "CTest inference_only",
+      "implementer": "Jerónimo Novoa: área modelo/lógica; autoría de cada cambio no atribuida",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Ensayo multicliente/red y funcionamiento sostenido en Pi",
+      "refs": [
+        "native/tests/test_inference_only.cpp",
+        "native/daemon/http_server.cpp",
+        "native/daemon/runtime.cpp"
+      ]
+    },
+    {
+      "id": "FUN-04",
+      "title": "Cajas visibles, video continuo y retardo",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Integración",
+      "scenario": "Detección positiva mientras sigue captura",
+      "input_action": "Umbral cero en fuente sintética, salida continua y luego solo inferencia",
+      "expected": "Captura/vista avanzan; ocultar cajas mantiene detecciones; ajustes persisten",
+      "observed": "CTest test_stream_controls_positive y test_setup_and_boxes correctos; no validan precisión ni retardo exacto",
+      "evidence": "native/tests/test_inference_only.cpp",
+      "tool": "CTest inference_only",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Medir desfase real; límite32MiB/160frames puede impedir horizonte y salida con fuentes grandes",
+      "refs": [
+        "native/tests/test_inference_only.cpp",
+        "native/daemon/runtime.cpp",
+        "docs/architecture.md"
+      ]
+    },
+    {
+      "id": "FUN-05",
+      "title": "Tracking confirmado y alineación temporal",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Unitaria",
+      "scenario": "Dos inferencias, ausencia breve y expiración",
+      "input_action": "Insertar cajas con secuencia/reloj controlados; consultar frames previos",
+      "expected": "Confirmar tras dos hits, no aplicar futuro al pasado, expirar pistas",
+      "observed": "CTest tracker correcto; estimación geométrica sin optical flow",
+      "evidence": "native/tests/test_tracker.cpp",
+      "tool": "CTest tracker",
+      "implementer": "Jerónimo Novoa: área modelo/lógica; autoría de cada cambio no atribuida",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Clips reales con oclusiones/cambios/movimiento; medir ID switches y falsos positivos/negativos",
+      "refs": [
+        "native/tests/test_tracker.cpp",
+        "native/daemon/tracker.cpp",
+        "docs/diagrams/video.html"
+      ]
+    },
+    {
+      "id": "FUN-06",
+      "title": "Detección manual a petición",
+      "group": "Funcionalidad",
+      "status": "partial",
+      "kind": "Integración",
+      "scenario": "Preview limpio con análisis explícito",
+      "input_action": "POST /detect sobre frame propio; leer resultado por ID",
+      "expected": "Un trabajo a la vez; imagen anotada separada y errores observables",
+      "observed": "Código manual_job/detect existente; CTest test_default prueba ausencia de auto-inferencia, no ciclo manual completo",
+      "evidence": "native/daemon/runtime.cpp::detect, manual_job",
+      "tool": "Inspección fuente + CTest parcial",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Añadir/ejecutar contrato completo manual y prueba física con usuario; no atribuir cobertura al antiguo test_manual eliminado",
+      "refs": [
+        "native/daemon/runtime.cpp",
+        "native/tests/test_inference_only.cpp",
+        "docs/user_manual.md"
+      ]
+    },
+    {
+      "id": "FUN-07",
+      "title": "Enumeración y prueba exclusiva de USB",
+      "group": "Funcionalidad",
+      "status": "partial",
+      "kind": "Hardware",
+      "scenario": "Probar otro dispositivo sin cambiar configuración",
+      "input_action": "GET /cameras y POST /camera-test",
+      "expected": "Coordinar exclusión y restauración, reportar errores",
+      "observed": "Implementación existe; pruebas antiguas Flask retiradas y no prueban controlador actual",
+      "evidence": "native/daemon/runtime.cpp::cameras, camera_test",
+      "tool": "Inspección código; v4l2-ctl pendiente",
+      "implementer": "Sergio Gil: área plataforma/periféricos; autoría de cada cambio no atribuida",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Registrar pausa/restauración y fallo de nodo metadata con cámara real",
+      "refs": [
+        "native/daemon/runtime.cpp",
+        "docs/user_manual.md"
+      ]
+    },
+    {
+      "id": "FUN-08",
+      "title": "Audio, deduplicación y cooldown",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Unitaria",
+      "scenario": "Repetición, historial y autorización de audio",
+      "input_action": "Ejecutar 15 aserciones sobre política AlertPolicy",
+      "expected": "No sonar replay, duplicados, eventos viejos/futuros; cooldown tras tono programado",
+      "observed": "Node15/15 correcto; no prueba altavoz ni scheduling físico del navegador",
+      "evidence": "tests/test_alerts.cjs",
+      "tool": "node tests/test_alerts.cjs",
+      "implementer": "Sebastián Torres: área interfaz/carcasa; autoría de cada cambio no atribuida",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Medir latencia audible/autoplay/suspensión en navegador real",
+      "refs": [
+        "tests/test_alerts.cjs",
+        "static/alerts.js"
+      ]
+    },
+    {
+      "id": "FUN-09",
+      "title": "Telemetría CPU por núcleo y por hilo",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Unitaria",
+      "scenario": "Dos muestras /proc en host",
+      "input_action": "Leer deltas CPU tras intervalo; incluir último CPU observado",
+      "expected": "JSON CPU/TID y deltas utilizables",
+      "observed": "CTest cpu_monitor correcto; cobertura de formato/delta, no precisión estadística contra perf/top",
+      "evidence": "native/tests/test_cpu_monitor.cpp",
+      "tool": "CTest cpu_monitor",
+      "implementer": "Sergio Gil: área plataforma/periféricos; autoría de cada cambio no atribuida",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Contrastar números por intervalo; último CPU no atribuye tiempo de hilo a ese núcleo",
+      "refs": [
+        "native/tests/test_cpu_monitor.cpp",
+        "native/daemon/cpu_monitor.cpp",
+        "docs/dashboard_metrics.md"
+      ]
+    },
+    {
+      "id": "FUN-10",
+      "title": "Documentación/diagramas con rutas acotadas",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Integración",
+      "scenario": "Servir solo documentos conocidos",
+      "input_action": "Solicitar HTML permitido, ruta extra, query y symlink externo",
+      "expected": "200 en allowlist; 404 para intentos de escape",
+      "observed": "CTest test_diagram_routes correcto: seis diagramas, matriz visual y documentos funcionales/métricas; allowlist y rechazo de queries/traversal/symlinks. La actualización de rutas fue ejecutada por el agente de integración nativa.",
+      "evidence": "native/tests/test_inference_only.cpp::test_diagram_routes",
+      "tool": "CTest inference_only",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Mantener validación de contenido/navegación en cada regeneración; permisos/rutas se prueban con fixtures, no verifican el significado de cada diagrama.",
+      "refs": [
+        "native/tests/test_inference_only.cpp",
+        "native/daemon/runtime.cpp",
+        "docs/diagrams/README.md"
+      ]
+    },
+    {
+      "id": "FUN-11",
+      "title": "Protección local y autenticación externa",
+      "group": "Funcionalidad",
+      "status": "partial",
+      "kind": "Integración",
+      "scenario": "Evitar cambios remotos y lectura arbitraria",
+      "input_action": "Revisar authorize, token, bind externo y rutas fijas",
+      "expected": "Mutaciones solo locales con token; credenciales en escucha externa",
+      "observed": "Validaciones presentes; tests nativos actuales cubren rutas/inputs pero no toda política de autenticación",
+      "evidence": "native/daemon/runtime.cpp::authorize",
+      "tool": "Inspección código + cobertura parcial CTest",
+      "implementer": "Equipo: lógica, plataforma e interfaz; sin atribución por commit",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Ensayos positivos/negativos local/red con token y credenciales; HTTP Basic no cifra tráfico",
+      "refs": [
+        "native/daemon/runtime.cpp",
+        "docs/native_runtime.md"
+      ]
+    },
+    {
+      "id": "FUN-12",
+      "title": "Exportación/evaluación offline reproducible",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Unitaria",
+      "scenario": "No fabricar accuracy/calibración ni reclasificar COCO",
+      "input_action": "Ejecutar suite export/evaluation/reference/workflow",
+      "expected": "Rechazar datos/hash/clases incorrectos; mantener métricas simuladas separadas",
+      "observed": "32 tests Python correctos; calibración requiere imágenes; evaluador usa dobles en tests",
+      "evidence": "tests/test_best_map_export.py; test_evaluation.py; test_ncnn.py; test_yolofastestv2_workflow.py",
+      "tool": "unittest discover",
+      "implementer": "Jerónimo Novoa: área modelo/lógica; autoría de cada cambio no atribuida",
+      "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
+      "date": "2026-12-06",
+      "platform": "PC Linux / fuentes sintéticas o fixtures",
+      "pending": "Dataset etiquetado independiente y evaluación real por clase; INT8 calibrado no entregado",
+      "refs": [
+        "tests/test_evaluation.py",
+        "tests/test_ncnn.py",
+        "tools/export_rectangular_custom.py"
+      ]
+    },
+    {
+      "id": "FUN-13",
+      "title": "Rendimiento sostenido y eficiencia en Pi",
+      "group": "Funcionalidad",
+      "status": "pending",
+      "kind": "Hardware",
+      "scenario": "Comparar estrategias en la misma placa",
+      "input_action": "Registrar modelo/tamaño/hilos/temperatura/duración y métricas",
+      "expected": "FPS/latencia/RSS y carga sostenidos con condiciones reproducibles",
+      "observed": "Existen benchmarks históricos host/Pi; no nueva sesión controlada de este árbol en Pi",
+      "evidence": "docs/benchmarks y docs/rpi4_custom_performance.md",
+      "tool": "native/measure_runtime.py; benchmark_rpi4.py",
+      "implementer": "Sergio Gil: área plataforma/periféricos; autoría de cada cambio no atribuida",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Comparar2/3/4hilos, salida15FPS, calentamiento y duración; no proyectar FPS PC a Pi",
+      "refs": [
+        "docs/rpi4_custom_performance.md",
+        "native/measure_runtime.py",
+        "native/benchmark_rpi4.py"
+      ]
+    },
+    {
+      "id": "FUN-14",
+      "title": "Recuperación USB y persistencia al reinicio",
+      "group": "Funcionalidad",
+      "status": "partial",
+      "kind": "Hardware",
+      "scenario": "Corte USB/reinicio del sistema",
+      "input_action": "Desconectar/reconectar; reset; apagar/encender; verificar configuración",
+      "expected": "Reconexión y restauración sin deadlocks, pérdida indebida ni cola creciente",
+      "observed": "Código backoff/stop/generation presente; persistencia parcial en CTest; sin ciclo físico actual",
+      "evidence": "native/daemon/runtime.cpp",
+      "tool": "Inspección código + integración parcial",
+      "implementer": "Sergio Gil: área plataforma/periféricos; autoría de cada cambio no atribuida",
+      "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
+      "date": "2026-12-06",
+      "platform": "Inspección documental/código; sin nueva ejecución física",
+      "pending": "Registrar desconexión/reconexión, reboot y reset→bring-up físicos con responsable y verificador",
+      "refs": [
+        "native/daemon/runtime.cpp",
+        "native/tests/test_inference_only.cpp",
+        "docs/rpi4_migration.md"
+      ]
+    }
+  ]
+}
+</script><script>
+'use strict';
+const data=JSON.parse(document.getElementById('matrix-data').textContent),$=id=>document.getElementById(id),labels=data.meta.statuses;
+const local=location.protocol==='file:';
+for(const a of document.querySelectorAll('[data-doc]'))if(!local)a.href='/documents/'+a.dataset.doc;
+if(!local)$('functional').href='/diagrams/functional.html';
+const clean=(tag,text,className)=>{const e=document.createElement(tag);e.textContent=text;if(className)e.className=className;return e};
+for(const [key,label]of Object.entries(labels)){const n=data.rows.filter(r=>r.status===key).length,stat=clean('div','', 'stat');stat.append(clean('strong',String(n)),clean('span',label));$('summary').append(stat)}
+$('disclaimer').textContent=data.meta.disclaimer;
+for(const k of ['native','python','audio'])$(k).textContent=data.meta.execution[k];
+$('footer').textContent='Revisión '+data.meta.review_date+' · '+data.meta.scope+' '+data.meta.execution.platform+' Ejecución: '+data.meta.execution.executor+'.';
+for(const [id,key]of [['group','group'],['status','status'],['kind','kind']])for(const value of [...new Set(data.rows.map(r=>r[key]))]){const o=clean('option',key==='status'?labels[value]:value);o.value=value;$(id).append(o)}
+function field(title,text,observed=false){const e=clean('div','',observed?'observed':'');e.append(clean('h3',title),clean('p',text));return e}
+function render(){const query=$('search').value.trim().toLocaleLowerCase('es');const visible=data.rows.filter(r=>(!$('group').value||r.group===$('group').value)&&(!$('status').value||r.status===$('status').value)&&(!$('kind').value||r.kind===$('kind').value)&&(!query||JSON.stringify(r).toLocaleLowerCase('es').includes(query)));$('count').textContent=visible.length+' de '+data.rows.length+' escenarios · abra cada fila para explicar procedimiento, resultado y límites';$('cases').replaceChildren();for(const r of visible){const row=clean('details','','case');row.dataset.status=r.status;row.id=r.id;const summary=clean('summary',''),heading=clean('div','');heading.append(clean('h2',r.title),clean('small',r.group+' · '+r.kind+' · '+r.date));summary.append(clean('span',r.id,'id'),heading,clean('span',labels[r.status],'badge '+r.status));row.append(summary);const body=clean('div','','case-body'),grid=clean('div','','step-grid');grid.append(field('Escenario',r.scenario),field('Entrada y acción',r.input_action),field('Resultado esperado',r.expected),field('Resultado observado',r.observed,true),field('Herramienta y evidencia',r.tool+' · '+r.evidence),field('Entorno y alcance',r.platform));body.append(grid);const remaining=clean('div','','remaining');remaining.append(clean('h3','Pendiente / límite de esta evidencia'),clean('p',r.pending));body.append(remaining);const people=clean('div','','responsibility');people.append(field('Implementación / responsabilidad de área',r.implementer),field('Verificación',r.verifier));body.append(people);const refs=clean('div','','refs');refs.append(clean('h3','Referencias del repositorio'));for(const ref of r.refs)refs.append(clean('div',ref,'chip'));refs.append(clean('p','Las rutas identifican fuentes locales, no resultados ejecutables. Para abrir código consulte el checkout de esta revisión.'));body.append(refs);row.append(body);$('cases').append(row)}if(!visible.length)$('cases').append(clean('p','No hay escenarios para estos filtros.','empty'))}
+for(const id of ['search','group','status','kind'])$(id).addEventListener(id==='search'?'input':'change',render);
+$('clear').onclick=()=>{for(const id of ['search','group','status','kind'])$(id).value='';render()};$('expand').onclick=()=>document.querySelectorAll('details.case').forEach(x=>x.open=true);$('collapse').onclick=()=>document.querySelectorAll('details.case').forEach(x=>x.open=false);$('print').onclick=()=>{document.querySelectorAll('details.case').forEach(x=>x.open=true);window.print()};$('download').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='linux-cam-verificacion.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};render();
+</script></body></html>

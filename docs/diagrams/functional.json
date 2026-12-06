@@ -1,0 +1,545 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Diagrama funcional · operación y control",
+    "output": "docs/diagrams/functional.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Jenovo22/yolo_webcam",
+      "revision": "caed00c9da5d1d945d90e32a808d0de61dcff25d",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "boot",
+      "type": "backend",
+      "label": "Iniciar servicio",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/main.cpp",
+          "line": 510,
+          "end_line": 581
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "gate",
+      "type": "backend",
+      "label": "Resolver configuración",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 460,
+          "end_line": 487
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "setup",
+      "type": "backend",
+      "label": "Bring-up y prueba",
+      "sublabel": "native/daemon/",
+      "pos": [
+        665,
+        150
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1347,
+          "end_line": 1480
+        },
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1573,
+          "end_line": 1634
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "reset",
+      "type": "backend",
+      "label": "Factory reset",
+      "sublabel": "native/daemon/",
+      "pos": [
+        980,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1482,
+          "end_line": 1570
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "capture",
+      "type": "backend",
+      "label": "Captura autónoma",
+      "sublabel": "native/daemon/",
+      "pos": [
+        360,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 835,
+          "end_line": 926
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "manual",
+      "type": "backend",
+      "label": "Detectar ahora",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1636,
+          "end_line": 1701
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "manualresult",
+      "type": "backend",
+      "label": "Captura analizada",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        480
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1702,
+          "end_line": 1860
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "infer",
+      "type": "backend",
+      "label": "Inferencia continua",
+      "sublabel": "native/daemon/",
+      "pos": [
+        665,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1070,
+          "end_line": 1182
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "raw",
+      "type": "backend",
+      "label": "Detecciones y eventos",
+      "sublabel": "native/daemon/",
+      "pos": [
+        980,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1216,
+          "end_line": 1278
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "choose",
+      "type": "backend",
+      "label": "Elegir video mostrado",
+      "sublabel": "native/daemon/",
+      "pos": [
+        665,
+        480
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1183,
+          "end_line": 1255
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "track",
+      "type": "backend",
+      "label": "Vista retrasada",
+      "sublabel": "native/daemon/",
+      "pos": [
+        665,
+        700
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 926,
+          "end_line": 1055
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "stream",
+      "type": "backend",
+      "label": "Video compartido",
+      "sublabel": "native/daemon/",
+      "pos": [
+        980,
+        480
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/http_server.cpp",
+          "line": 275,
+          "end_line": 308
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "metrics",
+      "type": "backend",
+      "label": "Telemetría",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        700
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1899,
+          "end_line": 1990
+        }
+      ],
+      "tag": "native/daemon/"
+    }
+  ],
+  "connections": [
+    {
+      "id": "boot-gate",
+      "from": "boot",
+      "to": "gate",
+      "label": "iniciar"
+    },
+    {
+      "id": "gate-setup",
+      "from": "gate",
+      "to": "setup",
+      "label": "sin configurar"
+    },
+    {
+      "id": "gate-capture",
+      "from": "gate",
+      "to": "capture",
+      "label": "configurada"
+    },
+    {
+      "id": "setup-capture",
+      "from": "setup",
+      "to": "capture",
+      "label": "guardar válido"
+    },
+    {
+      "id": "reset-setup",
+      "from": "reset",
+      "to": "setup",
+      "label": "nuevo bring-up"
+    },
+    {
+      "id": "capture-manual",
+      "from": "capture",
+      "to": "manual",
+      "label": "manual"
+    },
+    {
+      "id": "manual-manualresult",
+      "from": "manual",
+      "to": "manualresult",
+      "label": "analizar"
+    },
+    {
+      "id": "capture-infer",
+      "from": "capture",
+      "to": "infer",
+      "label": "continuo"
+    },
+    {
+      "id": "infer-raw",
+      "from": "infer",
+      "to": "raw",
+      "label": "cajas crudas"
+    },
+    {
+      "id": "infer-choose",
+      "from": "infer",
+      "to": "choose",
+      "label": "frame analizado"
+    },
+    {
+      "id": "choose-stream",
+      "from": "choose",
+      "to": "stream",
+      "label": "solo analizados"
+    },
+    {
+      "id": "choose-track",
+      "from": "choose",
+      "to": "track",
+      "label": "continuo"
+    },
+    {
+      "id": "track-stream",
+      "from": "track",
+      "to": "stream",
+      "label": "JPEG por tiempo"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Control y datos",
+      "items": [
+        "Las salidas manual, de eventos, video y métricas son rutas distintas.",
+        "El modo manual y la inferencia continua son excluyentes."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Prueba y recuperación",
+      "items": [
+        "Bring-up puede probar USB sin guardar su selección.",
+        "Factory reset detiene workers y conserva los modelos."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Iniciar servicio · boot",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Crear servidor y controlador",
+        "Entradas: CLI, rutas y señales.",
+        "Salidas: Runtime inicializado y listener HTTP."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Resolver configuración · gate",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: ¿Hay ajustes guardados?",
+        "Entradas: Config validada o estado needs_setup.",
+        "Salidas: Arranque autónomo o bring-up local."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Bring-up y prueba · setup",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Validar / probar / guardar",
+        "Entradas: Fuente, modelo, opciones y token local.",
+        "Salidas: Ajustes persistidos y workers iniciados.",
+        "Prueba USB opcional: pausa workers, captura/decodifica y restaura; no guarda selección.",
+        "Un error de validación mantiene bring-up y se informa por HTTP."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Factory reset · reset",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Detener y volver a bring-up",
+        "Entradas: POST local confirmado y token.",
+        "Salidas: Workers unidos; configured=false; pesos conservados."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Captura autónoma · capture",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: USB y ranura más reciente",
+        "Entradas: MJPEG/YUYV, dimensiones y fps.",
+        "Salidas: Snapshot propio y buffer para vista.",
+        "Fallo USB: estado reconnecting, backoff y reapertura del dispositivo."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Detectar ahora · manual",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Modo manual: una solicitud",
+        "Entradas: POST /detect; snapshot último inmutable.",
+        "Salidas: ID único; 409 si ocupado; sin cola."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Captura analizada · manualresult",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Resultado manual separado",
+        "Entradas: ID, imagen, modelo y confianza.",
+        "Salidas: JPEG /detection-result.jpg, cajas, hora y tiempos.",
+        "Error del trabajo no convierte el preview limpio en un resultado anterior."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Inferencia continua · infer",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: YOLO a cadencia propia",
+        "Entradas: Último frame, modelo e inference_fps.",
+        "Salidas: Cajas originales y timestamp de origen.",
+        "Fallo de inferencia: se informa error, se limpian cajas y termina ese worker; captura permanece independiente."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Detecciones y eventos · raw",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Resultados originales de YOLO",
+        "Entradas: Clases, scores y cambio de presencia.",
+        "Salidas: /status y /events: historial y audio en navegador.",
+        "El tracker no filtra estas alertas. SSE no atraviesa la compresión JPEG."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Elegir video mostrado · choose",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: stream_mode y draw_boxes",
+        "Entradas: Modo guardado, frame YOLO y suscriptores.",
+        "Salidas: Solo analizados o continuo con seguimiento."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Vista retrasada · track",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Buffer y tracker por captura",
+        "Entradas: Frame retrasado y snapshots de cajas.",
+        "Salidas: JPEG anotado/limpio a output_fps.",
+        "Confirmación: dos inferencias; extrapolación; expiración tras 1200 ms.",
+        "Buffer nominal: hasta32MiB/160frames; puede no alcanzar el retardo solicitado."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Video compartido · stream",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: MJPEG para los clientes",
+        "Entradas: JPEG publicado y secuencia del frame.",
+        "Salidas: /video_feed: navegador muestra la imagen."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Telemetría · metrics",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Relojes / contadores / proc",
+        "Entradas: Workers; /proc/stat, self/stat, task/*/stat, self/status, meminfo y net/dev.",
+        "Salidas: /status: FPS, ms, CPU, RSS, RAM disponible y red.",
+        "CPU por núcleo es sistema; CPU por hilo es proceso, con migraciones posibles.",
+        "Red: suma de interfaces; no tráfico exclusivo del daemon."
+      ]
+    }
+  ]
+}

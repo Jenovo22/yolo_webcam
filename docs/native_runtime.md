@@ -112,35 +112,9 @@ empaquetados conservan su evidencia histórica; recompilar si se desean estos
 controles allí. Consulte [migración Raspberry Pi](rpi4_migration.md) para los
 límites de validación y los registros anteriores.
 
-## Target y probes en Lichee RV Dock
+## Target Lichee: antecedente de reconstrucción
 
-El build escalar RISC-V requiere el toolchain Linux glibc de Xuantie en RISCV_ROOT_PATH y el árbol de build .runtime/native-build/bridge-riscv64-scalar. El target scalar se compiló en el PC con el toolchain local extraído en .runtime/native-build/toolchain/Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.2.0:
-
-~~~bash
-RISCV_ROOT_PATH="$PWD/.runtime/native-build/toolchain/Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.2.0" \
-  cmake --build .runtime/native-build/bridge-riscv64-scalar -j2
-~~~
-
-Ese binario se compiló en el PC; no se ejecutó en una Lichee. native/run_daemon.sh mantiene por defecto el fallback automático c906 → c906-novec → scalar. Se puede solicitar una variante y el lanzador abortará si el binario falta o el probe falla, sin cambiar a otro target:
-
-~~~bash
-native/run_daemon.sh --target auto
-native/run_daemon.sh --target scalar
-native/run_daemon.sh --target c906-novec
-~~~
-
-Para explorar el soporte del target elegido, ejecute localmente en la placa el probe aislado:
-
-~~~bash
-native/lib/c906/linux_cam_daemon probe-isa \
-  --model-dir "$PWD/models/best_map_ncnn_320"
-native/lib/c906/linux_cam_daemon probe \
-  --model-dir "$PWD/models/best_map_ncnn_320"
-native/lib/c906/linux_cam_daemon benchmark \
-  --model-dir "$PWD/models/best_map_ncnn_320" --runs 10 --warmup 2
-~~~
-
-No interprete que seleccionar o cargar el binario c906 demuestra soporte RVV/XTheadVector. Antes de afirmar soporte vectorial inspeccione isa_probes.xtheadvector.ok y model_probe.ok; con FP16 revise también zfh.ok. Un fallo de ISA/modelo no debe reportarse como aceleración. El C906 ya había terminado previamente con Illegal instruction; no se presume que la prueba actual pase. La compilación y las mediciones en host no prueban captura USB, estabilidad, precisión, ISA RVV 0.7.1, aceleración vectorial ni consumo sostenido en la Lichee.
+Los binarios `native/lib/c906*` y `native/lib/riscv64-scalar` se retiraron: correspondían a otra plataforma y no incluían los controles actuales. Se conservan toolchains y `native/build.sh` para reconstrucción explícita. El launcher solo puede elegir ejecutables que existan y pasen probe; no se distribuye garantía de compatibilidad RISC-V. La operación vigente es Pi 4/host. Consulte [limpieza](repository_cleanup.md).
 
 ## Medición pasiva del runtime en el dispositivo
 
@@ -187,7 +161,7 @@ ahora comparte la reparación DHT de la cámara y reporta `diagnostics.anchors`,
 puede tener cero detecciones si ninguna confianza supera el umbral.
 
 ~~~bash
-native/lib/c906-novec/linux_cam_daemon benchmark \
+./.runtime/native-build/bridge-host/linux_cam_daemon benchmark \
   --model-dir "$PWD/models/best_map_ncnn_320" \
   --image /tmp/cam-video0-check/scene-00000.jpg \
   --threads 1 --conf 0.5 --runs 3 --warmup 1
@@ -237,4 +211,4 @@ Sin dataset, omita --images y --labels; entonces se mide un frame negro sintéti
 
 En la comparación host ya registrada (40 inferencias medidas, 5 calentamientos, un hilo, frame negro 320×240), FP32 obtuvo mediana 18,10 ms y RSS 68.496 kB; FP16, 18,57 ms y 67.044 kB. En ese host FP16 fue ~2,6 % más lento y redujo el .bin de 12.049.608 a 6.048.328 bytes (~49,8 %). Coinciden en el hash de origen 1bd459…; ambos dieron cero detecciones sobre el frame negro. No es evaluación de exactitud ni resultado de la placa. La comparación numérica sintética contra FP32 tampoco pasó tolerancia estricta para FP16 (error absoluto máx. 0,600708; medio 0,01470), por lo que hace falta un conjunto etiquetado antes de elegirlo.
 
-INT8 queda como optimización secundaria. No hay artefacto calibrado del proyecto: el calibrador requiere al menos 30 imágenes representativas y recomienda 300 o más para estimar rangos de activación; las etiquetas no son necesarias para esa estimación. La evaluación etiquetada sí se necesita para medir calidad. Para calibrar localmente use ncnn_tools.py calibrate como se indica en ncnn_c906.md. No se creó ni se da por probado un modelo INT8.
+INT8 queda como optimización secundaria. No hay artefacto calibrado del proyecto: el calibrador requiere al menos 30 imágenes representativas y recomienda 300 o más para estimar rangos de activación; las etiquetas no son necesarias para esa estimación. La evaluación etiquetada sí se necesita para medir calidad. Para calibrar localmente use ncnn_tools.py calibrate como se indica en [herramientas ncnn](ncnn_c906.md). No se creó ni se da por probado un modelo INT8.

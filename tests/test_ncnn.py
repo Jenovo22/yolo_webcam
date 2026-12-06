@@ -126,19 +126,6 @@ class NCNNTests(unittest.TestCase):
         self.assertIsNone(result['signal'])
         self.assertIn('Timeout',result['error'])
 
-    def test_native_detector_reports_scalar_library_target_without_vector_claim(self):
-        from config import Settings
-        from ncnn_backend import NativeDetector
-        from types import SimpleNamespace
-        runtime = SimpleNamespace(lib=SimpleNamespace(lc_ncnn_target=lambda:b'riscv64-scalar'))
-        with patch.dict(os.environ,{'NCNN_MODEL_DIR':'/scalar-model','NCNN_LIBRARY':'/scalar-library.so'}), \
-             patch('ncnn_backend.load_manifest',return_value=(Path('/scalar-model'),{'input_size':160,'precision':'fp32'})), \
-             patch('ncnn_backend.probe',return_value={'ok':True}), \
-             patch('ncnn_backend.NativeRuntime',return_value=runtime):
-            detector=NativeDetector(Settings(image_size=160),lambda frame,boxes:frame)
-            detector.initialize()
-        self.assertEqual(detector.description['target'],'riscv64-scalar')
-        self.assertEqual(detector.description['precision'],'fp32')
 
     def test_diagnose_keeps_import_and_native_failures_separate(self):
         from ncnn_tools import diagnose_system
@@ -159,18 +146,6 @@ class NCNNTests(unittest.TestCase):
             for index in range(30):(directory/f'{index}.jpg').touch()
             self.assertEqual(len(calibration_images(directory)),30)
 
-    def test_ncnn_dispatch_never_initializes_torch_loader(self):
-        from config import Settings
-        from inference import Detector
-        from types import SimpleNamespace
-        fake=SimpleNamespace(initialize=lambda:None,description={'name':'ncnn','precision':'fp32'},
-                             predict=lambda frame:(frame,[]))
-        with patch.dict(os.environ,{'LINUX_CAM_BACKEND':'ncnn'}), \
-             patch('ncnn_backend.NativeDetector',return_value=fake):
-            detector=Detector(Settings(model_path='/does/not/exist.pt'))
-            detector.initialize()
-            self.assertEqual(detector.backend_info['name'],'ncnn')
-            self.assertEqual(detector.predict('frame'),('frame',[]))
 
     @unittest.skipUnless(HOST_BRIDGE.is_file() and MODEL_160X128_FP32.is_dir(), 'Host bridge or 160x128 model absent')
     def test_host_native_runtime_rectangular_160x128(self):

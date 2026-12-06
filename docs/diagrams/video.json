@@ -1,0 +1,310 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Flujo de video · continuo con seguimiento",
+    "output": "docs/diagrams/video.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Jenovo22/yolo_webcam",
+      "revision": "caed00c9da5d1d945d90e32a808d0de61dcff25d",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "camera",
+      "type": "external",
+      "label": "Cámara USB / V4L2",
+      "sublabel": "Externo: USB / kernel Linux",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/v4l2_camera.cpp",
+          "line": 406,
+          "end_line": 445
+        }
+      ],
+      "tag": "Externo: USB / kernel Linux"
+    },
+    {
+      "id": "slot",
+      "type": "messagebus",
+      "label": "Último fotograma",
+      "sublabel": "native/daemon/",
+      "pos": [
+        370,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 907,
+          "end_line": 924
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "yolo",
+      "type": "backend",
+      "label": "Inferencia independiente",
+      "sublabel": "native/daemon/",
+      "pos": [
+        700,
+        40
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1124,
+          "end_line": 1182
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "history",
+      "type": "backend",
+      "label": "Historial del tracker",
+      "sublabel": "native/daemon/",
+      "pos": [
+        700,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1211,
+          "end_line": 1214
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "buffer",
+      "type": "messagebus",
+      "label": "Buffer de vista",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 934,
+          "end_line": 973
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "overlay",
+      "type": "backend",
+      "label": "Composición temporal",
+      "sublabel": "native/daemon/",
+      "pos": [
+        370,
+        260
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 980,
+          "end_line": 1010
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "view",
+      "type": "frontend",
+      "label": "Salida compartida",
+      "sublabel": "native/daemon/ + navegador",
+      "pos": [
+        370,
+        480
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1036,
+          "end_line": 1051
+        }
+      ],
+      "tag": "native/daemon/ + navegador"
+    }
+  ],
+  "connections": [
+    {
+      "id": "camera-slot",
+      "from": "camera",
+      "to": "slot",
+      "label": "captura"
+    },
+    {
+      "id": "slot-yolo",
+      "from": "slot",
+      "to": "yolo",
+      "label": "más reciente"
+    },
+    {
+      "id": "yolo-history",
+      "from": "yolo",
+      "to": "history",
+      "label": "resultados"
+    },
+    {
+      "id": "camera-buffer",
+      "from": "camera",
+      "to": "buffer",
+      "label": "copia"
+    },
+    {
+      "id": "buffer-overlay",
+      "from": "buffer",
+      "to": "overlay",
+      "label": "frame retrasado"
+    },
+    {
+      "id": "history-overlay",
+      "from": "history",
+      "to": "overlay",
+      "label": "cajas por tiempo"
+    },
+    {
+      "id": "overlay-view",
+      "from": "overlay",
+      "to": "view",
+      "label": "publicar"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Dos ritmos independientes",
+      "items": [
+        "La captura continúa mientras ncnn procesa otra imagen.",
+        "La inferencia no acumula una cola de frames pendientes."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Seguimiento temporal",
+      "items": [
+        "Dos resultados asociados confirman una pista.",
+        "Velocidad suavizada; expira tras 1200 ms sin observación."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Ramas opcionales",
+      "items": [
+        "Solo inferencia publica el frame que YOLO analizó.",
+        "Manual entrega captura y resultado separados; sin retardo."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Cámara USB / V4L2 · camera",
+      "items": [
+        "Carpeta: Externo: USB / kernel Linux",
+        "Función: Entrega frames mediante el adaptador V4L2.",
+        "Entradas: Escena óptica y formato/fps solicitados.",
+        "Salidas: Buffers MJPEG o YUYV; errores del dispositivo."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Último fotograma · slot",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Reemplaza capturas pendientes por la última.",
+        "Entradas: Frame propio, secuencia y reloj de captura.",
+        "Salidas: Una única captura disponible para YOLO."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Inferencia independiente · yolo",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Consume el frame reciente sin cola creciente.",
+        "Entradas: Ranura latest-frame, confianza y modelo.",
+        "Salidas: Resultado original y timestamp de origen."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Historial del tracker · history",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Conserva pistas confirmadas y snapshots.",
+        "Entradas: Resultados YOLO con secuencia/tiempo.",
+        "Salidas: Cajas consultables por tiempo de captura."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Buffer de vista · buffer",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Retiene vista retrasada con límites.",
+        "Entradas: Copias de captura y video_delay_ms.",
+        "Salidas: Frame elegible; 32 MiB/160 frames nominales."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Composición temporal · overlay",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Consulta cajas para la imagen mostrada.",
+        "Entradas: Frame retrasado e historia a su timestamp.",
+        "Salidas: Frame anotado o JPEG original sin cajas."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Salida compartida · view",
+      "items": [
+        "Carpeta: native/daemon/ + navegador",
+        "Función: Publica una salida para todos los clientes.",
+        "Entradas: JPEG compartido, frame_seq y suscriptores.",
+        "Salidas: Multipart MJPEG; imagen visible en dashboard."
+      ]
+    }
+  ]
+}

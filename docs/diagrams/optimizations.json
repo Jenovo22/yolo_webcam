@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Optimizaciones · costo y observabilidad",
+    "output": "docs/diagrams/optimizations.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Jenovo22/yolo_webcam",
+      "revision": "caed00c9da5d1d945d90e32a808d0de61dcff25d",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "shape",
+      "type": "database",
+      "label": "Entrada rectangular",
+      "sublabel": "models/",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "models/best_map_ncnn_320x256/manifest.json",
+          "line": 1,
+          "end_line": 22
+        }
+      ],
+      "tag": "models/"
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "Motor nativo ncnn",
+      "sublabel": "native/daemon/",
+      "pos": [
+        370,
+        60
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/detector.cpp",
+          "line": 518,
+          "end_line": 545
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "latest",
+      "type": "messagebus",
+      "label": "Selección reciente",
+      "sublabel": "native/daemon/",
+      "pos": [
+        700,
+        60
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1124,
+          "end_line": 1176
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "passthrough",
+      "type": "backend",
+      "label": "MJPEG directo",
+      "sublabel": "native/daemon/",
+      "pos": [
+        700,
+        280
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 983,
+          "end_line": 1004
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "paced",
+      "type": "backend",
+      "label": "Salida regulada",
+      "sublabel": "native/daemon/",
+      "pos": [
+        370,
+        280
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 926,
+          "end_line": 947
+        }
+      ],
+      "tag": "native/daemon/"
+    },
+    {
+      "id": "monitor",
+      "type": "backend",
+      "label": "Medición diferenciada",
+      "sublabel": "native/daemon/",
+      "pos": [
+        40,
+        280
+      ],
+      "size": [
+        210,
+        72
+      ],
+      "sources": [
+        {
+          "path": "native/daemon/cpu_monitor.cpp",
+          "line": 104,
+          "end_line": 175
+        },
+        {
+          "path": "native/daemon/runtime.cpp",
+          "line": 1899,
+          "end_line": 1990
+        }
+      ],
+      "tag": "native/daemon/"
+    }
+  ],
+  "connections": [
+    {
+      "id": "shape-engine",
+      "from": "shape",
+      "to": "engine",
+      "label": "entrada fija"
+    },
+    {
+      "id": "latest-engine",
+      "from": "latest",
+      "to": "engine",
+      "label": "frame elegido"
+    },
+    {
+      "id": "paced-passthrough",
+      "from": "paced",
+      "to": "passthrough",
+      "label": "si no hay cajas"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Reducir trabajo",
+      "items": [
+        "ncnn CPU con pesos ya exportados y memoria reutilizada.",
+        "No hay inferencia ni compresión por cliente adicional."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Medir correctamente",
+      "items": [
+        "Lectura V4L2 incluye espera; JPEG tiene tiempo separado.",
+        "CPU del proceso puede sumar más de un núcleo."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Validación pendiente en Pi",
+      "items": [
+        "Comparar 2 / 3 / 4 hilos y temperatura sostenida.",
+        "Fluidez visual y precisión requieren mediciones distintas."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Entrada rectangular · shape",
+      "items": [
+        "Carpeta: models/",
+        "Función: Reduce área del tensor manteniendo pesos propios.",
+        "Entradas: Manifest/export fijo 320×256.",
+        "Salidas: Menos celdas que 320×320; precisión por evaluar."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Motor nativo ncnn · engine",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Reutiliza pools y configura paralelismo ncnn.",
+        "Entradas: Pesos, tensor y número de hilos.",
+        "Salidas: Inferencia; memoria reutilizable entre ejecuciones."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Selección reciente · latest",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Selecciona solo la captura más reciente.",
+        "Entradas: Snapshots sustituidos en ranura de capacidad uno.",
+        "Salidas: Un frame para decodificar y analizar."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "MJPEG directo · passthrough",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Evita decode/encode cuando no hay cajas.",
+        "Entradas: MJPEG original y decisión de superposición.",
+        "Salidas: JPEG reenviado sin recompresión."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Salida regulada · paced",
+      "items": [
+        "Carpeta: native/daemon/",
+        "Función: Limita publicación y evita trabajo sin clientes.",
+        "Entradas: output_fps, clientes activos y frames.",
+        "Salidas: Vista a cadencia limitada; no acelera YOLO."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Medición diferenciada · monitor",
+      "items": [
+        "Carpeta: native/daemon/ + /proc externo",
+        "Función: Calcula deltas CPU y reúne telemetría del runtime.",
+        "Entradas: /proc/stat, self/task/*/stat, self/stat, self/status, meminfo, net/dev y reloj monótono.",
+        "Salidas: /status: CPU sistema/núcleos, proceso/hilos, RSS, RAM disponible y red total de interfaces."
+      ]
+    }
+  ]
+}
