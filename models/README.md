@@ -1,11 +1,21 @@
 # Modelos locales exportados para ncnn
 
-Estos directorios proceden del mismo `best.pt` del repositorio, con SHA-256
+Los directorios YOLOv8 de la tabla siguiente proceden del mismo `best.pt` del repositorio, con SHA-256
 `1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d`.
 Conservan las clases `0: knife`, `1: pistol` y la salida YOLOv8 completamente
 decodificada. Los exports `best_map_ncnn_*` usan el mismo hash de pesos que
 `best.pt`: son conversiones de formato y tamaño de entrada, no un entrenamiento
 nuevo. No sustituyen ni modifican el `.pt`.
+
+El detector alternativo [yolofastestv2_coco_352](yolofastestv2_coco_352/) tiene
+otra arquitectura y otros pesos: **COCO80 incluye knife, pero NO pistol**.
+Su entrada es 352×352, con resize BGR directo; no usar el letterbox RGB del
+modelo YOLOv8. Almacena pesos FP16 (~0,5 MB) y se configura inicialmente para
+cálculo FP32. El tamaño menor no demuestra una velocidad o precisión concreta.
+La procedencia y los hashes están en su manifest; no se lo presenta como un
+modelo personalizado entrenado con las dos clases. El flujo de preparación,
+exportación y empaquetado para futuros pesos de ambas clases está documentado
+en [YOLO-FastestV2](../docs/yolofastestv2.md).
 
 | Directorio | Entrada | Salida | Precisión | Evidencia y uso |
 |---|---|---|---|---|

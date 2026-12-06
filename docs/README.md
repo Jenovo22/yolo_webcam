@@ -6,6 +6,7 @@ Para operar el prototipo, comenzar por el [manual de usuario](user_manual.md#ini
 |---|---|
 | [Manual de usuario y desarrollo](user_manual.md) | Inicio rápido, selección/prueba de fuente, audio, errores, bring-up/reset, servicio, diagnóstico y evaluación |
 | [Runtime C++ nativo](native_runtime.md) | Compilar/ejecutar el daemon, contrato operativo, modelo ncnn y límites de plataforma |
+| [YOLO-FastestV2 y flujo offline](yolofastestv2.md) | Detector alternativo ligero, cobertura pública knife sin pistol, preparación de datos/pesos, exportación y empaquetado |
 | [Optimización para Lichee RV Dock D1](lichee_optimization.md) | Perfil CPU optativo, benchmark, comprobación INT8 y límites de hardware |
 | [Detección manual de capturas](manual_detection.md) | Vista previa limpia, botón de análisis, tiempos y resultado separado; perfil manual para la Lichee |
 | [Descripción del sistema](system_description.md) | Propósito, funcionamiento y límites conocidos |
@@ -31,4 +32,4 @@ El daemon C++/ncnn y su servidor HTTP están en `native/daemon/`; sus páginas y
 
 Los diagramas interactivos de arquitectura y ciclo de vida se guardan en `.archify/`; el mapa textual incluye además el recorrido del fotograma y enlaza los diagramas desde [code_map.md](code_map.md). Los documentos de `history/task-logs/` registran procesos pasados y no gobiernan el trabajo actual.
 
-La fuente común de los pasos, estados y problemas frecuentes del manual rápido y la pestaña Proyecto está en `project_catalog.py`. Cuando se edite esa guía, actualizar también su sección Markdown: las pruebas comprueban que no diverjan. El equipo confirma desarrollo inicial en PC Linux y comprobaciones en caliente posteriores en Lichee; faltan resultados detallados por escenario y mediciones de la Lichee RV Dock. Los registros de pruebas son evidencia técnica; no implican precisión de detección acreditada.
+La interfaz Python anterior conserva en `project_catalog.py` el catálogo histórico y una guía de referencia cuyos pasos coinciden con el manual vigente del runtime nativo. Al editar esa guía, actualizar también su sección Markdown: las pruebas comprueban que no diverjan. El daemon C++ sirve su propio dashboard y enlaza los documentos vigentes. El equipo confirma desarrollo inicial en PC Linux y comprobaciones en caliente posteriores en Lichee; faltan resultados detallados por escenario y mediciones sostenidas de la Lichee RV Dock. Los registros de pruebas son evidencia técnica; no implican precisión de detección acreditada.

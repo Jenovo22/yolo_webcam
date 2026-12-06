@@ -188,6 +188,12 @@ class NCNNTests(unittest.TestCase):
 
     @unittest.skipUnless(HOST_DAEMON.is_file() and MODEL_160X128_FP32.is_dir(), 'Host daemon or 160x128 model absent')
     def test_host_daemon_probe_benchmark_and_serve_synthetic(self):
+        import re
+
+        root = Path(__file__).resolve().parent.parent
+        model_320 = root / 'models/best_map_ncnn_320'
+        if not model_320.is_dir():
+            self.skipTest('Host server 320 model absent')
         probe_res=subprocess.run([str(HOST_DAEMON),'probe','--model-dir',str(MODEL_160X128_FP32)],
                                  capture_output=True,text=True,check=True)
         probe_json=json.loads(probe_res.stdout)
@@ -212,48 +218,100 @@ class NCNNTests(unittest.TestCase):
             sock.bind(('127.0.0.1',0))
             port=sock.getsockname()[1]
 
-        proc=subprocess.Popen([str(HOST_DAEMON),'serve','--model-dir',str(MODEL_160X128_FP32),
-                               '--synthetic','--fps','10','--motion-threshold','4.0',
-                               '--host','127.0.0.1','--port',str(port)],
-                              stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-        try:
-            deadline=time.monotonic()+10.0
-            status=None
-            while time.monotonic()<deadline:
-                try:
-                    with urllib.request.urlopen(f'http://127.0.0.1:{port}/health',timeout=1) as r:
-                        if json.loads(r.read())=={'ok':True}:
-                            break
-                except OSError:
-                    time.sleep(0.05)
-            else:
-                self.fail('linux_cam_daemon did not become healthy')
+        base=f'http://127.0.0.1:{port}'
+        with tempfile.TemporaryDirectory() as state_dir:
+            proc=subprocess.Popen([str(HOST_DAEMON),'serve','--root',str(root),
+                                   '--model-dir',str(model_320),'--state-dir',state_dir,
+                                   '--synthetic','--host','127.0.0.1','--port',str(port)],
+                                  stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+            try:
+                deadline=time.monotonic()+10.0
+                while time.monotonic()<deadline:
+                    try:
+                        with urllib.request.urlopen(base+'/health',timeout=1) as r:
+                            if json.loads(r.read())=={'ok':True}:
+                                break
+                    except OSError:
+                        time.sleep(0.05)
+                else:
+                    self.fail('linux_cam_daemon did not become healthy')
 
-            time.sleep(0.6)
-            with urllib.request.urlopen(f'http://127.0.0.1:{port}/status',timeout=2) as r:
-                status=json.loads(r.read())
-            self.assertEqual(status['state'],'running')
-            self.assertGreater(status['metrics']['frames_captured'],2)
-            self.assertGreater(status['metrics']['frames_skipped_motion'],0)
+                with urllib.request.urlopen(base+'/status',timeout=2) as r:
+                    status=json.loads(r.read())
+                self.assertEqual(status['state'],'needs_setup')
+                self.assertFalse(status['configured'])
+                self.assertEqual(status['metrics']['frames_captured'],0)
+                self.assertFalse(status['backend']['model_loaded'])
+                with urllib.request.urlopen(base+'/',timeout=2) as r:
+                    page=r.read().decode('utf-8')
+                token_match=re.search(r'const setupToken=("[^"]+");',page)
+                self.assertIsNotNone(token_match)
+                token=json.loads(token_match.group(1))
 
-            with urllib.request.urlopen(f'http://127.0.0.1:{port}/events',timeout=2) as r:
-                lines=[r.readline().decode('utf-8',errors='replace') for _ in range(3)]
-            self.assertIn('event: ready',''.join(lines))
+                def post(path,body):
+                    request=urllib.request.Request(base+path,data=json.dumps(body).encode(),
+                        headers={'Content-Type':'application/json','X-Setup-Token':token},method='POST')
+                    with urllib.request.urlopen(request,timeout=5) as response:
+                        self.assertEqual(response.status,200)
+                        return json.loads(response.read())
 
-            with urllib.request.urlopen(f'http://127.0.0.1:{port}/video_feed',timeout=3) as r:
-                buf=b''
-                while b'\xff\xd9' not in buf and len(buf)<200000:
-                    part=r.read(4096)
-                    if not part:
+                post('/configure',{'source_kind':'camera','source':'/dev/video0',
+                    'model_path':str(model_320),'confidence':0.5,'image_size':320,
+                    'width':320,'height':240,'fps':10,'inference_fps':10,'jpeg_quality':55,
+                    'inference_threads':1,'loop_video':False,'detection_mode':'continuous'})
+                deadline=time.monotonic()+10.0
+                while time.monotonic()<deadline:
+                    with urllib.request.urlopen(base+'/status',timeout=2) as r:
+                        status=json.loads(r.read())
+                    if status['metrics']['frames_inferred']>2 and status['metrics']['frames_captured']>2:
                         break
-                    buf+=part
-            start=buf.find(b'\xff\xd8')
-            end=buf.find(b'\xff\xd9',start+2) if start!=-1 else -1
-            self.assertNotEqual(start,-1)
-            self.assertNotEqual(end,-1)
-        finally:
-            proc.terminate()
-            exit_code=proc.wait(timeout=10)
-        self.assertEqual(exit_code,0)
+                    time.sleep(0.05)
+                else:
+                    self.fail(f'configured synthetic inference did not advance: {status}')
+                self.assertEqual(status['state'],'running')
+                self.assertTrue(status['configured'])
+                self.assertTrue(status['backend']['model_loaded'])
+                self.assertIsNone(status['last_error'])
+
+                with urllib.request.urlopen(base+'/events',timeout=2) as r:
+                    lines=[r.readline().decode('utf-8',errors='replace') for _ in range(3)]
+                self.assertIn('event: ready',''.join(lines))
+
+                with urllib.request.urlopen(base+'/video_feed',timeout=3) as r:
+                    length=0
+                    while True:
+                        line=r.readline()
+                        self.assertTrue(line,'MJPEG stream ended before its first frame')
+                        if line.lower().startswith(b'content-length:'):
+                            length=int(line.split(b':',1)[1])
+                        if length and line==b'\r\n':
+                            break
+                    self.assertGreater(length,0)
+                    self.assertLess(length,200000)
+                    jpeg=r.read(length)
+                self.assertEqual(len(jpeg),length)
+                self.assertTrue(jpeg.startswith(b'\xff\xd8'))
+                self.assertTrue(jpeg.endswith(b'\xff\xd9'))
+
+                post('/factory-reset',{'confirm':'RESET'})
+                with urllib.request.urlopen(base+'/status',timeout=2) as r:
+                    reset=json.loads(r.read())
+                self.assertEqual(reset['state'],'needs_setup')
+                self.assertFalse(reset['configured'])
+                self.assertFalse(reset['worker_alive'])
+                self.assertFalse(reset['backend']['model_loaded'])
+                self.assertEqual(reset['metrics']['frames_captured'],0)
+                self.assertTrue((model_320/'model.ncnn.bin').is_file())
+                persisted=json.loads((Path(state_dir)/'config.json').read_text())
+                self.assertFalse(persisted['configured'])
+            finally:
+                proc.terminate()
+                try:
+                    proc.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.communicate()
+                    raise
+            self.assertEqual(proc.returncode,0)
 
 if __name__=='__main__':unittest.main()

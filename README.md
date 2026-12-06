@@ -1,6 +1,6 @@
 # Linux Cam — detección local de cuchillos y pistolas
 
-Aplicación de detección local desarrollada inicialmente en PC Linux y posteriormente adaptada/comprobada en caliente en una plataforma Lichee, según confirmación del equipo. El runtime actual procesa cámara USB mediante ncnn/C++; presenta vista previa, detecciones bajo demanda o continuas, eventos y métricas. El runtime C++ aún no admite archivos de vídeo. No se conocen aquí el rendimiento sostenido ni la precisión validada en la Lichee; no hay hardware conectado durante esta implementación.
+Aplicación de detección local desarrollada inicialmente en PC Linux y adaptada a Lichee RV Dock. El runtime procesa cámara USB mediante ncnn/C++; presenta detecciones bajo demanda o continuas, eventos y métricas, y permite una vista mínima de inferencia anotada. El runtime C++ aún no admite archivos de vídeo. Las ejecuciones, mediciones puntuales y límites se registran en [runtime nativo](docs/native_runtime.md); la precisión con un dataset etiquetado y el rendimiento sostenido siguen pendientes.
 
 El equipo está integrado por Jerónimo Novoa (modelo y lógica/pipeline), Sergio Gil (plataforma Linux embebida e instrumentación) y Sebastián Torres (interfaz y carcasa). El equipo confirma que Sebastián diseñó y materializó físicamente la carcasa; las fotografías están pendientes de incorporación. El video permanece **En elaboración — pendiente de publicación e incorporación del enlace**.
 
@@ -18,6 +18,24 @@ cmake --build .runtime/native-build/bridge-host -j2
 ```
 
 Abra `http://127.0.0.1:3001`, elija una cámara USB, use «Probar cámara sin guardar» y después «Guardar e iniciar». Para probar el contrato en PC sin webcam agregue `--synthetic`; eso no valida cámara física ni la placa.
+
+## Detector alternativo YOLO-FastestV2
+
+El runtime nativo también acepta `models/yolofastestv2_coco_352`, una red
+ligera con entrada 352×352 y pesos públicos COCO80. **Detecta la clase knife,
+pero esos pesos no incluyen pistol.** La cobertura limitada se declara en el
+estado/interfaz; el modelo YOLOv8 personalizado de ambas clases se conserva.
+Cambiar de arquitectura requiere su propio preprocesado y decodificador, no
+renombrar ni convertir directamente nuestro `best.pt`.
+
+La [guía YOLO-FastestV2](docs/yolofastestv2.md) incluye ejecución, comparación
+con la misma escena y herramientas offline para preparar un dataset real,
+transferir pesos con una cabeza nueva de dos clases, exportar TorchScript
+para pnnx y empaquetar un manifest verificable. Preparar/exportar no equivale
+a entrenar; no se atribuye precisión de armas a los pesos COCO ni se generan
+datos o resultados de calibración ficticios. Las herramientas mantienen
+separados almacenamiento FP16 y cálculo FP32 y preservan las bibliotecas
+prioritarias del servicio.
 
 ## Pipeline Python anterior y herramientas offline
 

@@ -17,6 +17,49 @@ rápido en el C906. Un `.bin` pequeño tampoco demuestra precisión o consumo RA
 Las mediciones de otros equipos y el mAP COCO publicado no son resultados de
 este proyecto ni de detección específica de armas.
 
+## Medición física en Lichee RV Dock
+
+El 5 de diciembre de 2026 se compararon ambos modelos en la Lichee RV Dock
+(Allwinner D1/C906, Ubuntu Server 24.04.5, `riscv64`), con el daemon anterior
+detenido, backend `c906-xtheadc-novec`, un hilo, confianza 0,3 y **el mismo
+fotograma JPEG 320×240 capturado por la cámara de la placa**. El modelo
+YOLOv8 recibió entrada 320; YOLO-FastestV2 recibió entrada 352, según su
+manifest. Son tiempos de inferencia aislada sobre una imagen, no FPS sostenidos
+ni una medición de precisión.
+
+| Modelo | Cálculo / almacenamiento | Muestras | Primera inferencia | Mediana | Media | RSS del proceso |
+|---|---:|---:|---:|---:|---:|---:|
+| YOLOv8 personalizado, 320 | FP32 / FP32 | 3 | 2889,01 ms | 2660,76 ms | 2657,65 ms | 55032 KiB (53,7 MiB) |
+| YOLO-FastestV2 COCO80, 352 | FP32 / FP16 | 10 | 772,90 ms | 621,46 ms | 621,27 ms | 18224 KiB (17,8 MiB) |
+| YOLO-FastestV2 COCO80, 352 | FP16 / FP16 | 10 | 855,97 ms | 753,45 ms | 758,63 ms | 13044 KiB (12,7 MiB) |
+
+En esta prueba puntual, YOLO-FastestV2 con cálculo FP32 tuvo una mediana
+aproximadamente **4,28 veces menor** y el proceso informó cerca de **67 % menos
+RSS** que YOLOv8. El cálculo FP16 fue aproximadamente 21 % más lento que FP32;
+por eso la configuración operativa usa cálculo FP32 y pesos almacenados en
+FP16. La inversa de 621,46 ms equivale a 1,61 inferencias/s solo como
+estimación de latencia aislada: no se debe presentar como FPS sostenido del
+servicio.
+
+Después se dejó en ejecución el modo `--inference-only` con cámara `/dev/video0`,
+captura 320×240, modelo YOLO-FastestV2 y la advertencia de que faltan pistolas.
+`/status` informó estado `running`, fuente `streaming`, backend cargado y
+`last_error: null`. Se recibieron tres partes MJPEG completas cuyo JPEG tenía
+marcadores SOI/EOI válidos. En las dos lecturas del estado, `frames_published`
+y `jpeg_encodes` coincidían (381 y luego 384), y las inferencias completadas
+pasaron de 382 a 385. Esta comprobación confirma que el stream anotado está
+vivo; no mide su tasa sostenida ni valida cajas para una escena positiva.
+
+El fotograma usado para la comparación y los JSON de benchmark y estado quedan
+en `.runtime/diagnostics/yfast-measurements/` en la Lichee y no se publican en
+Git porque incluyen evidencia de cámara local. La escena dio puntuación máxima
+de knife 0,0102 y pistol 0; las salidas de benchmark no produjeron cajas a
+confianza 0,3. Eso no permite concluir precisión o recall. Hace falta un
+conjunto etiquetado e independiente para validar cobertura, falsos positivos y
+objetos pequeños antes de tratar FastestV2 como sustituto funcional del modelo
+personalizado. Los pesos públicos incluidos siguen detectando solo la clase
+COCO `knife`, no `pistol`.
+
 Fuentes fijadas:
 
 - Runtime/modelo de referencia Qengineering:
