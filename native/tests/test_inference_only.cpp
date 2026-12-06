@@ -84,6 +84,49 @@ void test_default(const std::string& root,const std::filesystem::path& directory
     {std::lock_guard<std::mutex> lock(state.mu);require(state.frames_inferred==0,"default manual does not auto-infer");}
     runtime.stop();
 }
+void test_model_capabilities(const std::string& root,const std::filesystem::path& directory) {
+    const auto models=std::filesystem::path(root)/"models";
+    const std::string fast=(models/"yolofastestv2_coco_352").string();
+    const std::string original=(models/"best_map_ncnn_320").string();
+    const auto state_dir=make_state(directory,fast);
+    std::ifstream input(directory/"config.json");
+    std::string config{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>()};
+    const auto size=config.find("\"image_size\":320");
+    require(size!=std::string::npos,"test manifest size fixture");
+    config.replace(size,std::string("\"image_size\":320").size(),"\"image_size\":352");
+    std::ofstream(directory/"config.json")<<config;
+    lc::SharedState state;
+    lc::RuntimeController runtime(state,root,state_dir,"127.0.0.1","","",original,true,0,true);
+    std::string error;require(runtime.initialize(error),error.c_str());
+    require(runtime.settings().image_size==352,"runtime accepts selected manifest input352");
+    const auto html=runtime.handle(get("/")).body;
+    require(html.find("no detecta pistolas")!=std::string::npos,"minimal page warns about missing pistol capability");
+    const auto document=runtime.handle(get("/documents/yolofastestv2"));
+    require(document.status==200 && document.content_type=="text/plain; charset=utf-8" &&
+            document.body.find("YOLO-FastestV2")!=std::string::npos,"fixed YOLO-FastestV2 documentation route");
+    require(runtime.handle(get("/documents/../.runtime/config.json")).status==404,"documentation cannot read arbitrary paths");
+    auto query=get("/documents/yolofastestv2");query.query="file=.runtime/config.json";
+    require(runtime.handle(query).status==404,"documentation route rejects file queries");
+    require(runtime.handle(get("/project")).body.find("/documents/yolofastestv2")!=std::string::npos,"Project links detector guide");
+
+    const auto status=runtime.handle(get("/status")).body;
+    require(status.find("\"architecture\":\"yolofastestv2\"")!=std::string::npos &&
+            status.find("\"missing_targets\":[\"pistol\"]")!=std::string::npos &&
+            status.find("\"weight_storage\":\"fp16\"")!=std::string::npos,"status exposes truthful architecture and capabilities");
+    require(runtime.handle(get("/control")).body.find("max=\"2048\"")!=std::string::npos,"control does not pin model selection to320");
+    lc::HttpRequest request;request.method="POST";request.path="/configure";request.peer_ip="127.0.0.1";
+    request.headers["content-type"]="application/json";request.headers["x-setup-token"]=runtime.setup_token();
+    request.body="{\"model_path\":\""+fast+"\",\"image_size\":320}";
+    require(runtime.handle(request).status==422,"mismatched manifest dimensions rejected");
+    request.path="/factory-reset";request.body="{\"confirm\":\"RESET\"}";
+    require(runtime.handle(request).status==200,"factory reset still operates after architecture switch");
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.model_warning.empty(),"reset restores default model capabilities");}
+    runtime.stop();
+    lc::SharedState fresh_state;
+    lc::RuntimeController fresh(fresh_state,root,(directory/"fresh").string(),"127.0.0.1","","",fast,true,0,true);
+    require(fresh.initialize(error),error.c_str());
+    require(fresh.settings().image_size==352,"new bring-up defaults match selected model352");
+}
 void test_setup_and_boxes(const std::string& root,const std::filesystem::path& directory) {
     lc::SharedState state;
     lc::RuntimeController runtime(state,root,directory.string(),"127.0.0.1","","","",true,0,true);
@@ -107,6 +150,7 @@ int main(int argc,char** argv) {
         test_profile(root,std::filesystem::path(directory)/"profile");
         test_default(root,std::filesystem::path(directory)/"default");
         test_setup_and_boxes(root,std::filesystem::path(directory)/"setup");
+        test_model_capabilities(root,std::filesystem::path(directory)/"capabilities");
         std::filesystem::remove_all(directory);
         std::cout<<"inference-only profile passed\n";
         return 0;

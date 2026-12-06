@@ -30,3 +30,15 @@ The additional `riscv64-scalar` bridge links the target system's libstdc++ and
 libgcc dynamically. It deliberately avoids static vendor runtime archives and
 uses only `-march=rv64gc -mabi=lp64d`; it is not labelled as vector accelerated.
 The same ncnn BSD notices still accompany it.
+
+The YOLO-FastestV2 decoder adapts Q-engineering's BSD-3-Clause implementation,
+copyright 2022 Q-engineering, pinned to commit
+`18ffe3ad70ad45918722ec4ef9538ddb09f8e134`:
+https://github.com/Qengineering/YoloFastestV2-ncnn-Raspberry-Pi-4/tree/18ffe3ad70ad45918722ec4ef9538ddb09f8e134
+Its complete required notice is preserved in
+[QENGINEERING_LICENSE.txt](QENGINEERING_LICENSE.txt) and must accompany daemon
+binaries containing this decoder. The separately distributed public reference
+weights retain their accompanying license in
+[`models/yolofastestv2_coco_352/LICENSE`](../models/yolofastestv2_coco_352/LICENSE).
+Those COCO weights include knife but not pistol; redistribution and conversion
+do not add a class or establish detection accuracy.

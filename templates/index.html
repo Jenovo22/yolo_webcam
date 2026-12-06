@@ -2,6 +2,7 @@
 {% block title %}Linux Cam · Cámara{% endblock %}
 {% block content %}
 <div class="page-heading"><div><p class="eyebrow">CENTRO DE SUPERVISIÓN</p><h1>Cámara</h1><p class="muted">Fuente, detecciones y operación del dispositivo en un solo lugar.</p></div><span id="state" class="state-badge" role="status">Conectando</span></div>
+<p id="model-capability-warning" class="notice" role="status" hidden></p>
 <p id="worker-status" class="worker-state" role="status">Consultando worker y fuente…</p>
 <div class="operation-grid">
   <section class="panel video-panel" aria-labelledby="video-heading">
@@ -50,10 +51,11 @@
 <div class="full"><label for="camera-choice">Cámaras USB enumeradas</label><select id="camera-choice"><option value="">Entrada manual / elegir dispositivo</option></select><p id="camera-list-note" class="muted compact">La enumeración no abre dispositivos.</p></div>
 <div><label for="source_kind">Tipo de fuente</label><select id="source_kind" name="source_kind"><option value="camera">Cámara USB</option><option value="video">Archivo de vídeo local</option></select></div>
 <div><label for="source">Índice o ruta local</label><input id="source" name="source" required placeholder="0, /dev/video0 o /ruta/video.mp4"></div>
+<div class="full" id="model-preset-field" hidden><label for="model-preset">Detector nativo</label><select id="model-preset"><option value="">Personalizado / ruta manual</option><option value="yolov8">YOLOv8 · cuchillos y pistolas · 320×320</option><option value="yolofastestv2">YOLO-FastestV2 COCO · solo cuchillos, sin pistolas · 352×352</option></select><p class="muted compact">Seleccionar rellena la ruta y el tamaño. Pulse Guardar e iniciar para aplicar el cambio. <a href="/documents/yolofastestv2">Guía de YOLO-FastestV2 y entrenamiento</a>.</p></div>
 <div class="full"><label for="model_path">Archivo local del modelo</label><input id="model_path" name="model_path" required></div>
 <div class="full"><label for="detection_mode">Modo de detección</label><select id="detection_mode" name="detection_mode"><option value="continuous">Continuo: analizar cada fotograma</option><option value="manual">Manual: vista previa y botón Detectar ahora</option></select><p class="muted compact">En manual, 416 ofrece más detalle que 160; 640 puede tardar más. Ningún tamaño garantiza precisión.</p></div>
 <div><label for="confidence">Confianza mínima</label><input id="confidence" name="confidence" type="number" min="0" max="1" step="0.01" required></div>
-<div><label for="image_size">Tamaño de entrada del modelo (fijo)</label><input id="image_size" name="image_size" type="number" min="320" max="320" required></div>
+<div><label for="image_size">Tamaño de entrada según el manifest</label><input id="image_size" name="image_size" type="number" min="32" max="2048" step="32" required></div>
 <div><label for="width">Ancho solicitado</label><input id="width" name="width" type="number" min="16" max="4096" required></div>
 <div><label for="height">Alto solicitado</label><input id="height" name="height" type="number" min="16" max="4096" required></div>
 <div><label for="fps-input">Límite de cámara y vista previa (FPS)</label><input id="fps-input" name="fps" type="number" min="1" max="60" required></div>

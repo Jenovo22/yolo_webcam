@@ -371,6 +371,36 @@ std::string get_query_value(const std::string& query, const std::string& wanted,
     return result;
 }
 
+std::string string_array_json(const std::vector<std::string>& values) {
+    std::ostringstream out;
+    out << '[';
+    for (size_t i=0; i<values.size(); ++i) { if (i) out << ','; out << '"' << json_escape(values[i]) << '"'; }
+    out << ']';
+    return out.str();
+}
+
+// Caller holds state.mu, except during construction before workers exist.
+void set_model_metadata(SharedState& state, const ModelManifest& manifest) {
+    const auto missing=manifest.missing_targets();
+    state.model_warning.clear();
+    if (!missing.empty()) {
+        state.model_warning="Modelo experimental: no detecta ";
+        for (size_t i=0; i<missing.size(); ++i) {
+            if (i) state.model_warning += ", ";
+            state.model_warning += missing[i]=="pistol" ? "pistolas" : "cuchillos";
+        }
+        state.model_warning += ".";
+    }
+    state.model_metadata_json=",\"architecture\":\"" + std::string(manifest.is_yolofastestv2()?"yolofastestv2":"yolov8") +
+        "\",\"format\":\"" + json_escape(manifest.format) + "\",\"weight_storage\":\"" +
+        json_escape(manifest.weight_storage) + "\",\"compute_precision\":\"" + json_escape(manifest.precision) +
+        "\",\"model_names\":" + string_array_json(manifest.names) + ",\"supported_targets\":" +
+        string_array_json(manifest.supported_targets()) + ",\"missing_targets\":" + string_array_json(missing) +
+        ",\"warning\":\"" + json_escape(state.model_warning) + "\"";
+    state.input_width=manifest.input_width;
+    state.input_height=manifest.input_height;
+}
+
 }  // namespace
 
 RuntimeController::RuntimeController(SharedState& state, std::string root_dir, std::string state_dir,
@@ -387,6 +417,10 @@ RuntimeController::RuntimeController(SharedState& state, std::string root_dir, s
     defaults_.model_path = model_dir_.empty() ? "models/best_map_ncnn_320" : model_dir_;
     defaults_.confidence = 0.5;
     defaults_.image_size = 320;
+    ModelManifest initial_manifest;
+    std::string manifest_error;
+    const bool initial_model_valid=load_manifest(absolute_from_root(defaults_.model_path),initial_manifest,manifest_error);
+    if (initial_model_valid) defaults_.image_size=initial_manifest.input_size;
     defaults_.width = 320;
     defaults_.height = 240;
     defaults_.fps = 5;
@@ -404,6 +438,7 @@ RuntimeController::RuntimeController(SharedState& state, std::string root_dir, s
     state_.input_height = 320;
     state_.state = "needs_setup";
     state_.source_status = "offline";
+    if (initial_model_valid) set_model_metadata(state_,initial_manifest);
 }
 
 RuntimeController::~RuntimeController() { stop(); }
@@ -535,6 +570,7 @@ bool RuntimeController::load_config(std::string& error) {
         std::string manifest_error;
         if (load_manifest(absolute_from_root(settings_.model_path), selected_manifest, manifest_error)) {
             state_.backend_precision = selected_manifest.precision;
+            set_model_metadata(state_, selected_manifest);
             state_.calibration_image_count = selected_manifest.calibration_image_count;
             state_.quantized_convolutions = selected_manifest.quantized_convolutions;
             state_.total_convolutions = selected_manifest.total_convolutions;
@@ -621,7 +657,7 @@ bool RuntimeController::validate_settings(const RuntimeSettings& s, std::string&
         error = "confidence debe estar entre 0 y 1.";
         return false;
     }
-    if (s.image_size != 320) { error = "El modelo de ejecución está fijado a 320 × 320."; return false; }
+
     if (s.width < 16 || s.width > 4096 || s.height < 16 || s.height > 4096 ||
         s.fps < 1 || s.fps > 60 || s.inference_fps < 1 || s.inference_fps > 60 ||
         s.jpeg_quality < 1 || s.jpeg_quality > 100 || s.inference_threads != 1) {
@@ -639,9 +675,9 @@ bool RuntimeController::validate_settings(const RuntimeSettings& s, std::string&
     }
     ModelManifest manifest;
     if (!load_manifest(model, manifest, error)) return false;
-    if (manifest.input_width != 320 || manifest.input_height != 320 ||
-        (manifest.precision != "fp32" && manifest.precision != "fp16" && manifest.precision != "int8")) {
-        error = "Se requiere export ncnn 320 × 320 FP32, FP16 compatible con el backend o INT8 con calibration metadata válida.";
+    if (s.image_size != manifest.input_size ||
+        (!manifest.is_yolofastestv2() && (manifest.input_width != 320 || manifest.input_height != 320))) {
+        error = "El tamaño de entrada debe coincidir con el manifest; YOLOv8 conserva 320 × 320.";
         return false;
     }
     return true;
@@ -928,6 +964,7 @@ void RuntimeController::inference_loop(uint64_t generation) {
                     detector_ready = true;
                     std::lock_guard<std::mutex> state_lock(state_.mu);
                     state_.backend_precision = detector_->manifest().precision;
+                    set_model_metadata(state_, detector_->manifest());
                     state_.input_width = detector_->manifest().input_width;
                     state_.input_height = detector_->manifest().input_height;
                     state_.model_loaded = true;
@@ -1253,6 +1290,7 @@ HttpResponse RuntimeController::configure(const HttpRequest& request) {
         state_.source_value = next.source;
         state_.detection_mode = next.detection_mode;
         state_.backend_precision = next_manifest.precision;
+        set_model_metadata(state_, next_manifest);
         state_.model_loaded = false;
         state_.calibration_image_count = next_manifest.calibration_image_count;
         state_.quantized_convolutions = next_manifest.quantized_convolutions;
@@ -1284,6 +1322,7 @@ HttpResponse RuntimeController::configure(const HttpRequest& request) {
             state_.model_loaded = false;
             if (have_restored_manifest) {
                 state_.backend_precision = restored_manifest.precision;
+                set_model_metadata(state_, restored_manifest);
                 state_.calibration_image_count = restored_manifest.calibration_image_count;
                 state_.quantized_convolutions = restored_manifest.quantized_convolutions;
                 state_.total_convolutions = restored_manifest.total_convolutions;
@@ -1353,6 +1392,11 @@ HttpResponse RuntimeController::factory_reset(const HttpRequest& request) {
         state_.inference_captured_at.clear();
         state_.inference_status = "idle";
         state_.backend_precision = "fp32";
+        ModelManifest reset_manifest;
+        std::string manifest_error;
+        if (load_manifest(absolute_from_root(defaults_.model_path),reset_manifest,manifest_error))
+            set_model_metadata(state_,reset_manifest);
+        else { state_.model_metadata_json.clear(); state_.model_warning.clear(); }
         state_.model_loaded = false;
         state_.calibration_image_count = 0;
         state_.quantized_convolutions = 0;
@@ -1562,6 +1606,7 @@ void RuntimeController::manual_job(uint64_t generation, std::string id, Captured
             if (generation == generation_.load()) {
                 state_.model_loaded = true;
                 state_.backend_precision = detector_->manifest().precision;
+                set_model_metadata(state_, detector_->manifest());
                 state_.input_width = detector_->manifest().input_width;
                 state_.input_height = detector_->manifest().input_height;
                 state_.calibration_image_count = detector_->manifest().calibration_image_count;
@@ -1611,6 +1656,7 @@ void RuntimeController::manual_job(uint64_t generation, std::string id, Captured
         state_.manual_model_load_ms = load_ms;
         state_.model_loaded = true;
         state_.backend_precision = detector_->manifest().precision;
+        set_model_metadata(state_, detector_->manifest());
         state_.input_width = detector_->manifest().input_width;
         state_.input_height = detector_->manifest().input_height;
         state_.calibration_image_count = detector_->manifest().calibration_image_count;
@@ -1812,7 +1858,7 @@ std::string RuntimeController::status_json() const {
             ? ("{\"images\":" + std::to_string(state_.calibration_image_count) +
                ",\"quantized_convolutions\":" + std::to_string(state_.quantized_convolutions) +
                ",\"total_convolutions\":" + std::to_string(state_.total_convolutions) + "}")
-            : "null") << "}"
+            : "null") << state_.model_metadata_json << "}"
         << ",\"detections\":" << detections_json(state_.detections)
         << ",\"metrics\":{\"fps\":" << json_number(state_.fps)
         << ",\"preview_fps\":" << json_number(inference_only_ ? state_.display_fps : state_.fps)
@@ -1864,7 +1910,7 @@ HttpResponse RuntimeController::document(const HttpRequest& request) const {
         {"verification", "verification_matrix.md"}, {"system", "system_description.md"},
         {"architecture", "architecture.md"}, {"team", "team_contributions.md"},
         {"ai", "ai_usage.md"}, {"history", "history/documentacion-inicial.md"},
-        {"native-runtime", "native_runtime.md"}
+        {"native-runtime", "native_runtime.md"}, {"yolofastestv2", "yolofastestv2.md"}
     };
     const std::string key = request.path.substr(std::string("/documents/").size());
     const auto it = files.find(key);
@@ -1889,13 +1935,20 @@ HttpResponse RuntimeController::inference_view() const {
         return {200, "text/html; charset=utf-8",
                 "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Linux Cam</title><p>Complete la configuración inicial en <a href=\"/control\">Configuración</a>.</p></html>", {}};
     }
-    const std::string html = R"HTML(<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Cam · Inferencia</title><style>html,body{margin:0;width:100%;height:100%;background:#080d13}body{display:grid;place-items:center}main{width:min(100%,960px);border:1px solid #263343;background:#000;aspect-ratio:4/3;display:grid;place-items:center}img{display:block;width:100%;height:100%;object-fit:contain;color:#cbd5e1}</style></head><body><main><img id="inference-video" src="/video_feed" alt="Esperando el primer fotograma analizado…"></main><script>const video=document.getElementById('inference-video');video.addEventListener('error',()=>setTimeout(()=>{video.src='/video_feed?t='+Date.now()},3000));</script></body></html>)HTML";
+    std::string html = R"HTML(<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Cam · Inferencia</title><style>html,body{margin:0;width:100%;height:100%;background:#080d13}body{display:grid;place-items:center}main{width:min(100%,960px);border:1px solid #263343;background:#000;aspect-ratio:4/3;display:grid;place-items:center}img{display:block;width:100%;height:100%;object-fit:contain;color:#cbd5e1}</style></head><body><main><img id="inference-video" src="/video_feed" alt="Esperando el primer fotograma analizado…"></main><script>const video=document.getElementById('inference-video');video.addEventListener('error',()=>setTimeout(()=>{video.src='/video_feed?t='+Date.now()},3000));</script></body></html>)HTML";
+    std::string warning;
+    { std::lock_guard<std::mutex> lock(state_.mu); warning=state_.model_warning; }
+    if (!warning.empty()) {
+        const std::string notice="<p role=\"status\" style=\"position:fixed;top:0;margin:0;padding:6px 10px;background:#332900;color:#ffe49b;font:13px sans-serif\">"+warning+"</p>";
+        const auto body=html.find("<body>");
+        if (body!=std::string::npos) html.insert(body+6,notice);
+    }
     return {200, "text/html; charset=utf-8", html, {}};
 }
 
 HttpResponse RuntimeController::dashboard(bool project) const {
     if (project) {
-        const std::string html = R"HTML(<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Cam · Proyecto</title><link rel="stylesheet" href="/static/dashboard.css"></head><body><a class="skip-link" href="#main">Saltar al contenido</a><header class="app-header"><a class="brand" href="/"><span class="brand-mark">LC</span><span>LINUX CAM<small>Supervisión visual local</small></span></a><nav class="tabs"><a href="/">Cámara</a><a href="/project" aria-current="page">Proyecto</a></nav><span class="header-context">Runtime ncnn en C++</span></header><main id="main"><div class="page-heading"><div><p class="eyebrow">DOCUMENTACIÓN Y ENTREGA</p><h1>Proyecto</h1><p class="muted">Manual, requisitos y evidencias del equipo.</p></div></div><section class="panel operator-guide"><h2>Inicio rápido</h2><ol><li>Abra Cámara y complete la configuración inicial desde el equipo local.</li><li>Elija una cámara USB y use Probar cámara antes de guardar.</li><li>Conserve el modelo ncnn FP32 320 × 320 dentro de <code>models/</code>.</li><li>Use Detectar ahora para una captura puntual; el modo continuo analiza cada fotograma.</li><li>Consulte las métricas, alertas e historial en la pestaña Cámara.</li></ol><h2>Documentos del proyecto</h2><ul class="source-list"><li><a href="/documents/manual">Manual de usuario</a></li><li><a href="/documents/requirements">Requisitos</a></li><li><a href="/documents/verification">Matriz de verificación</a></li><li><a href="/documents/system">Descripción del sistema</a></li><li><a href="/documents/architecture">Arquitectura</a></li><li><a href="/documents/team">Roles y aportes</a></li><li><a href="/documents/ai">Uso de IA</a></li><li><a href="/documents/native-runtime">Runtime C++ nativo</a></li><li><a href="/documents/history">Historial documental</a></li><li><a href="/documents/index">Índice documental</a></li></ul><p class="muted">Los documentos se sirven como texto de solo lectura mediante una lista fija de rutas.</p></section></main><footer class="app-footer">Linux Cam · Prototipo de supervisión. Las detecciones requieren verificación.</footer></body></html>)HTML";
+        const std::string html = R"HTML(<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Cam · Proyecto</title><link rel="stylesheet" href="/static/dashboard.css"></head><body><a class="skip-link" href="#main">Saltar al contenido</a><header class="app-header"><a class="brand" href="/"><span class="brand-mark">LC</span><span>LINUX CAM<small>Supervisión visual local</small></span></a><nav class="tabs"><a href="/">Cámara</a><a href="/project" aria-current="page">Proyecto</a></nav><span class="header-context">Runtime ncnn en C++</span></header><main id="main"><div class="page-heading"><div><p class="eyebrow">DOCUMENTACIÓN Y ENTREGA</p><h1>Proyecto</h1><p class="muted">Manual, requisitos y evidencias del equipo.</p></div></div><section class="panel operator-guide"><h2>Inicio rápido</h2><ol><li>Abra Cámara y complete la configuración inicial desde el equipo local.</li><li>Elija una cámara USB y use Probar cámara antes de guardar.</li><li>Seleccione el detector y su tamaño desde Configuración: YOLOv8 320 o YOLO-FastestV2 352. Los pesos COCO públicos no detectan pistolas.</li><li>Use Detectar ahora para una captura puntual; el modo continuo analiza cada fotograma.</li><li>Consulte las métricas, alertas e historial en la pestaña Cámara.</li></ol><h2>Documentos del proyecto</h2><ul class="source-list"><li><a href="/documents/manual">Manual de usuario</a></li><li><a href="/documents/requirements">Requisitos</a></li><li><a href="/documents/verification">Matriz de verificación</a></li><li><a href="/documents/system">Descripción del sistema</a></li><li><a href="/documents/architecture">Arquitectura</a></li><li><a href="/documents/team">Roles y aportes</a></li><li><a href="/documents/ai">Uso de IA</a></li><li><a href="/documents/native-runtime">Runtime C++ nativo</a></li><li><a href="/documents/yolofastestv2">YOLO-FastestV2: capacidades y entrenamiento</a></li><li><a href="/documents/history">Historial documental</a></li><li><a href="/documents/index">Índice documental</a></li></ul><p class="muted">Los documentos se sirven como texto de solo lectura mediante una lista fija de rutas.</p></section></main><footer class="app-footer">Linux Cam · Prototipo de supervisión. Las detecciones requieren verificación.</footer></body></html>)HTML";
         return {200, "text/html; charset=utf-8", html, {}};
     }
     std::string page = read_text((std::filesystem::path(root_dir_) / "templates" / "index.html").string());
@@ -1951,10 +2004,7 @@ HttpResponse RuntimeController::dashboard(bool project) const {
     if (pos != std::string::npos) base.replace(pos, model_label.size(), "Directorio del modelo ncnn (.param/.bin)");
     const std::string size_help = "En manual, 416 ofrece más detalle que 160; 640 puede tardar más. Ningún tamaño garantiza precisión.";
     pos = base.find(size_help);
-    if (pos != std::string::npos) base.replace(pos, size_help.size(), "Runtime fijado a 320 × 320 y un hilo. La precisión requiere evaluación con datos del proyecto.");
-    const std::string size_input = "<input id=\"image_size\" name=\"image_size\" type=\"number\" min=\"32\" max=\"2048\" required>";
-    pos = base.find(size_input);
-    if (pos != std::string::npos) base.replace(pos, size_input.size(), "<input id=\"image_size\" name=\"image_size\" type=\"number\" min=\"320\" max=\"320\" value=\"320\" required>");
+    if (pos != std::string::npos) base.replace(pos, size_help.size(), "El tamaño de entrada debe coincidir con el modelo seleccionado; el runtime usa un hilo. La precisión requiere evaluación.");
     const std::string thread_input = "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"0\" max=\"64\" value=\"0\" required>";
     pos = base.find(thread_input);
     if (pos != std::string::npos) base.replace(pos, thread_input.size(), "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"1\" max=\"1\" value=\"1\" required>");

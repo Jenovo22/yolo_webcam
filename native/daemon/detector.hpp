@@ -19,6 +19,16 @@ struct ModelManifest {
     std::string bin_path;
     std::string input_blob;
     std::string output_blob;
+    std::vector<std::string> output_blobs;
+    std::vector<std::string> names = {"knife", "pistol"};
+    std::vector<float> anchors;
+    std::vector<int> strides;
+    std::string weight_storage = "fp32";
+    float nms_iou = 0.7f;
+
+    bool is_yolofastestv2() const { return format == "yolofastestv2-ncnn"; }
+    std::vector<std::string> supported_targets() const;
+    std::vector<std::string> missing_targets() const;
     int calibration_image_count = 0;
     int quantized_convolutions = 0;
     int total_convolutions = 0;
@@ -43,6 +53,12 @@ struct InferenceDiagnostics {
 
 bool load_manifest(const std::string& model_dir, ModelManifest& out, std::string& err);
 
+// Decode the model-specific two-head layout; labels keep their original class IDs.
+bool decode_yolofastestv2(const std::vector<ncnn::Mat>& heads, const ModelManifest& manifest,
+                         int source_width, int source_height, float confidence,
+                         std::vector<Detection>& detections, std::string& error,
+                         InferenceDiagnostics* diagnostics = nullptr);
+
 class Detector {
 public:
     Detector() = default;
@@ -60,6 +76,9 @@ public:
     static const char* target_name();
 
 private:
+    bool infer_yolofastestv2(const uint8_t* bgr, int width, int height, float confidence,
+                            std::vector<Detection>& detections, std::string& error,
+                            InferenceDiagnostics* diagnostics) const;
     ModelManifest manifest_;
     ncnn::Net net_;
     int expected_anchors_ = 0;

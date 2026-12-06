@@ -305,8 +305,8 @@ int cmd_detect_once(int argc, char** argv) {
         std::cerr << "Model manifest failed: " << err << "\n";
         return 1;
     }
-    if (manifest.input_size != 320 || manifest.input_width != 320 ||
-        manifest.input_height != 320 || manifest.precision != "fp32") {
+    if (!manifest.is_yolofastestv2() && (manifest.input_size != 320 || manifest.input_width != 320 ||
+        manifest.input_height != 320 || manifest.precision != "fp32")) {
         std::cerr << "detect-once requires the project's 320x320 FP32 export; got "
                   << manifest.input_width << "x" << manifest.input_height << " "
                   << manifest.precision << "\n";

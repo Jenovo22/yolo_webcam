@@ -12,6 +12,7 @@ add_executable(linux_cam_daemon
   daemon/main.cpp
   daemon/v4l2_camera.cpp
   daemon/detector.cpp
+  daemon/yolofastestv2.cpp
   daemon/isa_probe.cpp
   daemon/http_server.cpp
   daemon/runtime.cpp
@@ -51,9 +52,14 @@ if(LINUX_CAM_BUILD_TESTS)
     daemon/http_server.cpp
     daemon/v4l2_camera.cpp
     daemon/detector.cpp
+    daemon/yolofastestv2.cpp
     daemon/isa_probe.cpp
   )
   target_link_libraries(test_inference_only PRIVATE ncnn Threads::Threads)
   target_compile_features(test_inference_only PRIVATE cxx_std_17)
   add_test(NAME inference_only COMMAND test_inference_only "${CMAKE_CURRENT_SOURCE_DIR}/..")
+  add_executable(test_yolofastestv2 tests/test_yolofastestv2.cpp daemon/detector.cpp daemon/yolofastestv2.cpp)
+  target_link_libraries(test_yolofastestv2 PRIVATE ncnn Threads::Threads)
+  target_compile_features(test_yolofastestv2 PRIVATE cxx_std_17)
+  add_test(NAME yolofastestv2 COMMAND test_yolofastestv2 "${CMAKE_CURRENT_SOURCE_DIR}/..")
 endif()

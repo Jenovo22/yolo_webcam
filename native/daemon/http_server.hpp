@@ -43,6 +43,8 @@ struct SharedState {
     bool worker_alive = false;
     std::string backend_target;
     std::string backend_precision;
+    std::string model_metadata_json;
+    std::string model_warning;
     bool model_loaded = false;
     int calibration_image_count = 0;
     int quantized_convolutions = 0;

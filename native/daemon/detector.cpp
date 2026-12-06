@@ -1,4 +1,5 @@
 #include "detector.hpp"
+#include "model_integrity.hpp"
 
 #include <mat.h>
 #include <simpleocv.h>
@@ -6,8 +7,13 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cerrno>
+#include <climits>
 #include <cstdio>
 #include <fstream>
+#include <iomanip>
+#include <set>
+#include <limits>
 #include <sstream>
 #include <vector>
 
@@ -95,16 +101,81 @@ bool json_get_int(const std::string& json, const std::string& key, int& out) {
         return false;
     }
     char* endptr = nullptr;
+    errno = 0;
     long val = std::strtol(json.c_str() + pos, &endptr, 10);
-    if (endptr == json.c_str() + pos) {
+    if (endptr == json.c_str() + pos || errno == ERANGE || val < INT_MIN || val > INT_MAX) {
         return false;
     }
+    while (std::isspace(static_cast<unsigned char>(*endptr))) ++endptr;
+    if (*endptr != '\0' && *endptr != ',' && *endptr != '}' && *endptr != ']') return false;
     out = static_cast<int>(val);
     return true;
 }
 
+// Arrays are parsed as complete JSON values, rather than searching quoted names.
+bool json_array(const std::string& json, const std::string& key, std::string& result) {
+    size_t pos = 0;
+    if (!find_json_key_pos(json, key, pos)) return false;
+    while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos]))) ++pos;
+    if (pos == json.size() || json[pos++] != '[') return false;
+    const size_t begin = pos;
+    bool quoted = false, escaped = false;
+    for (; pos < json.size(); ++pos) {
+        const char c = json[pos];
+        if (quoted) {
+            if (escaped) escaped = false;
+            else if (c == '\\') escaped = true;
+            else if (c == '"') quoted = false;
+        } else if (c == '"') quoted = true;
+        else if (c == ']') { result = json.substr(begin, pos - begin); return true; }
+        else if (c == '[' || c == '{' || c == '}') return false;
+    }
+    return false;
+}
+
+bool json_strings(const std::string& json, const std::string& key, std::vector<std::string>& values) {
+    std::string array;
+    if (!json_array(json, key, array)) return false;
+    std::istringstream input(array);
+    values.clear();
+    input >> std::ws;
+    if (input.eof()) return true;
+    while (input.good()) {
+        std::string value;
+        if (input.peek() != '"' || !(input >> std::quoted(value))) return false;
+        values.push_back(value);
+        input >> std::ws;
+        if (input.eof()) return true;
+        if (input.get() != ',') return false;
+        input >> std::ws;
+        if (input.eof()) return false;
+    }
+    return false;
+}
+
+bool json_numbers(const std::string& json, const std::string& key, std::vector<float>& values) {
+    std::string array;
+    if (!json_array(json, key, array)) return false;
+    std::istringstream input(array);
+    values.clear();
+    input >> std::ws;
+    if (input.eof()) return true;
+    while (input.good()) {
+        double value;
+        if (!(input >> value) || !std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max()) return false;
+        values.push_back(static_cast<float>(value));
+        input >> std::ws;
+        if (input.eof()) return true;
+        if (input.get() != ',') return false;
+        input >> std::ws;
+        if (input.eof()) return false;
+    }
+    return false;
+}
+
 bool valid_relative_filename(const std::string& name) {
     return !name.empty() && name != "." && name != ".." &&
+           std::none_of(name.begin(),name.end(),[](unsigned char c){return c<32;}) &&
            name.find('/') == std::string::npos && name.find('\\') == std::string::npos;
 }
 
@@ -228,7 +299,7 @@ bool load_manifest(const std::string& model_dir, ModelManifest& out, std::string
         err = "Unsupported manifest version";
         return false;
     }
-    if (!json_get_string(manifest_text, "format", m.format) || m.format != "yolov8-decoded-ncnn") {
+    if (!json_get_string(manifest_text, "format", m.format) || (m.format != "yolov8-decoded-ncnn" && m.format != "yolofastestv2-ncnn")) {
         err = "Unsupported manifest format";
         return false;
     }
@@ -262,10 +333,73 @@ bool load_manifest(const std::string& model_dir, ModelManifest& out, std::string
     m.param_path = dir + "/" + param_name;
     m.bin_path = dir + "/" + bin_name;
 
-    if (!json_get_string(manifest_text, "input_blob", m.input_blob) || m.input_blob.empty() ||
-        !json_get_string(manifest_text, "output_blob", m.output_blob) || m.output_blob.empty()) {
-        err = "Invalid input/output blob names in manifest";
+    if (!json_get_string(manifest_text, "input_blob", m.input_blob) || m.input_blob.empty()) {
+        err = "Invalid input blob name in manifest";
         return false;
+    }
+    if (m.is_yolofastestv2()) {
+        std::vector<float> strides;
+        size_t nms_pos = 0;
+        if (!json_strings(manifest_text, "names", m.names) || m.names.empty() || m.names.size() > 256 ||
+            !json_strings(manifest_text, "output_blobs", m.output_blobs) || m.output_blobs.size() != 2 ||
+            m.output_blobs[0].empty() || m.output_blobs[1].empty() || m.output_blobs[0] == m.output_blobs[1] ||
+            !json_numbers(manifest_text, "anchors", m.anchors) || m.anchors.size() != 12 ||
+            !json_numbers(manifest_text, "strides", strides) || strides != std::vector<float>({16, 32}) ||
+            m.input_width != m.input_height || m.supported_targets().empty()) {
+            err = "Invalid YOLO-FastestV2 names, heads, anchors, strides or dimensions";
+            return false;
+        }
+        for (const auto& blob:m.output_blobs) {
+            if (blob.size()>256 || std::any_of(blob.begin(),blob.end(),[](unsigned char c){return c<32;})) {
+                err="Invalid YOLO-FastestV2 output blob name";return false;
+            }
+        }
+        std::set<std::string> distinct;
+        for (const auto& name : m.names) {
+            if (name.empty() || name.size() > 128 || !distinct.insert(name).second ||
+                std::any_of(name.begin(), name.end(), [](unsigned char c) { return c < 32; })) {
+                err = "YOLO-FastestV2 class names must be unique nonempty strings";
+                return false;
+            }
+        }
+        for (const float anchor : m.anchors) {
+            if (anchor <= 0 || anchor > 16384) { err = "Invalid YOLO-FastestV2 anchor dimensions"; return false; }
+        }
+        m.strides = {16, 32};
+        m.nms_iou = 0.25f;
+        if (find_json_key_pos(manifest_text, "nms_iou", nms_pos)) {
+            char* end = nullptr;
+            const char* begin=manifest_text.c_str()+nms_pos;
+            m.nms_iou = static_cast<float>(std::strtod(begin, &end));
+            if (end==begin) { err="Invalid YOLO-FastestV2 NMS IoU"; return false; }
+            while (end && std::isspace(static_cast<unsigned char>(*end))) ++end;
+            if (!end || (*end != ',' && *end != '}') || !std::isfinite(m.nms_iou) || m.nms_iou <= 0 || m.nms_iou > 1) {
+                err = "Invalid YOLO-FastestV2 NMS IoU"; return false;
+            }
+        }
+        if (m.precision == "int8") { err = "YOLO-FastestV2 INT8 requires a separate validated calibration contract"; return false; }
+        m.weight_storage = "fp16";
+        json_get_string(manifest_text, "weight_storage", m.weight_storage);
+        if (m.weight_storage != "fp16" && m.weight_storage != "fp32") {
+            err = "Invalid YOLO-FastestV2 weight_storage"; return false;
+        }
+        size_t hashes_pos=0;
+        std::string param_hash,bin_hash;
+        if (!find_json_key_pos(manifest_text,"sha256",hashes_pos)) {
+            err="YOLO-FastestV2 manifest requires artifact SHA-256 hashes"; return false;
+        }
+        const std::string hashes=manifest_text.substr(hashes_pos);
+        if (!json_get_string(hashes,"param",param_hash) || !json_get_string(hashes,"bin",bin_hash) ||
+            !valid_sha256(param_hash) || !valid_sha256(bin_hash) ||
+            detail::file_sha256(m.param_path)!=param_hash || detail::file_sha256(m.bin_path)!=bin_hash) {
+            err="YOLO-FastestV2 artifact SHA-256 mismatch or missing file"; return false;
+        }
+    } else {
+        if (!json_get_string(manifest_text, "output_blob", m.output_blob) || m.output_blob.empty()) {
+            err = "Invalid output blob name in manifest"; return false;
+        }
+        m.weight_storage = m.precision;
+        m.output_blobs = {m.output_blob};
     }
 
     if (m.precision == "int8") {
@@ -345,6 +479,20 @@ bool load_manifest(const std::string& model_dir, ModelManifest& out, std::string
     return true;
 }
 
+std::vector<std::string> ModelManifest::supported_targets() const {
+    std::vector<std::string> result;
+    for (const std::string target : {"knife", "pistol"})
+        if (std::find(names.begin(), names.end(), target) != names.end()) result.push_back(target);
+    return result;
+}
+
+std::vector<std::string> ModelManifest::missing_targets() const {
+    std::vector<std::string> result;
+    for (const std::string target : {"knife", "pistol"})
+        if (std::find(names.begin(), names.end(), target) == names.end()) result.push_back(target);
+    return result;
+}
+
 const char* Detector::target_name() {
 #ifdef LC_TARGET_C906
     return "c906-xtheadvector-rvv0.7.1";
@@ -402,6 +550,12 @@ bool Detector::infer_bgr(const uint8_t* bgr, int src_w, int src_h, float conf_th
         err = "Invalid input frame";
         return false;
     }
+
+    if (!std::isfinite(conf_thresh) || conf_thresh < 0 || conf_thresh > 1) {
+        err = "Invalid confidence threshold"; return false;
+    }
+    if (manifest_.is_yolofastestv2())
+        return infer_yolofastestv2(bgr, src_w, src_h, conf_thresh, out, err, diagnostics);
 
     const int target_w = manifest_.input_width;
     const int target_h = manifest_.input_height;

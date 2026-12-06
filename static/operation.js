@@ -2,6 +2,8 @@
 'use strict';
 const el = id => document.getElementById(id);
 const notifications = window.CamAlerts.mount();
+const nativeModelPresets={yolov8:{path:'models/best_map_ncnn_320',size:320},yolofastestv2:{path:'models/yolofastestv2_coco_352',size:352}};
+function syncModelPreset(path){const select=el('model-preset');if(!select)return;select.value=Object.keys(nativeModelPresets).find(key=>path===nativeModelPresets[key].path||path.endsWith('/'+nativeModelPresets[key].path))||'';}
 const stateLabels = {needs_setup:'Configuración inicial',starting:'Iniciando',running:'Procesando',reconnecting:'Reconectando cámara',completed:'Vídeo finalizado',error:'Error',stopped:'Detenido',testing_camera:'Probando cámara'};
 let populated = false, busy = false, streamKey = null, sequence = null, retryAt = 0;
 let latestSignal = null, recentEvents = [], manualImageKey = null, detecting = false, statusFailures = 0;
@@ -25,7 +27,7 @@ el('video').addEventListener('error', () => { if (!streamKey) return;stopVideo('
 function showManual(data){
   const manual=data.settings&&data.settings.detection_mode==='manual', job=data.manual||{};
   el('manual-panel').hidden=!manual;
-  el('video-mode-label').textContent=manual?'VISTA PREVIA · SIN ANÁLISIS':'VISTA PREVIA LIMPIA · YOLO SEPARADO';
+  el('video-mode-label').textContent=data.stream?.kind==='inference'?'INFERENCIA · CAPTURA ANOTADA':manual?'VISTA PREVIA · SIN ANÁLISIS':'VISTA PREVIA LIMPIA · YOLO SEPARADO';
   el('fps-label').textContent=manual?'FPS vista previa':'FPS de cámara y vista previa';
   el('processing-label').textContent=manual?'Análisis de captura':'Inferencia';
   el('latency-label').textContent=manual?'Total de la solicitud':'Captura + JPEG';
@@ -56,13 +58,16 @@ async function update() {
     const data=await response.json(), m=data.metrics||{};
     statusFailures=0;
     el('state').textContent=stateLabels[data.state]||data.state;el('state').dataset.state=data.state;
-    el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'');
+    el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'')+(data.backend?.architecture?' · '+data.backend.architecture:'');
     el('error').textContent=data.last_error||'';
+    if(el('model-preset-field'))el('model-preset-field').hidden=!data.backend?.architecture;
+    const modelWarning=el('model-capability-warning');if(modelWarning){modelWarning.textContent=data.backend?.warning||'';modelWarning.hidden=!data.backend?.warning;}
+    if(el('image_size')){el('image_size').min='32';el('image_size').max='2048';el('image_size').step='32';}
     el('fps').textContent=m.preview_fps??m.captured_fps??m.fps??'—';el('inference-fps').textContent=data.settings&&data.settings.detection_mode==='manual'?'—':(m.inference_fps??'—');el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
     const instrument=data.instrumentation||{};
     el('cpu').textContent=Number.isFinite(instrument.process_cpu_percent_one_core)?instrument.process_cpu_percent_one_core.toFixed(1):'—';
     el('rss').textContent=Number.isFinite(instrument.process_rss_bytes)?(instrument.process_rss_bytes/1048576).toFixed(1):'—';
-    if(!populated&&el('configuration')){for(const[key,value]of Object.entries(data.settings)){const input=el('configuration').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=value;else input.value=value;}}populated=true;el('setup').open=!data.configured;}
+    if(!populated&&el('configuration')){for(const[key,value]of Object.entries(data.settings)){const input=el('configuration').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=value;else input.value=value;}}syncModelPreset(String(data.settings.model_path||''));populated=true;el('setup').open=!data.configured;}
     const fresh=Date.now()-Date.parse(data.last_frame_at||'')<20000;
     const key=data.runtime_id||JSON.stringify(data.settings);
     if(data.state==='running'&&fresh&&(data.sequence>0||data.stream?.kind==='inference')){
@@ -118,6 +123,8 @@ async function cameras(){
   }catch(error){el('camera-list-note').textContent=error.message+'; conserve la entrada manual.';}
 }
 if(el('configuration')){
+  if(el('model-preset'))el('model-preset').addEventListener('change',event=>{const preset=nativeModelPresets[event.target.value];if(preset){el('model_path').value=preset.path;el('image_size').value=preset.size;el('notice').textContent='Detector seleccionado; pulse Guardar e iniciar para aplicarlo.';}});
+  el('model_path').addEventListener('input',event=>syncModelPreset(event.target.value));
   el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;mutate('/configure',body);});
   if(el('detect-now'))el('detect-now').addEventListener('click',async()=>{
     if(detecting)return;detecting=true;el('detect-now').disabled=true;
