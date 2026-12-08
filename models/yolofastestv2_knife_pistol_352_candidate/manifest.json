@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "format": "yolofastestv2-ncnn",
+  "input_size": 352,
+  "input_width": 352,
+  "input_height": 352,
+  "precision": "fp32",
+  "weight_storage": "fp32",
+  "names": [
+    "knife",
+    "pistol"
+  ],
+  "param": "model.ncnn.param",
+  "bin": "model.ncnn.bin",
+  "input_blob": "in0",
+  "output_blobs": [
+    "out0",
+    "out1"
+  ],
+  "anchors": [
+    18.205699920654297,
+    31.453899383544922,
+    43.299198150634766,
+    50.79759979248047,
+    74.34239959716797,
+    112.88279724121094,
+    161.9510955810547,
+    148.99749755859375,
+    212.5847930908203,
+    245.2342071533203,
+    343.20001220703125,
+    340.2666931152344
+  ],
+  "strides": [
+    16,
+    32
+  ],
+  "nms_iou": 0.4,
+  "sha256": {
+    "param": "0cfcc43fccb8ffd782585dc8bba7f1ae15390c82e68987c71339b9e000bf46f1",
+    "bin": "ca4f178101e1de6fb6c8bf096a7642267ae4e5b22f10d718c065303a150577d7"
+  },
+  "source_repo": "https://github.com/dog-qiuqiu/Yolo-FastestV2",
+  "source_commit": "ac2a5e3060bff76dd1e45f9b921dd77bfbeb194d",
+  "supported_targets": [
+    "knife",
+    "pistol"
+  ],
+  "missing_targets": [],
+  "verification": {
+    "packaging": "topology_names_hashes_storage_checked",
+    "runtime_probe": "pending",
+    "labeled_accuracy": "pending"
+  },
+  "source_checkpoint_sha256": "b757490181a6947d38a28ed50866ae43d51aeba502cff07bf34b1eb768ab3151"
+}

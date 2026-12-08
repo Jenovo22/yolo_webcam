@@ -235,10 +235,13 @@ def validate_heads(producers, outputs, classes):
 
 def package_model(param, binary, names_path, output, output_blobs, input_blob="input.1",
                   image_size=352, anchors=None, source_repo="", source_commit="",
-                  source_checkpoint=None):
+                  source_checkpoint=None, nms_iou=0.25):
     """Package existing exports with validated topology, storage and provenance."""
     if image_size not in {320, 352}:
         raise ValueError("input-size debe ser 320 o 352.")
+    if (not math.isfinite(nms_iou) or not 0 < nms_iou <= 1 or
+            not 0 < struct.unpack("<f", struct.pack("<f", nms_iou))[0] <= 1):
+        raise ValueError("nms-iou debe estar en (0, 1] y ser positivo al convertirlo a float32.")
     names = Path(names_path).read_text().splitlines()
     if not names or any(not n.strip() or n != n.strip() for n in names) or len(set(names)) != len(names):
         raise ValueError("names requiere etiquetas únicas, no vacías y sin espacios laterales.")
@@ -257,6 +260,12 @@ def package_model(param, binary, names_path, output, output_blobs, input_blob="i
     validate_heads(producers, output_blobs, len(names))
     storage = inspect_weight_storage(binary, layers)
     anchors = parse_anchors(" ".join(map(str, DEFAULT_ANCHORS if anchors is None else anchors)))
+    try:
+        runtime_anchors = [struct.unpack("<f", struct.pack("<f", value))[0] for value in anchors]
+    except OverflowError as exc:
+        raise ValueError("anchors no se puede representar en float32.") from exc
+    if any(not 0 < value <= 16384 for value in runtime_anchors):
+        raise ValueError("anchors debe estar en (0, 16384] después de convertir a float32.")
     output = Path(output).expanduser().resolve()
     if output.exists():
         raise ValueError("La salida ya existe; no se reemplaza ningún modelo.")
@@ -265,7 +274,7 @@ def package_model(param, binary, names_path, output, output_blobs, input_blob="i
                 "precision": "fp32", "weight_storage": storage, "names": names,
                 "param": "model.ncnn.param", "bin": "model.ncnn.bin",
                 "input_blob": input_blob, "output_blobs": list(output_blobs),
-                "anchors": anchors, "strides": [16, 32], "nms_iou": 0.25,
+                "anchors": anchors, "strides": [16, 32], "nms_iou": nms_iou,
                 "sha256": {"param": sha256(param), "bin": sha256(binary)},
                 "source_repo": source_repo, "source_commit": source_commit,
                 "supported_targets": [name for name in NAMES if name in names],
@@ -451,6 +460,7 @@ def main():
     package.add_argument("--input-blob", default="input.1")
     package.add_argument("--output-blobs", nargs=2, required=True)
     package.add_argument("--anchors", type=parse_anchors)
+    package.add_argument("--nms-iou", type=float, default=0.25)
     package.add_argument("--source-repo", required=True)
     package.add_argument("--source-commit", required=True)
     package.add_argument("--source-checkpoint")
@@ -471,7 +481,7 @@ def main():
             result = package_model(args.param, args.binary, args.names, args.output,
                                    args.output_blobs, args.input_blob, args.input_size,
                                    args.anchors, args.source_repo, args.source_commit,
-                                   args.source_checkpoint)
+                                   args.source_checkpoint, args.nms_iou)
             print(json.dumps(result, ensure_ascii=False, indent=2))
     except (OSError, ValueError, ImportError, KeyError, RuntimeError, struct.error) as exc:
         parser.exit(2, f"No se completó la operación: {exc}\n")

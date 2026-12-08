@@ -1,7 +1,10 @@
 """Offline workflow regressions with explicit, synthetic unit fixtures only."""
 import importlib.util
 import json
+import math
 import os
+import subprocess
+import sys
 from pathlib import Path
 import struct
 import tempfile
@@ -113,6 +116,70 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(manifest["sha256"]["bin"], workflow.sha256(output / "model.ncnn.bin"))
         with self.assertRaisesRegex(ValueError, "ya existe"):
             self.package(param, weights, names, output)
+
+    def test_custom_anchors_and_nms_are_explicit_and_default_is_preserved(self):
+        param, weights, names = self.model_fixture()
+        anchors = [float(i) for i in range(1, 13)]
+        args = (param, weights, names, self.root / "custom", ["out0", "out1"])
+        options = dict(anchors=anchors, source_repo="source", source_commit="a" * 40)
+        result = workflow.package_model(*args, **options, nms_iou=0.4)
+        self.assertEqual(result["anchors"], anchors)
+        self.assertEqual(result["nms_iou"], 0.4)
+        self.assertEqual(self.package(param, weights, names, self.root / "default")["nms_iou"], 0.25)
+        for number, invalid in enumerate((-0.1, 1.1, float("nan"), float("inf"))):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                workflow.package_model(param, weights, names, self.root / f"bad{number}",
+                                       ["out0", "out1"], **options, nms_iou=invalid)
+            self.assertFalse((self.root / f"bad{number}").exists())
+
+    def test_nms_iou_must_remain_positive_after_float32_rounding(self):
+        param, weights, names = self.model_fixture()
+        options = dict(source_repo="source", source_commit="a" * 40)
+        for index, invalid in enumerate((0.0, 1e-50, 2.0 ** -150, math.nextafter(1.0, math.inf))):
+            output = self.root / f"invalid_nms_{index}"
+            with self.subTest(value=invalid):
+                with self.assertRaises(ValueError):
+                    workflow.package_model(param, weights, names, output, ["out0", "out1"],
+                                           nms_iou=invalid, **options)
+                self.assertFalse(output.exists())
+        for index, valid in enumerate((2.0 ** -149, math.nextafter(1.0, 0.0), 1.0, 0.4)):
+            output = self.root / f"valid_nms_{index}"
+            with self.subTest(value=valid):
+                manifest = workflow.package_model(param, weights, names, output, ["out0", "out1"],
+                                                  nms_iou=valid, **options)
+                self.assertEqual(manifest["nms_iou"], valid)
+
+    def test_packaging_anchor_bounds_follow_float32_runtime_rounding(self):
+        param, weights, names = self.model_fixture()
+        options = dict(source_repo="source", source_commit="a" * 40)
+        just_above = math.nextafter(16384.0, math.inf)
+        accepted = [just_above] + [1.0] * 11
+        result = workflow.package_model(param, weights, names, self.root / "rounds_down",
+                                        ["out0", "out1"], anchors=accepted, **options)
+        self.assertEqual(result["anchors"], accepted)
+        for i, value in enumerate((16384.01, 0.0, 1e-50, float("inf"))):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                workflow.package_model(param, weights, names, self.root / f"invalid_anchor_{i}",
+                                       ["out0", "out1"], anchors=[value] + [1.0] * 11, **options)
+
+    def test_cli_custom_values_and_runtime_anchor_bounds(self):
+        param, weights, names = self.model_fixture()
+        common = [sys.executable, str(MODULE), "package", "--param", str(param),
+                  "--bin", str(weights), "--names", str(names), "--output-blobs", "out0", "out1",
+                  "--source-repo", "source", "--source-commit", "a" * 40]
+        good = self.root / "cli"
+        result = subprocess.run(common + ["--output", str(good), "--nms-iou", "0.4",
+                                         "--anchors", "1 2 3 4 5 6 7 8 9 10 11 12"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest = json.loads((good / "manifest.json").read_text())
+        self.assertEqual(manifest["nms_iou"], 0.4)
+        self.assertEqual(manifest["anchors"], list(range(1, 13)))
+        bad = self.root / "bad_anchors"
+        result = subprocess.run(common + ["--output", str(bad), "--anchors", "1 2 3 4 5 6 7 8 9 10 11 16385"],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(bad.exists())
 
     def test_cannot_rename_eighty_class_head_as_two_or_accept_truncation(self):
         param, weights, names = self.model_fixture(classes=80)

@@ -272,6 +272,117 @@ opción de software. Genera un manifest con cálculo FP32, `weight_storage`
 independiente y estado de probe/precisión **pendiente**. Algunos grafos con
 capas ponderadas o un layout diferentes pueden requerir otro adaptador: un
 empaquetado válido aún necesita probe, paridad y evaluación etiquetada.
+El parámetro opcional `--nms-iou` debe reflejar la configuración de evaluación
+del modelo: su valor predeterminado sigue siendo `0.25`; se aceptan valores
+finitos en `(0, 1]`. El empaquetador convierte los anchors a float32 para
+validar el intervalo nativo `(0, 16384]`, sin alterar los valores escritos.
+También rechaza un IoU positivo que redondee a cero en
+float32, como `1e-50`, porque el cargador nativo rechazaría ese valor. El
+manifest conserva el valor original aceptado; los valores predeterminados y
+`0.4` no cambian.
+
+### Candidato personalizado de 352 × 352
+
+`models/yolofastestv2_knife_pistol_352_candidate/` es un **candidato de
+investigación, no validado para uso operativo**. Contiene el manifest y los
+archivos NCNN FP32 generados a partir del TorchScript suministrado. Conserva
+los anchors de `export.json` en el orden suministrado y usa `nms_iou=0.4`;
+la correspondencia de cada grupo de anchors con su escala sigue pendiente de
+comparación con el código upstream de la revisión declarada. El modelo por
+defecto y el límite de inferencia existentes no se cambiaron.
+
+En un entorno aislado local con Python 3.12.3, PyTorch 2.5.1+cpu, pnnx
+20261020, ncnn 1.0.20261020, ONNX 1.17.0 y NumPy 1.26.4 se ejecutó sobre
+una copia del TorchScript:
+
+```bash
+/tmp/opencode/yfv2-venv/bin/pnnx model.pt 'inputshape=[1,3,352,352]' fp16=0
+```
+
+La conversión identificó `in0`, `out0` y `out1`. En Python NCNN las salidas
+fueron `[1,22,22,17]` y `[1,11,11,17]`, respectivamente; el almacenamiento de
+pesos se inspeccionó como FP32. El paquete se creó con `workflow.py package`,
+`--input-blob in0 --output-blobs out0 out1 --nms-iou 0.4`, los anchors y
+clases de `export.json` y el SHA del checkpoint incluido en el manifest.
+El código serializado aplica sigmoid a regresión y objetividad, softmax a
+clases, concatena reg/obj/cls y permuta a NHWC.
+
+En host x86_64, CPU Intel i5-10300H y un hilo, se compararon tres tensores
+sintéticos NCHW 352: ceros, unos y uniforme con semilla 42. TorchScript y
+Python NCNN coincidieron en ambas salidas con `rtol=1e-3`, `atol=1e-4`;
+el máximo error absoluto fue `4.1425228e-6`. El TorchScript rechazó una
+entrada 320 en esa prueba. El código de comprobación y los artefactos
+intermedios de esta ejecución están en `/tmp/opencode/yfv2-verify.py` y
+`/tmp/opencode/yfv2-convert/`; son temporales, no un recurso persistente.
+El comando ejecutado fue `/tmp/opencode/yfv2-venv/bin/python /tmp/opencode/yfv2-verify.py`.
+
+**Bloqueo ONNX:** el archivo intermedio `model.pnnx.onnx` tiene `ir_version=0`
+y ningún opset; `onnx.checker.check_model(..., full_check=True)` falló con
+`The model does not have an ir_version set properly.` No se incluye como ONNX
+válido. NCNN se comprobó por separado; esto no demuestra compatibilidad del
+detector C++ ni de la decodificación con el entrenamiento. No se encontró el
+checkout upstream verificable ni se ejecutó comparación checkpoint/TorchScript.
+Tampoco se probaron imágenes representativas, detecciones positivas, interfaz
+o Raspberry Pi. Una medición auxiliar de 10 ejecuciones Python, tras 2 de
+calentamiento, promedió 6.695 ms incluyendo copias de entrada y salida: **no
+es un benchmark infer-only ni un resultado Raspberry Pi**. Las condiciones
+actualizadas del benchmark se describen a continuación.
+
+### Preparación del benchmark aislado
+
+`native/yolofastestv2/benchmark_isolated.py` mide únicamente la extracción de
+ambas cabezas NCNN en Python sobre un tensor sintético de ceros. Comprueba que
+el manifest declare 352 × 352, cálculo y almacenamiento FP32, y que los hashes
+coincidan; **no inspecciona la codificación real de los pesos**. La codificación
+FP32 de este candidato se inspeccionó por separado durante el empaquetado. No
+inicia la aplicación, no cambia su configuración ni utiliza
+cámara o limitador de 5 FPS. Valida 1, 2 o 4 hilos, calentamiento mínimo de
+15 s y medición mínima de 60 s; el valor predeterminado es tres repeticiones.
+El reloj por muestra incluye llamadas de extracción de Python/NCNN; el FPS usa
+el tiempo transcurrido completo del bucle de medición. `--output` es obligatorio,
+debe estar fuera del repositorio y se crea sin sobrescribir archivos; contiene
+las muestras crudas y percentiles por rango más cercano. Si una ejecución falla
+tras crear el archivo, este puede quedar vacío y debe conservarse como evidencia
+del fallo o retirarse manualmente antes de un nuevo intento con otro nombre. No es una medición de
+preprocesado, decoder, interfaz ni sistema completo.
+
+Con el entorno aislado y el candidato ya disponibles, los siguientes comandos
+son ejemplos **locales**, no se ejecutaron como suite completa en esta sesión:
+
+```bash
+/tmp/opencode/yfv2-venv/bin/python native/yolofastestv2/benchmark_isolated.py --model models/yolofastestv2_knife_pistol_352_candidate --threads 1 --output /tmp/opencode/yfv2-t1.json
+/tmp/opencode/yfv2-venv/bin/python native/yolofastestv2/benchmark_isolated.py --model models/yolofastestv2_knife_pistol_352_candidate --threads 2 --output /tmp/opencode/yfv2-t2.json
+/tmp/opencode/yfv2-venv/bin/python native/yolofastestv2/benchmark_isolated.py --model models/yolofastestv2_knife_pistol_352_candidate --threads 4 --output /tmp/opencode/yfv2-t4.json
+```
+
+La suite requiere al menos 675 s, más la sobrecarga. El JSON informa CPU por
+núcleo del **sistema completo**, no del proceso, y RSS máximo acumulado del
+proceso en Linux. Temperatura, frecuencia, plazos y pérdidas figuran como
+`null`: este instrumento no los mide. La prueba del sistema completo y las
+mediciones en Raspberry Pi requieren otro entorno autorizado e instrumentado;
+no se han efectuado.
+
+Se ejecutó una única comprobación host en Intel i5-10300H x86_64, un hilo,
+15 s de calentamiento y 60.0062 s de medición: 9188 extracciones, 153.117 FPS
+por tiempo transcurrido; latencia media 6.511 ms, mediana 6.318 ms, p95
+8.240 ms, p99 9.380 ms y máximo 11.691 ms. RSS máximo acumulado: 1 380 092 KiB.
+CPU del sistema por núcleo, de `cpu0` a `cpu7`: 24.06, 23.84, 27.51, 18.64,
+76.20, 23.39, 19.70 y 18.51 %. Es una sola repetición con entrada sintética,
+no la suite de tres repeticiones ni un resultado Raspberry Pi. No se guardaron
+las muestras crudas de esta ejecución; se descartaron al mostrar su resumen.
+
+El checkpoint suministrado se inspeccionó con `torch.load(..., weights_only=True)`:
+sus 444 tensores tienen las mismas claves, tipos, formas y valores que el
+`state_dict` del TorchScript. Esto no ejecuta el checkpoint original ni valida
+el decoder. El manifiesto original declara 60 épocas y mejor época 52; sus
+métricas registradas en el split `test` incluyen mAP50 0.4225 y mAP50-95
+0.2274. Son valores suministrados, no una evaluación reproducida aquí. No se
+encontró el código upstream ni imágenes representativas en la carpeta de
+resultados; el orden de anchors por escala continúa sin verificarse.
+
+El [protocolo de sistema completo pendiente](benchmark-sistema-yolofastestv2.md)
+describe pasos locales para un operador autorizado y señala las métricas que
+las herramientas actuales no pueden demostrar.
 
 El preprocesado de este backend es resize BGR directo y /255; no usar el
 letterbox RGB de YOLOv8. No cambiar el modelo operativo antes de comprobar
