@@ -2,9 +2,9 @@
 
 ## Matriz visual vigente
 
-Abra la [matriz interactiva](verification/index.html): 27 escenarios filtrables por requisito, estado y tipo. Cada fila muestra entrada/acción, resultado esperado/observado, herramienta, fuente, responsabilidad de implementación y verificación, fecha, plataforma y evidencia pendiente. Permite expandir, imprimir como PDF y descargar la [evidencia JSON](verification/data.json). El [generador y alcance](verification/README.md) explican mantenimiento.
+Abra la [matriz interactiva](verification/index.html): 28 escenarios filtrables por requisito, estado y tipo. Cada fila muestra entrada/acción, resultado esperado/observado, herramienta, fuente, responsabilidad de implementación y verificación, fecha, plataforma y evidencia pendiente. Permite expandir, imprimir como PDF y descargar la [evidencia JSON](verification/data.json). El [generador y alcance](verification/README.md) explican mantenimiento.
 
-**Ejecución host de esta actualización:** compilación nativa correcta; CTest **6/6**, Python **32/32**, Node **15/15 aserciones**. CTest agrupa varios escenarios en cada ejecutable: seis tests no significan seis requisitos completos. No hubo cámara física ni sesión remota Pi. La ejecución corresponde a Codex y no constituye verificación humana por integrante.
+**Ejecución host actualizada el 2026-12-09:** probe C++ del candidato FastestV2 época 60 FP32 352×352 correcto: primera inferencia 8,23 ms y RSS 20.620 KiB (≈20 MiB). CTest **6/6** y `node tests/test_mutation_queue.cjs` pasaron; el test comprueba FIFO, ejecución única, error visible y recuperación. También pasaron `node --check` y `git diff --check`. Se conserva como antecedente el benchmark detector/servicio del 2026-12-08. No hubo cámara física ni Raspberry Pi; la precisión etiquetada y la validación de placa siguen pendientes. Resultados automatizados, sin verificación humana.
 
 ### Cobertura y criterios de cierre
 
@@ -30,9 +30,16 @@ Abra la [matriz interactiva](verification/index.html): 27 escenarios filtrables 
 
 Los estados completos por escenario están en [data.json](verification/data.json). Sus rutas de código y pruebas son referencias del árbol local; los resultados históricos de abajo permanecen identificados como anteriores.
 
-## Estado vigente tras limpieza (2026-12-06)
 
-El runtime operativo es C++/ncnn en Raspberry Pi 4/PC. Se retiraron Flask, sus módulos exclusivos y las pruebas del servidor histórico. Las herramientas offline que permanecen pasan **32/32 tests Python** y la política de audio **15 aserciones Node**; la suite nativa actual cuenta con **6 tests CTest** (resultado host del cambio documentado, sin cámara física). No confundir los conteos históricos de abajo con cobertura actual. Véase [registro de limpieza](repository_cleanup.md), [arquitectura](architecture.md) y [diagramas](diagrams/README.md).
+## Actualización de FastestV2 en PC (2026-12-09)
+
+El dashboard ofrece los candidatos personalizados de época 52 y 60. El probe del daemon C++ para época 60 pasó en PC con FP32, entrada 352×352, 8,23 ms en la primera inferencia y RSS de 20.620 KiB (≈20 MiB). CTest pasó 6/6 y `node tests/test_mutation_queue.cjs` confirmó la cola FIFO de envíos. La matriz visual refleja estos resultados en FUN-15; FUN-003/FUN-014 y el catálogo funcional identifican el nuevo preset.
+
+Esta evidencia no cierra precisión: faltan dataset etiquetado, comparación numérica contra decoder upstream, cámara física y Raspberry Pi 4. Los resultados previos de benchmark del detector y servicio sintético, junto con la suite Python, se detallan arriba y en [resumen benchmark PC](benchmarks/yolofastestv2-pc/summary.md).
+
+## Corte documental de limpieza (2026-12-06; histórico)
+
+En ese corte, el runtime operativo era C++/ncnn en Raspberry Pi 4/PC y se retiraron Flask, sus módulos exclusivos y las pruebas del servidor histórico. Las herramientas offline pasaron entonces **32/32 tests Python** y la política de audio **15 aserciones Node**; la suite nativa tenía **6 tests CTest** (resultado host, sin cámara física). Los resultados vigentes del 2026-12-08 están al inicio de este documento. Véase [registro de limpieza](repository_cleanup.md), [arquitectura](architecture.md) y [diagramas](diagrams/README.md).
 
 La asistencia Codex de esta actualización revisó imports y rutas CMake/HTTP, retiró código duplicado, reorganizó documentación y contrastó funcionamiento con fuentes. Las verificaciones automáticas no son revisión humana ni pruebas Pi 4. No se produjeron transcripciones completas ficticias ni se atribuyeron ejecuciones a integrantes sin evidencia. Precisión etiquetada, rendimiento sostenido, video y exportaciones completas de chats siguen pendientes.
 

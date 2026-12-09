@@ -19,7 +19,7 @@ La ruta vigente es **cámara USB → V4L2 → ncnn/C++ → tracking/video HTTP �
 | Instalar en la placa actual | [Raspberry Pi 4](rpi4_migration.md) |
 | Comprender perfiles propios y mediciones | [Rendimiento de pesos personalizados](rpi4_custom_performance.md) |
 | Comprender la exportación desde best.pt | [Exportación ncnn](exportacion-best-map-ncnn.md) |
-| Comparar el detector público alternativo | [YOLO-FastestV2](yolofastestv2.md) |
+| Revisar YOLO-FastestV2, el candidato personalizado y sus pruebas en PC | [YOLO-FastestV2](yolofastestv2.md) y [benchmark PC](benchmarks/yolofastestv2-pc/summary.md) |
 | Revisar qué se retiró y qué dependencias siguen activas | [Limpieza del repositorio](repository_cleanup.md) |
 | Conocer propósito y límites | [Descripción del sistema](system_description.md) |
 

@@ -2,11 +2,33 @@
 'use strict';
 const el = id => document.getElementById(id);
 const notifications = window.CamAlerts.mount();
-const nativeModelPresets={yolov8_fast:{path:'models/ncnn160-fp32',size:160},yolov8:{path:'models/best_map_ncnn_320',size:320},yolov8_rect:{path:'models/best_map_ncnn_320x256',size:320},yolov8_640:{path:'models/best_map_ncnn_640',size:640},yolofastestv2:{path:'models/yolofastestv2_coco_352',size:352}};
-function syncModelPreset(path){const select=el('model-preset');if(!select)return;select.value=Object.keys(nativeModelPresets).find(key=>path===nativeModelPresets[key].path||path.endsWith('/'+nativeModelPresets[key].path))||'';}
+const nativeModelPresets={yolov8_fast:{path:'models/ncnn160-fp32',size:160},yolov8:{path:'models/best_map_ncnn_320',size:320},yolov8_rect:{path:'models/best_map_ncnn_320x256',size:320},yolov8_640:{path:'models/best_map_ncnn_640',size:640},yolov8_fp16:{path:'models/best_map_ncnn_320_fp16',size:320},yolofastestv2:{path:'models/yolofastestv2_coco_352',size:352},yolofastestv2_custom:{path:'models/yolofastestv2_knife_pistol_352_candidate',size:352},yolofastestv2_epoch60:{path:'models/yolofastestv2_knife_pistol_352_candidate_epoch60',size:352}};
+function syncModelPreset(path){
+  const select=el('model-preset');if(!select)return;
+  const key=Object.keys(nativeModelPresets).find(key=>path===nativeModelPresets[key].path||path.endsWith('/'+nativeModelPresets[key].path));
+  select.value=key||'';
+  if(key)el('image_size').value=nativeModelPresets[key].size;
+}
 const stateLabels = {needs_setup:'Configuración inicial',starting:'Iniciando',running:'Procesando',reconnecting:'Reconectando cámara',completed:'Vídeo finalizado',error:'Error',stopped:'Detenido',testing_camera:'Probando cámara'};
-let populated = false, busy = false, streamKey = null, sequence = null, retryAt = 0;
+let populated = false, streamKey = null, sequence = null, retryAt = 0;
 let latestSignal = null, recentEvents = [], manualImageKey = null, detecting = false, statusFailures = 0;
+function renderMutationQueue(snapshot){
+  const status=el('operation-status'),history=el('operation-history');
+  if(!status)return;
+  const words={queued:'en cola',running:'en curso',completed:'completada',failed:'falló'};
+  const active=snapshot.history.find(item=>item.id===snapshot.active_id);
+  status.textContent=active?'Operación #'+active.id+' '+active.label+' '+words[active.state]+' · '+snapshot.pending+' pendientes':snapshot.pending?'Procesando '+snapshot.pending+' operaciones en cola':snapshot.history.length?'Última operación #'+snapshot.history[snapshot.history.length-1].id+' '+words[snapshot.history[snapshot.history.length-1].state]:'';
+  if(!history)return;
+  history.replaceChildren();
+  for(const item of snapshot.history.slice(-20).reverse()){
+    const li=document.createElement('li');
+    li.textContent='#'+item.id+' · '+item.label+' · '+words[item.state]+(item.error?': '+item.error:'');
+    history.append(li);
+  }
+  history.hidden=snapshot.history.length===0;
+}
+const mutationQueue=new window.ConfigMutationQueue(renderMutationQueue);
+function mutationLabel(path){return path==='/configure'?'Guardar configuración':path==='/factory-reset'?'Restablecer configuración':path==='/camera-test'?'Probar cámara':path==='/detect'?'Detectar captura':path;}
 function list(id, items, fallback) { el(id).replaceChildren(); for (const text of items.length ? items : [fallback]) { const li=document.createElement('li');li.textContent=text;el(id).append(li); } }
 function detectionText(d, timestamp) {return (d.label==='knife'?'Cuchillo':d.label==='pistol'?'Pistola':String(d.label))+' · '+(d.confidence*100).toFixed(1)+'% · '+new Date(timestamp).toLocaleTimeString('es')+' · xyxy ['+(Array.isArray(d.xyxy)?d.xyxy.map(n=>Number(n).toFixed(1)).join(', '):'sin dato')+']';}
 function showEvents(items) {recentEvents=items.slice(0,8);list('events',recentEvents.map(e=>new Date(e.time).toLocaleString('es')+' · '+e.kind+' · '+e.message+(e.detections?' · '+e.detections.map(d=>d.label+' '+Math.round(d.confidence*100)+'%').join(', '):'')),'Sin eventos.');}
@@ -61,10 +83,15 @@ async function update() {
     el('state').textContent=stateLabels[data.state]||data.state;el('state').dataset.state=data.state;
     el('worker-status').textContent='Worker: '+(data.worker_alive?'activo':data.state==='testing_camera'?'pausado para prueba':'sin actividad')+' · Fuente: '+(data.source_status||'sin dato')+' · '+(data.source?data.source.kind+' '+data.source.value:'sin configurar')+' · Motor: '+(data.backend?data.backend.name:'pendiente')+(data.backend&&data.backend.precision?' '+data.backend.precision:'')+(data.backend&&data.backend.target?' · '+data.backend.target:'')+(data.backend?.architecture?' · '+data.backend.architecture:'');
     el('error').textContent=data.last_error||'';
-    if(el('model-preset-field'))el('model-preset-field').hidden=!data.backend?.architecture;if(el('native-stream-options'))el('native-stream-options').hidden=!data.backend?.architecture;if(el('native-output-fps'))el('native-output-fps').hidden=!data.backend?.architecture;
+    // Keep model selection available during bring-up, before a detector is loaded.
+    if(el('model-preset-field'))el('model-preset-field').hidden=false;if(el('native-stream-options'))el('native-stream-options').hidden=!data.backend?.architecture;if(el('native-output-fps'))el('native-output-fps').hidden=!data.backend?.architecture;
     const resolutionWarning=el('own-model-resolution-warning');if(resolutionWarning)resolutionWarning.hidden=!(data.backend?.architecture==='yolov8'&&Number(data.backend?.input_width)<=160);
     const modelWarning=el('model-capability-warning');if(modelWarning){modelWarning.textContent=data.backend?.warning||'';modelWarning.hidden=!data.backend?.warning;}
-    if(el('image_size')){el('image_size').min='32';el('image_size').max='2048';el('image_size').step='32';}
+    if(el('image_size')){
+      // ncnn models have a fixed exported input; the server reads its manifest.
+      el('image_size').readOnly=data.backend?.name==='ncnn';
+      el('image_size').min='32';el('image_size').max='2048';el('image_size').step='32';
+    }
     el('fps').textContent=m.preview_fps??m.captured_fps??m.fps??'—';el('inference-fps').textContent=data.settings&&data.settings.detection_mode==='manual'?'—':(m.inference_fps??'—');el('processing').textContent=m.processing_ms??'—';el('latency').textContent=m.latency_ms??'—';el('frames').textContent=m.frames_processed??0;
     el('latency-label').textContent=data.settings?.detection_mode==='manual'?'Total de la solicitud':'Ciclo de captura y salida';
     el('camera-read-ms').textContent=Number.isFinite(m.camera_read_ms)?m.camera_read_ms.toFixed(1):'—';
@@ -111,23 +138,24 @@ async function update() {
   }
   finally{clearTimeout(timeout);setTimeout(update,2500);}
 }
-async function mutate(path,body){
-  if(busy)return null;busy=true;
-  for(const button of document.querySelectorAll('#setup button'))button.disabled=true;
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),16000);
-  try{
-    const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Setup-Token':setupToken},body:JSON.stringify(body),signal:controller.signal});
-    const data=await response.json();
+function mutate(path,body){
+  // Snapshot at submit time so queued saves retain the values the operator sent.
+  const snapshot=JSON.parse(JSON.stringify(body));
+  const queued=mutationQueue.enqueue(mutationLabel(path),async id=>{
+    el('notice').textContent='Operación #'+id+' en curso…';
+    const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Setup-Token':setupToken},body:JSON.stringify(snapshot)});
+    let data={};
+    try{data=await response.json();}catch(_){data={};}
     if(path==='/camera-test'){
       el('camera-result').hidden=false;el('camera-result').dataset.ok=String(data.ok===true);
       el('camera-result').textContent=(data.name||'Cámara')+' · '+(data.device||el('source').value)+'\nEstado: '+(data.state||response.status)+(data.resolution?' · '+data.resolution.width+' × '+data.resolution.height:'')+'\n'+(data.error||'Se obtuvo un fotograma.')+'\n'+(data.restore_error?'Error al restaurar: '+data.restore_error:data.runtime_restored?'El runtime anterior se está reanudando; consulte su estado.':'No había un runtime configurado que reanudar.')+'\nSelección de prueba no guardada.';
     }
     if(!response.ok)throw Error(data.error||'No se completó la operación');
-    el('notice').textContent=path==='/camera-test'?'Prueba finalizada; pulse Guardar solo si desea cambiar la fuente.':'Operación completada.';
+    el('notice').textContent=path==='/camera-test'?'Operación #'+id+' completada: prueba finalizada; pulse Guardar solo si desea cambiar la fuente.':'Operación #'+id+' completada correctamente.';
     if(path!=='/camera-test'&&path!=='/detect'){populated=false;stopVideo('Actualizando procesamiento.');}
     return data;
-  }catch(error){el('notice').textContent=error.name==='AbortError'?'La operación tardó demasiado. Consulte el estado antes de reintentar.':error.message;return null;}
-  finally{clearTimeout(timeout);busy=false;for(const button of document.querySelectorAll('#setup button'))button.disabled=false;}
+  });
+  return queued.promise.catch(error=>{el('notice').textContent='Operación #'+queued.id+' fallida: '+(error&&error.message?error.message:String(error));return null;});
 }
 async function cameras(){
   if(!el('camera-choice'))return;
@@ -139,7 +167,7 @@ async function cameras(){
   }catch(error){el('camera-list-note').textContent=error.message+'; conserve la entrada manual.';}
 }
 if(el('configuration')){
-  if(el('model-preset'))el('model-preset').addEventListener('change',event=>{const preset=nativeModelPresets[event.target.value];if(preset){el('model_path').value=preset.path;el('image_size').value=preset.size;el('notice').textContent=(preset.size===160?'Perfil rápido 160: conserva cuchillo y pistola, pero puede perder objetos pequeños. ':'')+'Detector seleccionado; pulse Guardar e iniciar para aplicarlo.';}});
+  if(el('model-preset'))el('model-preset').addEventListener('change',event=>{const preset=nativeModelPresets[event.target.value];if(preset){el('model_path').value=preset.path;el('image_size').value=preset.size;const warning=event.target.value==='yolofastestv2_epoch60'?'Pesos de la época 60: candidato FP32 352×352, cuchillo/pistola; seleccione y guarde para aplicarlo. ':event.target.value==='yolofastestv2_custom'?'Candidato FastestV2 época 52: valide precisión antes de uso. ':event.target.value==='yolov8_fp16'?'Perfil FP16 experimental: valide paridad y precisión antes de uso. ':preset.size===160?'Perfil rápido 160: conserva cuchillo y pistola, pero puede perder objetos pequeños. ':'';el('notice').textContent=warning+'Detector seleccionado; pulse Guardar e iniciar para aplicarlo.';}});
   el('model_path').addEventListener('input',event=>syncModelPreset(event.target.value));
   el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','output_fps','video_delay_ms','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;if(el('native-stream-options')&&!el('native-stream-options').hidden){body.draw_boxes=el('draw_boxes').checked;}else{delete body.draw_boxes;delete body.stream_mode;delete body.inference_fps;delete body.output_fps;delete body.video_delay_ms;}mutate('/configure',body);});
   if(el('detect-now'))el('detect-now').addEventListener('click',async()=>{

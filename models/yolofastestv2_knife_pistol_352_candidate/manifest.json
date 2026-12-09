@@ -49,7 +49,9 @@
   "missing_targets": [],
   "verification": {
     "packaging": "topology_names_hashes_storage_checked",
-    "runtime_probe": "pending",
+    "runtime_probe": "passed_host_cpu_fp32",
+    "dashboard_smoke": "passed_host_synthetic",
+    "system_benchmark": "completed_host_synthetic",
     "labeled_accuracy": "pending"
   },
   "source_checkpoint_sha256": "b757490181a6947d38a28ed50866ae43d51aeba502cff07bf34b1eb768ab3151"

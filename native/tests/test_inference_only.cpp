@@ -92,6 +92,18 @@ void test_clean_bringup_defaults(const std::string& root,const std::filesystem::
     require(runtime.settings().model_path=="models/best_map_ncnn_320x256","fresh bring-up selects the custom rectangular weights");
     require(runtime.settings().image_size==320,"rectangular weights retain the manifest input_size");
     require(runtime.settings().output_fps==15 && runtime.settings().video_delay_ms==1500,"fresh tracking defaults throttle output and retain temporal context");
+    require(runtime.handle(get("/control")).body.find("value=\"yolofastestv2_epoch60\"")!=std::string::npos,
+            "new epoch60 weights are selectable before configuration");
+    const auto queue_script=runtime.handle(get("/static/mutation_queue.js"));
+    require(queue_script.status==200 && queue_script.body.find("ConfigMutationQueue")!=std::string::npos,
+            "native server serves the mutation queue required for configuration saves");
+#ifdef LC_TARGET_RPI4_ARM64
+    require(runtime.settings().inference_threads==4,"fresh Raspberry Pi 4 configuration uses all four cores");
+    require(runtime.handle(get("/control")).body.find("name=\"inference_threads\" type=\"number\" min=\"1\" max=\"64\" value=\"4\"")!=std::string::npos,
+            "Raspberry Pi 4 dashboard default matches runtime default");
+#else
+    require(runtime.settings().inference_threads==1,"host fresh configuration keeps conservative one-thread default");
+#endif
     runtime.stop();
 }
 void test_model_capabilities(const std::string& root,const std::filesystem::path& directory) {
@@ -99,16 +111,11 @@ void test_model_capabilities(const std::string& root,const std::filesystem::path
     const std::string fast=(models/"yolofastestv2_coco_352").string();
     const std::string original=(models/"best_map_ncnn_320").string();
     const auto state_dir=make_state(directory,fast);
-    std::ifstream input(directory/"config.json");
-    std::string config{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>()};
-    const auto size=config.find("\"image_size\":320");
-    require(size!=std::string::npos,"test manifest size fixture");
-    config.replace(size,std::string("\"image_size\":320").size(),"\"image_size\":352");
-    std::ofstream(directory/"config.json")<<config;
+    // The fixture intentionally retains image_size=320 for a 352 export.
     lc::SharedState state;
     lc::RuntimeController runtime(state,root,state_dir,"127.0.0.1","","",original,true,0,true);
     std::string error;require(runtime.initialize(error),error.c_str());
-    require(runtime.settings().image_size==352,"runtime accepts selected manifest input352");
+    require(runtime.settings().image_size==352,"startup repairs stale saved input size from selected manifest352");
     const auto html=runtime.handle(get("/")).body;
     require(html.find("no detecta pistolas")!=std::string::npos,"minimal page warns about missing pistol capability");
     const auto document=runtime.handle(get("/documents/yolofastestv2"));
@@ -127,7 +134,8 @@ void test_model_capabilities(const std::string& root,const std::filesystem::path
     lc::HttpRequest request;request.method="POST";request.path="/configure";request.peer_ip="127.0.0.1";
     request.headers["content-type"]="application/json";request.headers["x-setup-token"]=runtime.setup_token();
     request.body="{\"model_path\":\""+fast+"\",\"image_size\":320}";
-    require(runtime.handle(request).status==422,"mismatched manifest dimensions rejected");
+    require(runtime.handle(request).status==200,"stale model size is normalized when saving");
+    require(runtime.settings().image_size==352,"saved size follows manifest352");
     request.path="/factory-reset";request.body="{\"confirm\":\"RESET\"}";
     require(runtime.handle(request).status==200,"factory reset still operates after architecture switch");
     {std::lock_guard<std::mutex> lock(state.mu);require(state.model_warning.empty(),"reset restores default model capabilities");}
@@ -163,7 +171,20 @@ void test_multithread_and_models(const std::string& root,const std::filesystem::
     require(runtime.settings().image_size==640,"persists image_size=640");
 
     request.body="{\"model_path\":\""+model640+"\",\"image_size\":320}";
-    require(runtime.handle(request).status==422,"POST /configure rejects mismatched image_size=320 for 640 model");
+    require(runtime.handle(request).status==200,"POST /configure normalizes mismatched image_size=320 for 640 model");
+    require(runtime.settings().image_size==640,"stale size cannot override manifest640");
+
+    const std::string epoch60=(models/"yolofastestv2_knife_pistol_352_candidate_epoch60").string();
+    request.body="{\"model_path\":\""+epoch60+"\",\"image_size\":0}";
+    require(runtime.handle(request).status==200,"epoch60 switch repairs zero size from a stale form");
+    require(runtime.settings().image_size==352 && runtime.settings().inference_threads==4,
+            "epoch60 uses manifest352 and preserves four threads");
+    request.body="{\"model_path\":\""+model320+"\"}";
+    require(runtime.handle(request).status==200,"model switch works without explicitly sending size");
+    require(runtime.settings().image_size==320,"return to320 normalizes the inherited352 size");
+    request.body="{\"model_path\":\"models/does-not-exist\",\"image_size\":352}";
+    require(runtime.handle(request).status==422,"missing weights still reject clearly");
+    require(runtime.settings().model_path==model320,"failed model validation preserves working configuration");
 
     runtime.stop();
 }

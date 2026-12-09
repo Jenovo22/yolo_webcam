@@ -13,14 +13,15 @@
 <script id="matrix-data" type="application/json">{
   "meta": {
     "title": "Matriz de verificación · Linux Cam",
-    "review_date": "2026-12-06",
-    "scope": "Árbol local Raspberry Pi4/PC, C++17/ncnn, cámara USB; cambios documentales todavía sin publicar.",
+    "review_date": "2026-12-09",
+    "scope": "Checkout local main; runtime C++17/ncnn en PC Linux x86_64. La matriz agrega el preset epoch60 y las verificaciones host/cola de configuración del 2026-12-09; no hubo validación en Raspberry Pi.",
     "execution": {
-      "native": "6/6 CTest correctos",
-      "python": "32/32 unittest correctos",
-      "audio": "15/15 aserciones Node correctas",
-      "platform": "PC Linux sin cámara física; fuente sintética/fixtures; ninguna operación remota",
-      "executor": "Codex; no es aprobación humana ni validación docente"
+      "native": "Build host correcto; probe C++ del candidato FastestV2 época 60 FP32 352x352 OK (8.23 ms primera inferencia; RSS 20,620 KiB, ~20 MiB); CTest 6/6.",
+      "python": "27 tests aprobados + 29 subtests al excluir tests/test_ncnn.py; suite completa: 36 aprobados y 5 fallidos por cv2 ausente en el entorno activo.",
+      "audio": "2026-12-09: node tests/test_alerts.cjs, 15 aserciones correctas.",
+      "platform": "PC Linux x86_64; sin cámara física ni Raspberry Pi. La prueba de precisión etiquetada sigue pendiente.",
+      "executor": "Codex; resultados automatizados, sin aprobación humana ni validación docente.",
+      "dashboard": "2026-12-09: Chrome headless/CDP: selector epoch60 visible, tamaño352 automático, cuatro hilos, inferencia sintética, cuatro guardados FIFO completados y reset; sin excepciones JS. Node FIFO y sintaxis OK. Solo PC."
     },
     "statuses": {
       "tested": "Prueba host OK",
@@ -150,14 +151,14 @@
       "scenario": "Operar mediante navegador",
       "input_action": "Abrir /control, cambiar modo/cajas y revisar eventos",
       "expected": "Video, controles, métricas y manual disponibles",
-      "observed": "Rutas y render nativo probados; política de audio 15 aserciones. Pantalla táctil/LED no implementados; aceptación alternativa web pendiente de confirmar si exige LED",
-      "evidence": "CTest inference_only + tests/test_alerts.cjs",
-      "tool": "CTest, Node y revisión de HTML",
+      "observed": "Dashboard de modelo personalizado disponible; servicio sintético cargó FastestV2 con clases knife/pistol y entregó MJPEG. Pruebas de UI/audio en navegador físico y aceptación académica siguen pendientes",
+      "evidence": "docs/benchmarks/yolofastestv2-pc/summary.md; templates/index.html; static/operation.js",
+      "tool": "Smoke HTTP /status, página del dashboard y /video_feed",
       "implementer": "Sebastián Torres: área interfaz/carcasa; autoría de cada cambio no atribuida",
       "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
-      "date": "2026-12-06",
-      "platform": "Inspección documental/código; sin nueva ejecución física",
-      "pending": "Ensayo de usuario/navegador/audio físico; confirmar con docente alternativa web sin LED local",
+      "date": "2026-12-08",
+      "platform": "PC Linux x86_64; daemon C++ con fuente sintética; sin cámara física",
+      "pending": "Ensayo con usuario y cámara/audio físicos; confirmar con docente alternativa web sin LED local",
       "refs": [
         "templates/index.html",
         "static/operation.js",
@@ -327,18 +328,19 @@
       "scenario": "Cambiar exports y rechazar artefactos incoherentes",
       "input_action": "Cargar presets, hashes inválidos, heads y dimensiones incorrectas",
       "expected": "Rechazo explícito; mantener knife/pistol y geometría",
-      "observed": "CTest yolofastestv2 + detector_reuse correctos; rect export 1680 anchors; prueba positiva con umbral cero no acredita accuracy",
-      "evidence": "native/tests/test_yolofastestv2.cpp; test_detector_reuse.cpp",
-      "tool": "CTest yolofastestv2, detector_reuse",
+      "observed": "CTest yolofastestv2/detector_reuse 2/2 OK; probe del candidato 352x352 FP32 OK en host. No acredita paridad numérica del decoder ni accuracy Regresión 2026-12-09: tamaño heredado320 con modelo352 al iniciar, cambio320→640 con tamaño320, epoch60 con tamaño0 y vuelta320 sin tamaño se normalizan; modelo inexistente rechazado conservando configuración activa.",
+      "evidence": "native/tests/test_yolofastestv2.cpp; native/tests/test_detector_reuse.cpp; models/yolofastestv2_knife_pistol_352_candidate/manifest.json",
+      "tool": "CTest 6/6; linux_cam_daemon probe",
       "implementer": "Jerónimo Novoa: área modelo/lógica; autoría de cada cambio no atribuida",
       "verifier": "Codex: ejecución automática host; no consta verificador humano por este caso",
-      "date": "2026-12-06",
-      "platform": "PC Linux / fuentes sintéticas o fixtures",
-      "pending": "Validar detecciones con escenas reales etiquetadas y umbral operativo",
+      "date": "2026-12-08",
+      "platform": "PC Linux x86_64 / host-cpu; inferencia de prueba",
+      "pending": "Comparar heads/cajas contra upstream y validar ambas clases y negativos con imágenes reales etiquetadas",
       "refs": [
         "native/tests/test_yolofastestv2.cpp",
         "native/tests/test_detector_reuse.cpp",
-        "models/best_map_ncnn_320x256/manifest.json"
+        "models/yolofastestv2_knife_pistol_352_candidate/manifest.json",
+        "docs/benchmarks/yolofastestv2-pc/summary.md"
       ]
     },
     {
@@ -599,16 +601,18 @@
       "scenario": "Comparar estrategias en la misma placa",
       "input_action": "Registrar modelo/tamaño/hilos/temperatura/duración y métricas",
       "expected": "FPS/latencia/RSS y carga sostenidos con condiciones reproducibles",
-      "observed": "Existen benchmarks históricos host/Pi; no nueva sesión controlada de este árbol en Pi",
-      "evidence": "docs/benchmarks y docs/rpi4_custom_performance.md",
-      "tool": "native/measure_runtime.py; benchmark_rpi4.py",
+      "observed": "Benchmarks del candidato en PC: C++ detector 3 repeticiones por 1/2/4 hilos; servicio sintético 60.19 s con consumidor MJPEG, 3577 inferencias y 2376 frames publicados. Pi y cámara física no probadas en esta ejecución",
+      "evidence": "docs/benchmarks/yolofastestv2-pc/summary.md",
+      "tool": "linux_cam_daemon benchmark; daemon /status y /video_feed; muestreo CPU/RSS",
       "implementer": "Sergio Gil: área plataforma/periféricos; autoría de cada cambio no atribuida",
       "verifier": "Sin ejecución humana individual atribuida; verificación cruzada pendiente",
-      "date": "2026-12-06",
-      "platform": "Inspección documental/código; sin nueva ejecución física",
-      "pending": "Comparar2/3/4hilos, salida15FPS, calentamiento y duración; no proyectar FPS PC a Pi",
+      "date": "2026-12-08",
+      "platform": "PC Linux x86_64, Intel Core i5-1135G7; fuente sintética; FP32",
+      "pending": "Repetir benchmark sostenido en Raspberry Pi con cámara real y mismos parámetros; no extrapolar FPS del PC",
       "refs": [
-        "docs/rpi4_custom_performance.md",
+        "docs/benchmarks/yolofastestv2-pc/summary.md",
+        "docs/benchmarks/yolofastestv2-pc/host-detector-benchmark.json",
+        "docs/benchmarks/yolofastestv2-pc/full-system-synthetic.json",
         "native/measure_runtime.py",
         "native/benchmark_rpi4.py"
       ]
@@ -634,6 +638,34 @@
         "native/daemon/runtime.cpp",
         "native/tests/test_inference_only.cpp",
         "docs/rpi4_migration.md"
+      ]
+    },
+    {
+      "id": "FUN-15",
+      "title": "Presets e inferencia FastestV2 personalizados en dashboard",
+      "group": "Funcionalidad",
+      "status": "tested",
+      "kind": "Integración",
+      "scenario": "Seleccionar los candidatos custom knife/pistol (épocas 52/60) y ver el flujo analizado",
+      "input_action": "Elegir preset 352x352; cargar el modelo en el daemon y consumir /video_feed",
+      "expected": "Cada preset asigna su ruta y tamaño; la resolución de captura permanece configurable; el runtime informa ambas clases y publica MJPEG",
+      "observed": "El probe C++ host del candidato época 60 pasó (FP32, 352x352, primera inferencia 8.23 ms, RSS 20,620 KiB ≈20 MiB). CTest 6/6 y test Node FIFO de configuración pasaron. Los candidatos siguen experimentales. Chrome headless/CDP 2026-12-09: preset epoch60 visible desde bring-up, cuatro guardados consecutivos completados, inferencia352 con cuatro hilos y reset correctos con fuente sintética; sin excepciones JavaScript.",
+      "evidence": "docs/benchmarks/yolofastestv2-pc/summary.md; models/yolofastestv2_knife_pistol_352_candidate_epoch60/manifest.json; static/operation.js; tests/test_mutation_queue.cjs",
+      "tool": "linux_cam_daemon probe; CTest 6/6; node tests/test_mutation_queue.cjs; node --check",
+      "implementer": "Equipo de modelo/plataforma e interfaz; cambio local asistido; autoría individual no atribuida",
+      "verifier": "Codex: pruebas automatizadas host; sin verificación humana por integrante ni prueba Pi",
+      "date": "2026-12-09",
+      "platform": "PC Linux x86_64; daemon C++/ncnn FP32, candidato 352x352; sin cámara física ni Raspberry Pi",
+      "pending": "Validar runtime y rendimiento en Raspberry Pi; comparar decoder con upstream y evaluar precisión/recall con dataset etiquetado",
+      "refs": [
+        "static/operation.js",
+        "templates/index.html",
+        "native/daemon/yolofastestv2.cpp",
+        "models/yolofastestv2_knife_pistol_352_candidate/manifest.json",
+        "models/yolofastestv2_knife_pistol_352_candidate_epoch60/manifest.json",
+        "docs/yolofastestv2.md",
+        "docs/benchmarks/yolofastestv2-pc/summary.md",
+        "tests/test_mutation_queue.cjs"
       ]
     }
   ]

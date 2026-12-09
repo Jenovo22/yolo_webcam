@@ -4,7 +4,7 @@
 
 El proceso de operación es linux_cam_daemon, escrito en C++17. Carga los modelos ncnn directamente desde sus archivos param/bin; Flask, Ultralytics y PyTorch no forman parte del runtime de cámara. Las herramientas offline de entrenamiento, exportación, calibración y evaluación pueden seguir usando Python.
 
-El default para bring-up nuevo es `models/best_map_ncnn_320x256`, FP32 con entrada 320×256 (el campo `image_size` sigue siendo 320); en Raspberry Pi 4 usa tres hilos y en host uno. Las configuraciones persistidas conservan su ruta y parámetros anteriores. La captura parte de 30 FPS, la salida del dashboard se limita a 15 FPS, la inferencia continua a 5 FPS y el video de seguimiento usa 1.500 ms de retardo con buffer de hasta 32 MiB. El runtime acepta FP16 cuando el build ncnn anuncia un backend compatible; el build RISC-V scalar actual tiene `NCNN_ZFH=OFF` y lo rechaza. Acepta INT8 solo si el build incluye `NCNN_INT8` y el manifest cumple la validación de calibración. No se cambia el default FP32. La precisión no está validada y las mediciones de Lichee son puntuales, no FPS sostenidos. La cámara objetivo es USB/V4L2. Los archivos de vídeo locales no están implementados: `source_kind=video` devuelve HTTP 422.
+El default para bring-up nuevo es `models/best_map_ncnn_320x256`, FP32 con entrada 320×256 (el campo `image_size` sigue siendo 320); en Raspberry Pi 4 usa cuatro hilos y en host uno. Las configuraciones persistidas conservan su ruta y parámetros anteriores, así que una configuración existente de Pi debe guardarse con `inference_threads=4` para usar los cuatro núcleos. La captura parte de 30 FPS, la salida del dashboard se limita a 15 FPS, la inferencia continua a 5 FPS y el video de seguimiento usa 1.500 ms de retardo con buffer de hasta 32 MiB. El runtime acepta FP16 cuando el build ncnn anuncia un backend compatible; el build RISC-V scalar actual tiene `NCNN_ZFH=OFF` y lo rechaza. Acepta INT8 solo si el build incluye `NCNN_INT8` y el manifest cumple la validación de calibración. No se cambia el default FP32. La precisión no está validada y las mediciones de Lichee son puntuales, no FPS sostenidos. La cámara objetivo es USB/V4L2. Los archivos de vídeo locales no están implementados: `source_kind=video` devuelve HTTP 422.
 
 ## Compilar y ejecutar en PC Linux
 
@@ -25,6 +25,22 @@ Abra http://127.0.0.1:3001. Si no existe configuración guardada, aparece bring-
 La captura y la inferencia continua usan workers separados. El worker de inferencia consume una sola ranura del fotograma más reciente; si YOLO tarda, los fotogramas pendientes antiguos se sustituyen por el último, sin acumular una cola para inferencia. En modo manual, «Detectar ahora» analiza una copia de la captura más reciente y presenta su resultado anotado por separado, asociado a un ID de resultado; los IDs anteriores devuelven 404.
 
 `fps` controla captura; `output_fps` limita la publicación y compresión del dashboard; `inference_fps` limita el inicio de inferencias continuas. En el modo `continuous` con seguimiento, `video_delay_ms` selecciona el retraso del video (0–3000 ms, default 1500). El buffer se limita a 32 MiB y 160 fotogramas, de modo que a resoluciones grandes puede entregar menos retardo. La captura continúa y la inferencia consume la ranura del frame más reciente, sin cola de trabajo acumulada. El dashboard y `/status` separan `preview_fps`, `captured_fps` (se conserva `fps` para clientes antiguos) e `inference_fps`, medido al completar inferencias. `/status` informa worker, secuencias/horas de captura e inferencia, latencia, carga del modelo, CPU por núcleo/hilo y tiempos separados de lectura V4L2 y codificación JPEG. Una configuración v1 antigua sin `inference_fps` hereda `fps`; un bring-up nuevo parte de captura 30, inferencia 5 y salida 15 FPS. En modo manual, `inference_fps` no aplica.
+
+## Cambiar pesos sin conflicto de tamaño
+
+El servidor lee `input_size`, `input_width` e `input_height` del manifest del
+modelo seleccionado. Al guardar, sustituye un `image_size` anterior por el valor
+del modelo; también normaliza ese dato al recuperar una configuración guardada
+y al restablecer el bring-up. Cambiar entre 320, 640 y FastestV2 352 no requiere
+corregir el tamaño manualmente. La captura USB mantiene ancho y alto propios.
+El dashboard muestra la entrada como dato de solo lectura para ncnn y ofrece
+los candidatos épocas 52 y 60 incluso antes de cargar el primer detector.
+
+La adaptación requiere un directorio ncnn válido con manifest y archivos
+param/bin compatibles. No convierte archivos `.pt`, no repara pesos dañados y
+no sustituye la validación de precisión. Un modelo inválido se rechaza antes de
+detener la configuración activa. Cuatro hilos permiten al backend paralelo de
+Pi 4 utilizar los cuatro núcleos; la ocupación y la mejora dependen del modelo.
 
 ## Resultado de inferencia gris con vista previa correcta
 
@@ -91,6 +107,83 @@ El preset **YOLOv8 · cuchillos y pistolas · 320×256** selecciona
 el daemon usa `.param`/`.bin` y manifest. `--model-dir` solo define el modelo
 inicial; una configuración existente prevalece hasta guardar otro preset en
 `/control`. FastestV2 COCO incluye knife, pero no pistol.
+
+También está disponible en **Configuración y mantenimiento → Detector nativo**
+el preset **YOLO-FastestV2 personalizado · cuchillo y pistola · 352×352 · candidato**.
+Selecciona `models/yolofastestv2_knife_pistol_352_candidate`; `image_size` queda
+en 352, mientras el ancho y alto de captura son ajustes independientes. La
+segunda opción **candidato época 60** selecciona
+`models/yolofastestv2_knife_pistol_352_candidate_epoch60`, también FP32, 352×352
+y clases `knife`/`pistol`; no cambia el modelo predeterminado. Ambos candidatos
+pasaron el probe nativo en CPU host, pero siguen pendientes de prueba en Pi y
+evaluación etiquetada; elegirlos no demuestra exactitud del detector.
+
+### Verificación y benchmarks del candidato en PC (2026-12-08)
+
+Se compiló el daemon host, y el comando siguiente reportó `ok:true`, target
+`host-cpu`, entrada 352×352, primera inferencia 7.8 ms y RSS 19.7 MiB:
+
+```bash
+.runtime/native-build/bridge-host/linux_cam_daemon probe \
+  --model-dir "$PWD/models/yolofastestv2_knife_pistol_352_candidate" --threads 1
+```
+CTest pasó **6/6**. El smoke del dashboard confirmó el preset, modelo cargado,
+clases, estado `streaming` y recepción de JPEG por `/video_feed`, con runtime
+sintético.
+
+El benchmark nativo del detector usó imagen negra sintética BGR 320×240, cinco
+calentamientos y 100 medidas en cada una de tres repeticiones por ajuste. La
+latencia mediana agregada fue 4.691 ms con un hilo, 4.632 ms con dos y 4.801 ms
+con cuatro. Incluye preproceso, ncnn y decoder/NMS; excluye captura, JPEG y HTTP.
+Para el flujo completo se conectó un consumidor MJPEG durante 60.19 s, con
+fuente sintética 320×240, cajas habilitadas y captura/salida/inferencia
+solicitadas a 60 FPS: se contaron 3,577 inferencias (59.4 FPS) y 2,376 frames
+publicados (39.5 FPS); el proceso promedió 49.4% de un núcleo y RSS mediano fue
+29.6 MiB. Son cifras del PC; no predicen el rendimiento de Pi ni incluyen una
+cámara física.
+
+La suite Python completa de esa sesión registró 36 aprobados y cinco fallos por
+`cv2` ausente; excluyendo `tests/test_ncnn.py` pasaron 27 pruebas y 29 subtests.
+No se instalaron paquetes para cambiar el entorno. `node --check
+static/operation.js`, `git diff --check` y la validación JSON también pasaron.
+El resumen y los datos por ejecución están en el [informe del benchmark PC](benchmarks/yolofastestv2-pc/summary.md).
+
+### Raspberry Pi 4: compilar y seleccionar época 60
+
+Desde el clone Git de la Raspberry y con ncnn ARM64 instalado, detén el servicio
+anterior y ejecuta:
+
+```bash
+cd ~/yolo_webcam-actualizado
+git switch main
+git pull --ff-only origin main
+cmake --build .runtime/native-build/bridge-rpi4 --target linux_cam_daemon -j3
+.runtime/native-build/bridge-rpi4/linux_cam_daemon probe \
+  --model-dir "$PWD/models/yolofastestv2_knife_pistol_352_candidate_epoch60" \
+  --threads 4
+native/run_daemon.sh --target rpi4 \
+  --model-dir "$PWD/models/yolofastestv2_knife_pistol_352_candidate_epoch60" -- \
+  --threads 4 --host 127.0.0.1 --port 3001
+```
+
+En el dashboard selecciona **candidato época 60**, conserva 352 como tamaño
+del modelo, configura `inference_threads=4` y guarda. El perfil persistido en
+`.runtime/config.json` prevalece sobre `--model-dir` y `--threads`; verifica
+`model_path`, dimensiones 352×352 y `inference_threads=4` en `/status`. Los
+envíos de configuración en el dashboard ahora se encolan FIFO; cada uno
+conserva su snapshot del formulario y muestra su estado e historial.
+
+El empaquetado no mide precisión ni rendimiento sostenido en Pi. Para atribuir
+calidad hacen falta imágenes etiquetadas; para FPS, una medición en la placa con
+la cámara real.
+
+**Decoder y límites de validación.** El decoder C++ selecciona una sola clase
+argmax por anchor antes del filtro y NMS por clase; upstream NMS multi-label
+puede generar más de una clase por anchor. Esta diferencia está documentada y
+no se ha comparado todavía numéricamente con una ejecución upstream. La
+precisión/recall con positivos y negativos etiquetados, la captura USB real y
+la compilación/medición en Raspberry Pi siguen pendientes. El candidato carga
+y funciona en el host, pero no está validado para precisión.
 
 ```bash
 native/run_daemon.sh --target rpi4 \

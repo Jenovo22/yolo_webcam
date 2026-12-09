@@ -291,6 +291,35 @@ la correspondencia de cada grupo de anchors con su escala sigue pendiente de
 comparación con el código upstream de la revisión declarada. El modelo por
 defecto y el límite de inferencia existentes no se cambiaron.
 
+El dashboard permite elegir este candidato en **Configuración y mantenimiento →
+Detector nativo**. La selección carga la ruta del candidato y establece el
+tamaño de entrada exigido por su manifest (352 × 352); ancho y alto de captura
+siguen siendo ajustes independientes. El candidato de época 52 pasó el probe
+nativo en CPU host y el de época 60 también pasó ese probe; ambos siguen sin
+validación etiquetada ni prueba de runtime en Raspberry Pi. La selección no
+equivale a validación de detecciones ni a aprobación para uso operativo.
+
+**Semántica del decoder:** el decoder C++ actual elige una sola clase con el
+mayor score por anchor y luego aplica umbral y NMS por clase. En cambio, el
+NMS upstream de YOLO-FastestV2 usa modo multi-label para modelos con más de una
+clase y puede emitir varias detecciones de clases distintas desde el mismo
+anchor. La implementación C++ conserva deliberadamente la selección de una
+clase por anchor para limitar candidatos y costo de postprocesamiento; por ello
+no es semánticamente idéntica al pipeline upstream y puede cambiar resultados
+en casos ambiguos cuchillo/pistola. Las métricas upstream o del checkpoint no
+se deben atribuir al decoder C++ sin medir paridad y exactitud con datos
+etiquetados representativos.
+
+**Estado de verificación en PC (2026-12-09):** el daemon compila y ambos probes
+nativos FP32 cargan y ejecutan una inferencia. El dashboard ofrece el preset
+epoch60; el smoke MJPEG sintético previo usó el candidato de época 52. Se
+ejecutaron CTest 6/6 y un benchmark del detector a 1, 2 y 4 hilos;
+el flujo completo sintético se midió durante 60 segundos. La metodología,
+comandos y resultados están en [benchmark PC personalizado](benchmarks/yolofastestv2-pc/summary.md).
+Esto valida integración y rendimiento host, no exactitud. Siguen pendientes
+la comparación numérica de decoder con upstream, las métricas con imágenes
+etiquetadas, pruebas con la cámara USB real y benchmark nativo en Raspberry Pi.
+
 En un entorno aislado local con Python 3.12.3, PyTorch 2.5.1+cpu, pnnx
 20261020, ncnn 1.0.20261020, ONNX 1.17.0 y NumPy 1.26.4 se ejecutó sobre
 una copia del TorchScript:
@@ -388,9 +417,11 @@ las herramientas actuales no pueden demostrar.
 
 `models/yolofastestv2_knife_pistol_352_candidate_epoch60/` es una **segunda
 opción experimental**, separada del candidato anterior; no cambia el modelo
-predeterminado. Su manifest permite seleccionarla mediante el mecanismo existente
-de directorio de modelo o `model_path`, pero **no se ha probado su carga en el
-daemon C++ ni se considera validada para operación**. Mantiene clases `knife`,
+predeterminado. Está disponible como preset `candidato época 60` en el selector
+del dashboard. El probe del daemon C++ pasó en el host CPU (FP32, primera
+inferencia 8,22 ms, RSS 20.620 KiB); **la carga en Raspberry Pi y la precisión
+etiquetada siguen pendientes**, por lo que no se considera validada para
+operación. Mantiene clases `knife`,
 `pistol`, entrada 352, los anchors declarados y NMS IoU 0,4. El orden de grupos
 de anchors respecto de las cabezas sigue sin verificarse contra upstream.
 

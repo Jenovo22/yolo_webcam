@@ -435,8 +435,8 @@ RuntimeController::RuntimeController(SharedState& state, std::string root_dir, s
         defaults_.inference_threads = default_threads;
     } else {
 #ifdef LC_TARGET_RPI4_ARM64
-        // Leave one of the four Cortex-A72 cores free for V4L2 capture, JPEG, and HTTP.
-        defaults_.inference_threads = 3;
+        // Use all four Cortex-A72 cores for ncnn inference on the Pi 4 profile.
+        defaults_.inference_threads = 4;
 #else
         defaults_.inference_threads = 1;
 #endif
@@ -562,6 +562,12 @@ bool RuntimeController::load_config(std::string& error) {
         int_field("jpeg_quality", candidate.jpeg_quality);
         int_field("inference_threads", candidate.inference_threads);
         if (primitive("loop_video", text)) candidate.loop_video = text == "true";
+        // Input geometry belongs to the exported model, including older saved profiles.
+        // A stale UI size must never prevent a valid 320/352/640 model from starting.
+        ModelManifest saved_manifest;
+        std::string saved_manifest_error;
+        if (load_manifest(absolute_from_root(candidate.model_path), saved_manifest, saved_manifest_error))
+            candidate.image_size = saved_manifest.input_size;
         if (!validate_settings(candidate, error)) {
             // Preserve setup as usable when a legacy/PyTorch config cannot run in native C++.
             settings_ = defaults_;
@@ -1355,8 +1361,8 @@ HttpResponse RuntimeController::handle(const HttpRequest& request) {
 }
 
 HttpResponse RuntimeController::configure(const HttpRequest& request) {
-    std::unique_lock<std::mutex> operation(operation_mutex_, std::try_to_lock);
-    if (!operation.owns_lock()) return {409, "application/json; charset=utf-8", "{\"error\":\"Hay una operación en curso; espere y reintente.\"}", {}};
+    // Serialize mutations instead of rejecting a submitted save while another one is stopping workers.
+    std::unique_lock<std::mutex> operation(operation_mutex_);
     if (shutdown_.load()) return {409, "application/json; charset=utf-8", "{\"error\":\"El servicio está cerrando.\"}", {}};
     std::map<std::string, JsonField> fields;
     if (!parse_flat_object(request.body, fields)) return {400, "application/json; charset=utf-8", "{\"error\":\"JSON de configuración inválido.\"}", {}};
@@ -1386,10 +1392,12 @@ HttpResponse RuntimeController::configure(const HttpRequest& request) {
         return {400, "application/json; charset=utf-8", "{\"error\":\"Tipo o valor inválido en configuración.\"}", {}};
     if (!fields.count("inference_fps") && fields.count("fps")) next.inference_fps = next.fps;
     std::string error;
-    if (!validate_settings(next, error)) return {422, "application/json; charset=utf-8", "{\"error\":\"" + json_escape(error) + "\"}", {}};
     ModelManifest next_manifest;
     if (!load_manifest(absolute_from_root(next.model_path), next_manifest, error))
         return {422, "application/json; charset=utf-8", "{\"error\":\"" + json_escape(error) + "\"}", {}};
+    // The manifest is authoritative: model changes can arrive with a stale form size.
+    next.image_size = next_manifest.input_size;
+    if (!validate_settings(next, error)) return {422, "application/json; charset=utf-8", "{\"error\":\"" + json_escape(error) + "\"}", {}};
 
     const RuntimeSettings previous = settings_;
     const bool was_configured = configured_;
@@ -1495,12 +1503,15 @@ HttpResponse RuntimeController::factory_reset(const HttpRequest& request) {
     std::string confirm;
     if (!parse_flat_object(request.body, fields) || fields.size() != 1 || !get_string(fields, "confirm", confirm) || confirm != "RESET")
         return {400, "application/json; charset=utf-8", "{\"error\":\"Confirmación RESET requerida.\"}", {}};
-    std::unique_lock<std::mutex> operation(operation_mutex_, std::try_to_lock);
-    if (!operation.owns_lock()) return {409, "application/json; charset=utf-8", "{\"error\":\"Hay una operación en curso; espere y reintente.\"}", {}};
+    std::unique_lock<std::mutex> operation(operation_mutex_);
     const RuntimeSettings previous = settings_;
     const bool was_configured = configured_;
     stop_worker();
     std::string error;
+    ModelManifest default_manifest;
+    if (load_manifest(absolute_from_root(defaults_.model_path), default_manifest, error))
+        defaults_.image_size = default_manifest.input_size;
+    error.clear();
     if (!save_config(false, defaults_, error)) {
         if (was_configured) {
             { std::lock_guard<std::mutex> lock(state_.mu); settings_ = previous; configured_ = true; }
@@ -1594,8 +1605,7 @@ HttpResponse RuntimeController::camera_test(const HttpRequest& request) {
     probe_settings.source_kind = "camera";
     if (probe_settings.width < 16 || probe_settings.width > 4096 || probe_settings.height < 16 || probe_settings.height > 4096)
         return {400, "application/json; charset=utf-8", "{\"error\":\"Resolución de prueba fuera de rango.\"}", {}};
-    std::unique_lock<std::mutex> operation(operation_mutex_, std::try_to_lock);
-    if (!operation.owns_lock()) return {409, "application/json; charset=utf-8", "{\"error\":\"Hay una operación de cámara/configuración en curso.\"}", {}};
+    std::unique_lock<std::mutex> operation(operation_mutex_);
     const auto now = std::chrono::steady_clock::now();
     if (last_camera_test_time_.time_since_epoch().count() && now - last_camera_test_time_ < std::chrono::seconds(2))
         return {409, "application/json; charset=utf-8", "{\"error\":\"Espere dos segundos antes de repetir la prueba.\"}", {}};
@@ -2124,7 +2134,7 @@ HttpResponse RuntimeController::verification_view(const HttpRequest& request) co
 
 HttpResponse RuntimeController::static_asset(const HttpRequest& request) const {
     if (!request.query.empty()) return {404, "application/json; charset=utf-8", "{\"error\":\"not found\"}", {}};
-    static const std::set<std::string> allow = {"alerts.js", "dashboard.css", "operation.js"};
+    static const std::set<std::string> allow = {"alerts.js", "dashboard.css", "mutation_queue.js", "operation.js"};
     const std::string name = request.path.substr(std::string("/static/").size());
     if (!allow.count(name)) return {404, "application/json; charset=utf-8", "{\"error\":\"not found\"}", {}};
     const std::string body = read_text((std::filesystem::path(root_dir_) / "static" / name).string());
@@ -2206,10 +2216,17 @@ HttpResponse RuntimeController::dashboard(bool project) const {
     if (pos != std::string::npos) base.replace(pos, model_label.size(), "Directorio del modelo ncnn (.param/.bin)");
     const std::string size_help = "En manual, 416 ofrece más detalle que 160; 640 puede tardar más. Ningún tamaño garantiza precisión.";
     pos = base.find(size_help);
-    if (pos != std::string::npos) base.replace(pos, size_help.size(), "El tamaño de entrada debe coincidir con el modelo seleccionado. La precisión requiere evaluación.");
-    const std::string thread_input = "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"0\" max=\"64\" value=\"0\" required>";
+    if (pos != std::string::npos) base.replace(pos, size_help.size(), "La entrada se ajusta automáticamente al manifest del modelo seleccionado. La precisión requiere evaluación.");
+    const std::string thread_input = "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"1\" max=\"64\" value=\"4\" required>";
     pos = base.find(thread_input);
-    if (pos != std::string::npos) base.replace(pos, thread_input.size(), "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"1\" max=\"64\" value=\"1\" required>");
+    if (pos != std::string::npos) {
+#ifdef LC_TARGET_RPI4_ARM64
+        const std::string thread_default = "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"1\" max=\"64\" value=\"4\" required>";
+#else
+        const std::string thread_default = "<input id=\"inference_threads\" name=\"inference_threads\" type=\"number\" min=\"1\" max=\"64\" value=\"1\" required>";
+#endif
+        base.replace(pos, thread_input.size(), thread_default);
+    }
     return {200, "text/html; charset=utf-8", base, {}};
 }
 
