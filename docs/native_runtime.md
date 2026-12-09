@@ -84,8 +84,11 @@ La escucha predeterminada es loopback. Las operaciones de configuración requier
 
 ## Vista mínima y selección del video
 
-`--inference-only` sirve en `/` un recuadro de video y fuerza la inferencia
-continua. `/control` conserva el dashboard y sus opciones. El modo guardado
+`--inference-only` selecciona la vista mínima y valores iniciales continuos
+solo cuando no hay configuración guardada. Respeta el modo elegido en el
+dashboard: en manual `/` muestra el dashboard para ofrecer Detectar ahora; en
+continuo muestra el recuadro de video. `/control` siempre conserva las opciones.
+El modo guardado
 `stream_mode` prevalece sobre el valor inicial del perfil: `continuous` muestra
 la cámara entre resultados y `inference` publica solo el frame realmente
 analizado por YOLO. `draw_boxes` decide si se dibujan cajas; ocultarlas conserva

@@ -30,10 +30,18 @@ lc::HttpRequest get(const std::string& path) { lc::HttpRequest r; r.method="GET"
 void test_profile(const std::string& root, const std::filesystem::path& directory) {
     const std::string model=(std::filesystem::path(root)/"models/best_map_ncnn_320").string();
     lc::SharedState state;
-    lc::RuntimeController runtime(state,root,make_state(directory,model),"127.0.0.1","","",model,true,1,true);
+    make_state(directory,model);
+    // The minimal launch profile supplies defaults; explicit saved modes win.
+    std::ifstream saved(directory/"config.json");
+    std::string config{std::istreambuf_iterator<char>(saved),std::istreambuf_iterator<char>()};
+    const auto mode=config.find("\"detection_mode\":\"manual\"");
+    config.replace(mode,std::string("\"detection_mode\":\"manual\"").size(),
+                   "\"detection_mode\":\"continuous\",\"stream_mode\":\"inference\"");
+    std::ofstream(directory/"config.json")<<config;
+    lc::RuntimeController runtime(state,root,directory.string(),"127.0.0.1","","",model,true,1,true);
     std::string error;
     require(runtime.initialize(error),error.c_str());
-    require(runtime.settings().detection_mode=="continuous","inference-only adapts persisted manual configuration");
+    require(runtime.settings().detection_mode=="continuous","minimal page respects saved continuous mode");
     const auto html=runtime.handle(get("/")).body;
     require(html.find("inference-video")!=std::string::npos,"minimal video root");
     require(html.find("fetch(")==std::string::npos && html.find("EventSource")==std::string::npos && html.find("/static/")==std::string::npos,"minimal page must not poll status or load dashboard assets");
@@ -61,8 +69,7 @@ void test_profile(const std::string& root, const std::filesystem::path& director
     require(expected_pulse ? center>150 : center<80,"JPEG pixels must match selected inference sequence");
     lc::HttpRequest request;request.method="POST";request.path="/configure";request.peer_ip="127.0.0.1";
     request.headers["content-type"]="application/json";request.headers["x-setup-token"]=runtime.setup_token();
-    request.body="{\"detection_mode\":\"manual\"}";
-    require(runtime.handle(request).status==422,"inference-only rejects a manual reconfiguration");
+
     state.mjpeg_clients.store(0);
     // A frame already being encoded may finish after disconnect; settle and ensure
     // subsequent autonomous inference does not encode any further images.
@@ -71,6 +78,42 @@ void test_profile(const std::string& root, const std::filesystem::path& director
     {std::lock_guard<std::mutex> lock(state.mu);encodes=state.jpeg_encodes;inferred=state.frames_inferred;}
     await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_inferred>=inferred+3;},"inference continues after subscriber leaves");
     {std::lock_guard<std::mutex> lock(state.mu);require(state.jpeg_encodes==encodes,"no JPEG encoding without subscribers");}
+    runtime.stop();
+}
+// Switching modes must work even when the daemon started with --inference-only.
+void test_manual_mode_switch(const std::string& root,const std::filesystem::path& directory) {
+    const std::string model=(std::filesystem::path(root)/"models/yolofastestv2_knife_pistol_352_candidate_epoch60").string();
+    lc::SharedState state;
+    lc::RuntimeController runtime(state,root,make_state(directory,model),"127.0.0.1","","",model,true,0,true);
+    std::string error;require(runtime.initialize(error),error.c_str());
+    require(runtime.settings().detection_mode=="manual","minimal launch preserves explicit manual mode on restart");
+    require(runtime.handle(get("/")).body.find("id=\"detect-now\"")!=std::string::npos,
+            "manual root exposes capture controls even with minimal launch flag");
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_captured>=3;},"manual camera captures");
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.frames_inferred==0,"manual mode has no autonomous inference");}
+    lc::HttpRequest request;request.method="POST";request.peer_ip="127.0.0.1";
+    request.headers["content-type"]="application/json";request.headers["x-setup-token"]=runtime.setup_token();
+    request.path="/detect";request.body="{}";
+    require(runtime.handle(request).status==202,"manual single capture accepted");
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.manual_state=="completed";},"manual result completes");
+    std::string first_id;
+    {std::lock_guard<std::mutex> lock(state.mu);first_id=state.manual_id;require(!state.manual_result_jpeg.empty(),"single capture produces result JPEG");}
+    auto result=get("/detection-result.jpg");result.query="id="+first_id;
+    require(runtime.handle(result).status==200,"manual result downloadable by current capture ID");
+    uint64_t captured;
+    {std::lock_guard<std::mutex> lock(state.mu);captured=state.frames_captured;}
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_captured>captured+5;},"preview continues after single capture");
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.manual_id==first_id && !state.manual_busy && state.frames_inferred==0,"manual result remains fixed without extra inference");}
+    request.path="/configure";request.body="{\"detection_mode\":\"continuous\",\"stream_mode\":\"continuous\",\"draw_boxes\":true,\"video_delay_ms\":100}";
+    require(runtime.handle(request).status==200,"minimal launch allows tracked continuous mode");
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_inferred>=2;},"continuous inference starts after manual mode");
+    request.path="/configure";request.body="{\"detection_mode\":\"manual\"}";
+    require(runtime.handle(request).status==200,"minimal launch allows returning to manual mode");
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.frames_captured>=3;},"manual camera resumes");
+    {std::lock_guard<std::mutex> lock(state.mu);require(state.frames_inferred==0 && state.manual_state=="idle","return to manual stops inference and clears previous result");}
+    request.path="/detect";request.body="{}";
+    require(runtime.handle(request).status==202,"manual capture works after continuous worker stops");
+    await([&]{std::lock_guard<std::mutex> lock(state.mu);return state.manual_state=="completed";},"second manual result completes");
     runtime.stop();
 }
 void test_default(const std::string& root,const std::filesystem::path& directory) {
@@ -112,6 +155,12 @@ void test_model_capabilities(const std::string& root,const std::filesystem::path
     const std::string original=(models/"best_map_ncnn_320").string();
     const auto state_dir=make_state(directory,fast);
     // The fixture intentionally retains image_size=320 for a 352 export.
+    // Explicit continuous mode exercises the minimal page capability warning.
+    std::ifstream saved(directory/"config.json");
+    std::string config{std::istreambuf_iterator<char>(saved),std::istreambuf_iterator<char>()};
+    const auto mode=config.find("\"detection_mode\":\"manual\"");
+    config.replace(mode,std::string("\"detection_mode\":\"manual\"").size(),"\"detection_mode\":\"continuous\"");
+    std::ofstream(directory/"config.json")<<config;
     lc::SharedState state;
     lc::RuntimeController runtime(state,root,state_dir,"127.0.0.1","","",original,true,0,true);
     std::string error;require(runtime.initialize(error),error.c_str());
@@ -197,6 +246,8 @@ void test_stream_controls_positive(const std::string& root,const std::filesystem
     std::string config{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>()};
     auto pos=config.find("\"confidence\":0.3");
     config.replace(pos,std::string("\"confidence\":0.3").size(),"\"confidence\":0");
+    pos=config.find("\"detection_mode\":\"manual\"");
+    config.replace(pos,std::string("\"detection_mode\":\"manual\"").size(),"\"detection_mode\":\"continuous\"");
     pos=config.rfind("}}");config.insert(pos,",\"stream_mode\":\"continuous\",\"draw_boxes\":true");
     std::ofstream(directory/"config.json")<<config;
     lc::SharedState state;
@@ -307,6 +358,7 @@ int main(int argc,char** argv) {
         test_diagram_routes(std::filesystem::path(directory)/"diagram-root");
         test_stream_controls_positive(root,std::filesystem::path(directory)/"stream-controls");
         test_profile(root,std::filesystem::path(directory)/"profile");
+        test_manual_mode_switch(root,std::filesystem::path(directory)/"manual-switch");
         test_default(root,std::filesystem::path(directory)/"default");
         test_clean_bringup_defaults(root,std::filesystem::path(directory)/"clean-defaults");
         test_setup_and_boxes(root,std::filesystem::path(directory)/"setup");

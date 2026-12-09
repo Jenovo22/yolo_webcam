@@ -9,7 +9,7 @@
       "audio": "2026-12-09: node tests/test_alerts.cjs, 15 aserciones correctas.",
       "platform": "PC Linux x86_64; sin cámara física ni Raspberry Pi. La prueba de precisión etiquetada sigue pendiente.",
       "executor": "Codex; resultados automatizados, sin aprobación humana ni validación docente.",
-      "dashboard": "2026-12-09: Chrome headless/CDP: selector epoch60 visible, tamaño352 automático, cuatro hilos, inferencia sintética, cuatro guardados FIFO completados y reset; sin excepciones JS. Node FIFO y sintaxis OK. Solo PC."
+      "dashboard": "2026-12-09: Chrome headless/CDP: selector epoch60 visible, tamaño352 automático, cuatro hilos, inferencia sintética, cuatro guardados FIFO completados y reset; sin excepciones JS. Node FIFO y sintaxis OK. Solo PC. Regresión de modos: tests/test_dashboard_browser.cjs, Chrome con --inference-only, continuo→manual→seguimiento1s, JPEG puntual, publicación de preview y controles editados estables durante polling."
     },
     "statuses": {
       "tested": "Prueba host OK",
@@ -362,7 +362,7 @@
       "scenario": "Captura más rápida que inferencia",
       "input_action": "Arrancar sintético sin clientes; añadir/quitar suscriptor",
       "expected": "Inferencia avanza sin navegador; JPEG solo con cliente y frame correcto",
-      "observed": "CTest test_profile confirma secuencia/píxel/timestamp y ausencia de JPEG sin suscriptor",
+      "observed": "CTest test_profile confirma secuencia/píxel/timestamp y ausencia de JPEG sin suscriptor Regresión 2026-12-09: --inference-only respeta modo manual y continuo guardados. Prueba C++ epoch60: captura puntual/JPEG y retorno a continuo/manual. Chrome: cambio de modos, preview publicado, resultado puntual y retardo1000 ms; no valida calidad del tracking físico.",
       "evidence": "native/tests/test_inference_only.cpp::test_profile",
       "tool": "CTest inference_only",
       "implementer": "Jerónimo Novoa: área modelo/lógica; autoría de cada cambio no atribuida",
@@ -408,7 +408,7 @@
       "scenario": "Dos inferencias, ausencia breve y expiración",
       "input_action": "Insertar cajas con secuencia/reloj controlados; consultar frames previos",
       "expected": "Confirmar tras dos hits, no aplicar futuro al pasado, expirar pistas",
-      "observed": "CTest tracker correcto; estimación geométrica sin optical flow",
+      "observed": "CTest tracker correcto; estimación geométrica sin optical flow Regresión 2026-12-09: --inference-only respeta modo manual y continuo guardados. Prueba C++ epoch60: captura puntual/JPEG y retorno a continuo/manual. Chrome: cambio de modos, preview publicado, resultado puntual y retardo1000 ms; no valida calidad del tracking físico.",
       "evidence": "native/tests/test_tracker.cpp",
       "tool": "CTest tracker",
       "implementer": "Jerónimo Novoa: área modelo/lógica; autoría de cada cambio no atribuida",

@@ -39,3 +39,15 @@ No se registraron excepciones JavaScript en ese recorrido. La prueba C++ cubre
 configuración persistida con tamaño obsoleto, cambios320→640→352→320 y rechazo
 de un modelo inexistente sin perder el perfil activo. Esto no certifica precisión,
 conexión USB física ni funcionamiento sostenido en Raspberry Pi.
+
+### Regresión de modos manual/seguimiento
+
+`node tests/test_dashboard_browser.cjs` usa un daemon host y Chrome temporales,
+fuente sintética y estado aislado. Comprueba selector epoch60, cuatro guardados,
+continuo→manual (sin inferencia autónoma)→captura puntual/JPEG→continuo con
+seguimiento y retardo1000 ms, publicación de vista previa, controles editados que
+sobreviven al polling y reset sin excepciones JS. Requiere Node22+, Chrome y el
+build host. `CHROME_BIN` permite elegir el ejecutable. Usa puertos locales3334 y9334.
+El test nativo cubre además inicio manual persistido con `--inference-only` y una
+segunda captura tras volver a manual. Las pruebas de tracker existentes cubren
+asociación/interpolación sintética; no acreditan seguimiento de objetos reales.

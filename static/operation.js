@@ -46,6 +46,14 @@ window.addEventListener('camera-signal',event=>{
 });
 function stopVideo(message) { streamKey=null;el('video').removeAttribute('src');el('video').style.display='none';el('placeholder').hidden=false;el('placeholder').textContent=message; }
 el('video').addEventListener('error', () => { if (!streamKey) return;stopVideo('Vídeo temporalmente no disponible; reintentando.');retryAt=Date.now()+3000; });
+// Use unsaved form values for editing; status describes only the active runtime.
+function updateModeControls(){
+  const mode=el('detection_mode');if(!mode)return;
+  const manual=mode.value==='manual', stream=el('stream_mode');
+  if(el('tracking-options'))el('tracking-options').hidden=manual||stream?.value!=='continuous';
+  if(el('inference-fps-input'))el('inference-fps-input').disabled=manual;
+  if(stream)stream.disabled=manual;
+}
 function showManual(data){
   const manual=data.settings&&data.settings.detection_mode==='manual', job=data.manual||{};
   el('manual-panel').hidden=!manual;
@@ -56,7 +64,6 @@ function showManual(data){
   el('frames-label').textContent=manual?'Fotogramas de vista previa':'Inferencias completadas';
   el('detections-heading').textContent=manual?'Última captura analizada':'Último resultado de inferencia';
   el('detections-note').textContent=manual?'Este resultado pertenece a la captura indicada, no al vídeo en vivo.':'YOLO confirma detecciones; TRACK estima cajas entre inferencias y puede desviarse. Ocultar cajas no desactiva alertas. Confianza no equivale a precisión validada.';
-  if(el('tracking-options'))el('tracking-options').hidden=manual||data.settings?.detection_mode!=='continuous'||data.settings?.stream_mode!=='continuous';
   if(el('detect-now'))el('detect-now').disabled=!manual||detecting||job.busy||data.state!=='running';
   if(!manual){el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;return;}
   const labels={idle:'Pulse Detectar ahora para analizar una captura.',loading:'Cargando modelo por primera vez. La vista previa continúa; puede tardar.',processing:'Analizando la captura. Espere; no se encolan solicitudes.',completed:'Análisis terminado.',error:'Error al analizar: '+(job.error||'sin detalle'),cancelled:'Análisis cancelado o procesamiento detenido.'};
@@ -108,10 +115,11 @@ async function update() {
     const threadItems=(detail.threads||[]).slice().sort((a,b)=>(Number(b.cpu_percent_one_core)||0)-(Number(a.cpu_percent_one_core)||0));
     for(const thread of threadItems){const li=document.createElement('li');const usage=Number.isFinite(thread.cpu_percent_one_core)?thread.cpu_percent_one_core.toFixed(1)+'%':'Midiendo…';li.textContent=(thread.name||'hilo')+' · TID '+thread.tid+' · '+usage+' de un núcleo · último CPU '+(thread.last_cpu>=0?thread.last_cpu:'—');threadList.append(li);}
     if(!threadItems.length){const li=document.createElement('li');li.textContent='No se pudieron leer los hilos del proceso.';threadList.append(li);}
-    if(!populated&&el('configuration')){for(const[key,value]of Object.entries(data.settings)){const input=el('configuration').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=value;else input.value=value;}}syncModelPreset(String(data.settings.model_path||''));populated=true;el('setup').open=!data.configured;}
+    if(!populated&&el('configuration')){for(const[key,value]of Object.entries(data.settings)){const input=el('configuration').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=value;else input.value=value;}}syncModelPreset(String(data.settings.model_path||''));updateModeControls();populated=true;el('setup').open=!data.configured;}
     const fresh=Date.now()-Date.parse(data.last_frame_at||'')<20000;
     const key=data.runtime_id||JSON.stringify(data.settings);
-    if(data.state==='running'&&fresh&&(data.sequence>0||data.stream?.kind==='inference')){
+    // Subscribe after capture starts: JPEG publication itself waits for a subscriber.
+    if(data.state==='running'&&fresh){
       if(sequence!==null&&data.sequence<sequence)stopVideo('Procesamiento reiniciado.');
       if(streamKey!==key&&Date.now()>=retryAt){streamKey=key;el('video').src='/video_feed?t='+Date.now();el('video').style.display='block';el('placeholder').hidden=true;}
     }else stopVideo(data.configured?'Sin imagen actual: '+(stateLabels[data.state]||data.state):'Complete la configuración inicial.');
@@ -167,9 +175,11 @@ async function cameras(){
   }catch(error){el('camera-list-note').textContent=error.message+'; conserve la entrada manual.';}
 }
 if(el('configuration')){
+  el('detection_mode').addEventListener('change',updateModeControls);
+  el('stream_mode').addEventListener('change',updateModeControls);
   if(el('model-preset'))el('model-preset').addEventListener('change',event=>{const preset=nativeModelPresets[event.target.value];if(preset){el('model_path').value=preset.path;el('image_size').value=preset.size;const warning=event.target.value==='yolofastestv2_epoch60'?'Pesos de la época 60: candidato FP32 352×352, cuchillo/pistola; seleccione y guarde para aplicarlo. ':event.target.value==='yolofastestv2_custom'?'Candidato FastestV2 época 52: valide precisión antes de uso. ':event.target.value==='yolov8_fp16'?'Perfil FP16 experimental: valide paridad y precisión antes de uso. ':preset.size===160?'Perfil rápido 160: conserva cuchillo y pistola, pero puede perder objetos pequeños. ':'';el('notice').textContent=warning+'Detector seleccionado; pulse Guardar e iniciar para aplicarlo.';}});
   el('model_path').addEventListener('input',event=>syncModelPreset(event.target.value));
-  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','output_fps','video_delay_ms','inference_fps','jpeg_quality','inference_threads'])body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;if(el('native-stream-options')&&!el('native-stream-options').hidden){body.draw_boxes=el('draw_boxes').checked;}else{delete body.draw_boxes;delete body.stream_mode;delete body.inference_fps;delete body.output_fps;delete body.video_delay_ms;}mutate('/configure',body);});
+  el('configuration').addEventListener('submit',event=>{event.preventDefault();const body=Object.fromEntries(new FormData(event.target));for(const key of ['confidence','image_size','width','height','fps','output_fps','video_delay_ms','inference_fps','jpeg_quality','inference_threads'])if(key in body)body[key]=Number(body[key]);body.loop_video=el('loop_video').checked;if(el('native-stream-options')&&!el('native-stream-options').hidden){body.draw_boxes=el('draw_boxes').checked;}else{delete body.draw_boxes;delete body.stream_mode;delete body.inference_fps;delete body.output_fps;delete body.video_delay_ms;}mutate('/configure',body);});
   if(el('detect-now'))el('detect-now').addEventListener('click',async()=>{
     if(detecting)return;detecting=true;el('detect-now').disabled=true;
     el('manual-result').hidden=true;el('manual-result').removeAttribute('src');manualImageKey=null;

@@ -7,12 +7,28 @@ El programa actual es `linux_cam_daemon` (C++/ncnn), para cámara USB en Raspber
 1. Abra `http://127.0.0.1:3001/control` en el equipo que ejecuta el servicio. Si usa un túnel SSH, abra esa misma dirección en el PC. Si ya responde, no abra otra instancia sobre la webcam.
 2. Despliegue **Configuración y mantenimiento**, seleccione **Cámara USB** y el dispositivo. Elija el nodo de captura, normalmente `/dev/video0`; otro nodo de la misma USB puede contener solo metadatos.
 3. Pulse **Probar cámara sin guardar**. La prueba coordina la pausa del runtime y procura restaurarlo. Compruebe la respuesta antes de guardar; una enumeración de dispositivo no prueba captura.
-4. Elija **YOLOv8 · cuchillos y pistolas · 320×256**. Mantenga `image_size=320`: el alto 256 viene del manifest. El preset público FastestV2 no detecta pistolas.
+4. Elija el detector, por ejemplo **YOLO-FastestV2 personalizado · candidato época 60** (cuchillo/pistola,352×352) o **YOLOv8 · 320×256**. El tamaño de entrada se ajusta automáticamente desde el manifest. El preset público FastestV2 no detecta pistolas.
 5. Elija **Manual** para analizar solo con **Detectar ahora**, o **Continuo** para analizar autónomamente. En continuo, **Video mostrado** permite cámara con seguimiento o solo fotogramas analizados. Active **Dibujar cajas** si desea superposición.
-6. Para comenzar en Pi 4: fuente 320×240, captura 30 FPS, salida 15 FPS, inferencia máxima 5 FPS, JPEG 55, tres hilos y retardo 1500 ms. Ajuste confianza según evaluación de su escena; un score alto no acredita precisión. Pulse **Guardar e iniciar**.
+6. Para comenzar en Pi 4: fuente 320×240, captura 30 FPS, salida 15 FPS, inferencia máxima 5 FPS, JPEG 55, cuatro hilos y retardo 1500 ms. Ajuste confianza según evaluación de su escena; un score alto no acredita precisión. Pulse **Guardar e iniciar**.
 7. Verifique estado, imagen, inferencias completadas y errores. En manual el resultado aparece aparte, con su ID y hora; no se dibuja en la cámara actual. En continuo, `TRACK` identifica una caja estimada entre resultados de YOLO.
 8. Active el audio mediante el control del navegador y pruebe el sonido. El historial reproducido no debe sonar. Las alertas corresponden a YOLO, no a la confirmación geométrica del tracker.
 9. Para recuperar el estado inicial, use **Factory reset** y confirme. Se detienen workers y se conserva el modelo. Vuelva a elegir fuente/opciones. Para detener solo la aplicación en terminal use `Ctrl+C`.
+
+## Captura manual y seguimiento
+
+Para una captura puntual, seleccione **Manual**, pulse **Guardar e iniciar** y
+espere el estado **Procesando**. Pulse **Detectar ahora**: se analiza una captura
+y aparece un resultado separado con hora e ID; el video mantiene su vista previa.
+No hay inferencia autónoma mientras no pulse el botón. La primera solicitud puede
+tardar más por la carga del modelo.
+
+Para seguimiento, seleccione **Continuo**, **Video continuo: cámara y seguimiento**
+y **Dibujar cajas**. El retardo aparece al elegir esas opciones; comience con
+1000–1500 ms y pulse **Guardar e iniciar**. El tracker necesita detecciones
+asociadas para confirmar una pista; sin objetos aceptados por YOLO no habrá cajas.
+**Solo fotogramas analizados** muestra resultados de YOLO sin interpolación entre
+inferencias. La selección de modo funciona también al iniciar con `--inference-only`;
+use `/control` para acceder siempre a todos los controles.
 
 ## Qué significa cada opción
 
@@ -26,7 +42,7 @@ El programa actual es `linux_cam_daemon` (C++/ncnn), para cámara USB en Raspber
 | Retardo de vista | 0–3000 ms, solo continuo con seguimiento; da tiempo a disponer del resultado correspondiente |
 | Dibujar cajas | Controla la superposición; detecciones, alertas e historial continúan |
 | Hilos | Paralelismo ncnn; comparar en la placa porque más hilos también compiten con captura/JPEG |
-| Tamaño de entrada | Debe coincidir con el export; cambiar un número no crea otro modelo |
+| Tamaño de entrada | Se ajusta automáticamente al manifest; es de solo lectura en ncnn |
 
 El buffer tiene límites de 32 MiB y 160 frames. Fuentes grandes pueden impedir retener el intervalo solicitado y con la política actual incluso impedir publicar frames retrasados; reduzca resolución/retardo o use retardo cero si no hay salida. No se garantiza un desfase exacto. Las configuraciones guardadas conservan ajustes anteriores: actualizar Git no cambia por sí solo el preset seleccionado.
 

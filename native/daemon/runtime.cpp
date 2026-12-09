@@ -547,8 +547,7 @@ bool RuntimeController::load_config(std::string& error) {
             if (text != "true" && text != "false") { error = "draw_boxes debe ser booleano."; return false; }
             candidate.draw_boxes = text == "true";
         }
-        // The launch profile controls output behavior even for an older manual config.
-        if (inference_only_) candidate.detection_mode = "continuous";
+        // Launch flags provide fresh defaults; saved operator modes remain authoritative.
         if (primitive("confidence", text)) candidate.confidence = std::strtod(text.c_str(), nullptr);
         auto int_field = [&](const std::string& key, int& value) { if (primitive(key, text)) value = std::atoi(text.c_str()); };
         int_field("image_size", candidate.image_size);
@@ -678,10 +677,6 @@ bool RuntimeController::validate_settings(const RuntimeSettings& s, std::string&
     }
     if (s.detection_mode != "manual" && s.detection_mode != "continuous") {
         error = "detection_mode debe ser manual o continuous.";
-        return false;
-    }
-    if (inference_only_ && s.detection_mode != "continuous") {
-        error = "--inference-only requiere modo continuo.";
         return false;
     }
     if (s.stream_mode != "continuous" && s.stream_mode != "inference") {
@@ -1338,7 +1333,12 @@ HttpResponse RuntimeController::handle(const HttpRequest& request) {
             return {415, "application/json; charset=utf-8", "{\"error\":\"Se requiere JSON.\"}", {}};
     }
     if (request.method == "GET") {
-        if (request.path == "/" && inference_only_) return inference_view();
+        if (request.path == "/" && inference_only_) {
+            bool manual;
+            { std::lock_guard<std::mutex> lock(state_.mu); manual = settings_.detection_mode == "manual"; }
+            // A manual session needs its capture button and separate result image.
+            return manual ? dashboard(false) : inference_view();
+        }
         if (request.path == "/" || request.path == "/project" || request.path == "/control") return dashboard(request.path == "/project");
         if (request.path == "/health") return {200, "application/json; charset=utf-8", "{\"ok\":true}", {}};
         if (request.path == "/status") return status();
