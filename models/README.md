@@ -17,6 +17,12 @@ modelo personalizado entrenado con las dos clases. El flujo de preparación,
 exportación y empaquetado para futuros pesos de ambas clases está documentado
 en [YOLO-FastestV2](../docs/yolofastestv2.md).
 
+La [segunda ejecución, época 60](yolofastestv2_knife_pistol_352_candidate_epoch60/)
+está empaquetada como alternativa FP32 de investigación, sin reemplazar el
+candidato previo ni el modelo predeterminado. La paridad de cabezas sintéticas
+se documenta en [YOLO-FastestV2](../docs/yolofastestv2.md#segunda-ejecución-candidato-de-época-60);
+el decoder nativo, la precisión etiquetada y Raspberry Pi siguen pendientes.
+
 | Directorio | Entrada | Salida | Precisión | Evidencia y uso |
 |---|---|---|---|---|
 | [best_map_ncnn_320](best_map_ncnn_320/) | 320×320 | `[6,2100]` | FP32 | **Recomendado como perfil operativo inicial**: conserva más detalle que 160 y limita el coste frente a 640. Para la cámara 320×240, se aplica letterbox. |
@@ -43,15 +49,20 @@ Cada directorio contiene:
 
 - `model.ncnn.param`: grafo de la red.
 - `model.ncnn.bin`: pesos exportados.
-- `manifest.json`: hashes de ambos archivos, hash del `.pt`, clases, precisión,
-  tamaño fijo, blobs y versiones de exportación. El backend Python comprueba esos
-  hashes; el daemon C++ actual comprueba SHA-256, manifest, dimensiones y carga de ncnn.
+- `manifest.json`: hashes de ambos archivos, clases, precisión, tamaño fijo y
+  blobs. Los manifests YOLOv8 incluyen `source_pt_sha256` y pueden registrar
+  versiones de exportación. El candidato YOLO-FastestV2 de época 60 registra
+  `source_checkpoint_sha256` del `.pth`, pero no versiones de exportación. El
+  backend Python de YOLOv8 comprueba los hashes de artefactos; el daemon C++ actual
+  comprueba SHA-256, manifest, dimensiones y carga de ncnn.
 - `verification.host.json`, cuando existe: comparación real hecha en PC x86_64,
   con alcance, error numérico y pendientes. No acredita precisión con escenas
   etiquetadas ni funcionamiento en Lichee.
 
-La exportación utilizó `pnnx==20260526` y el paquete Python ncnn `1.0.20261020`,
-según los manifests. La biblioteca nativa del proyecto se compila contra ncnn
+El manifest YOLOv8 `best_map_ncnn_320` registra `pnnx==20260526` y el paquete
+Python ncnn `1.0.20261020`. La conversión del candidato YOLO-FastestV2 de época
+60 utilizó pnnx `20261020`, según su [documentación](../docs/yolofastestv2.md#segunda-ejecución-candidato-de-época-60),
+no según su manifest. La biblioteca nativa del proyecto se compila contra ncnn
 `b764ebb660a108562bd2754911c0b76a607ac91b`; esa compilación y la procedencia del
 binario C906 se documentan junto a `native/lib/c906/`. No se extrapolan los tiempos
 del host a la placa, ni se atribuyen esas mediciones a RVV.

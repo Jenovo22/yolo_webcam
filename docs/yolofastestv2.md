@@ -384,6 +384,131 @@ El [protocolo de sistema completo pendiente](benchmark-sistema-yolofastestv2.md)
 describe pasos locales para un operador autorizado y señala las métricas que
 las herramientas actuales no pueden demostrar.
 
+### Segunda ejecución: candidato de época 60
+
+`models/yolofastestv2_knife_pistol_352_candidate_epoch60/` es una **segunda
+opción experimental**, separada del candidato anterior; no cambia el modelo
+predeterminado. Su manifest permite seleccionarla mediante el mecanismo existente
+de directorio de modelo o `model_path`, pero **no se ha probado su carga en el
+daemon C++ ni se considera validada para operación**. Mantiene clases `knife`,
+`pistol`, entrada 352, los anchors declarados y NMS IoU 0,4. El orden de grupos
+de anchors respecto de las cabezas sigue sin verificarse contra upstream.
+
+#### Origen y comparación informada
+
+La fuente local suministrada declara 60 épocas, mejor época 60 y revisión
+`ac2a5e3060bff76dd1e45f9b921dd77bfbeb194d`. Esta revisión es **procedencia
+declarada**, no un checkout verificado en esta comprobación. Sus cuatro archivos
+de exportación coinciden con los SHA-256 declarados en `export.json`:
+
+| Archivo | SHA-256 |
+|---|---|
+| `best.pth` | `f28dbd7a7b8c9628d75056ba6a560d6c623175046088a4f9c714440fdbd4f7d1` |
+| `model.torchscript.pt` | `1774373140075149bf8e7f0c90c0108f557f532ab650de9ae2dc42041546ef9b` |
+| `category.names` | `b60e67ce67ab81ac880b0ed670c63bc646557c6506c7df4b540392c8c92b22b9` |
+| `metrics_final.json` | `5ffa69836d3aac6ce1c0c2026a09984828bfb97287d7fd52add12ab2840a9cdf` |
+
+| Valor informado en `test` | Candidato anterior, mejor época 52 | Segunda ejecución, mejor época 60 |
+|---|---:|---:|
+| mAP50 | 0,4225325 | 0,4162433 |
+| mAP50-95 | 0,2274378 | 0,2253484 |
+
+La segunda fuente también informa precisión 0,7284595, recall 0,3857143 y
+F1 0,5043688, con umbral operativo 0,35, umbral AP 0,01 y NMS IoU 0,4.
+Estas cifras son **métricas suministradas**, no una evaluación independiente.
+Se desconocen las condiciones completas de ambas pruebas: no se puede asumir
+que usaron el mismo dataset ni concluir cuál modelo generaliza mejor.
+
+#### Conversión y evidencia local
+
+Se usó Python 3.12.3 en un entorno aislado con PyTorch 2.5.1+cpu, pnnx
+20261020, ncnn 1.0.20261020, ONNX 1.17.0 y NumPy 1.26.4. Las descargas
+se limitaron mediante comprobación de destino a los índices oficiales de
+PyTorch CPU y PyPI y sus CDN; no se usaron instalaciones globales. La copia
+temporal del TorchScript conservó el SHA indicado. La conversión ejecutada fue:
+
+```bash
+# En /tmp/opencode/yfv2-second-convert, con model.pt copiado de la fuente:
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python3 /tmp/opencode/yfv2-offline.py \
+  /tmp/opencode/yfv2-second-venv/bin/pnnx model.pt 'inputshape=[1,3,352,352]' fp16=0
+```
+
+El lanzador temporal aplicó seccomp antes de ejecutar el proceso: denegó sockets,
+operaciones de red, `io_uring_setup`, `ptrace` y `bpf`; se comprobó que crear un
+socket fallaba con `EPERM`. No es un aislamiento general del sistema de archivos.
+`unshare --net` y `bwrap --unshare-net` no pudieron utilizarse por permisos.
+Los scripts y el entorno en `/tmp/opencode/` son temporales, no herramientas
+persistentes ni una garantía de reproducibilidad futura.
+
+La topología generada tiene entrada `in0` y terminales `out0`, `out1`; el
+inspector del empaquetador comprobó ramas y almacenamiento FP32 real. Se
+empaquetó con `workflow.py package`, los blobs anteriores, `--nms-iou 0.4`,
+`--anchors` con los doce valores de `export.json`, el checkpoint suministrado y
+la revisión declarada. El manifest conserva `runtime_probe` y `labeled_accuracy`
+como pendientes. Los archivos del paquete tienen estos SHA-256:
+
+```bash
+SOURCE='/home/jero/Documentos/Linux Embebidos/yolofastestv2_knife_pistol_resultados (2)/export'
+python3 native/yolofastestv2/workflow.py package \
+  --param /tmp/opencode/yfv2-second-convert/model.ncnn.param \
+  --bin /tmp/opencode/yfv2-second-convert/model.ncnn.bin \
+  --names "$SOURCE/category.names" --input-size 352 --input-blob in0 \
+  --output-blobs out0 out1 \
+  --anchors '18.205699920654297,31.453899383544922,43.299198150634766,50.79759979248047,74.34239959716797,112.88279724121094,161.9510955810547,148.99749755859375,212.5847930908203,245.2342071533203,343.20001220703125,340.2666931152344' \
+  --nms-iou 0.4 --source-repo https://github.com/dog-qiuqiu/Yolo-FastestV2 \
+  --source-commit ac2a5e3060bff76dd1e45f9b921dd77bfbeb194d \
+  --source-checkpoint "$SOURCE/best.pth" \
+  --output models/yolofastestv2_knife_pistol_352_candidate_epoch60
+```
+
+El empaquetador rechaza repetir el comando si la salida ya existe; no debe
+eliminarse ni sobrescribirse un paquete existente para repetirlo.
+
+| Archivo | SHA-256 |
+|---|---|
+| `manifest.json` | `e43dde61477abc343fafee3b33e4c5ea0b03b34d2c8abced1ea7d50f36d45967` |
+| `model.ncnn.param` | `0cfcc43fccb8ffd782585dc8bba7f1ae15390c82e68987c71339b9e000bf46f1` |
+| `model.ncnn.bin` | `894556139f7e8f1e17fd0b8982e8be6bc9b2783d8815d327b9a0e05ed5a31961` |
+
+El grafo `param` tiene el mismo hash que el del candidato anterior, pero los
+pesos `bin` son distintos. Tras la operación, el manifest y ambos archivos del
+candidato anterior conservaron sus hashes iniciales.
+
+Se compararon las dos cabezas con un hilo y los mismos tensores sintéticos
+NCHW: ceros, unos y uniforme con semilla 42. La comprobación usó
+`rtol=1e-3`, `atol=1e-4` y observó formas NHWC `[1,22,22,17]` y
+`[1,11,11,17]` en TorchScript y Python NCNN. Resultados reales, error absoluto
+máximo por cabeza:
+
+Comando ejecutado (el script temporal también inspeccionó tensores y ONNX):
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python3 /tmp/opencode/yfv2-offline.py \
+  /tmp/opencode/yfv2-second-venv/bin/python /tmp/opencode/yfv2-second-verify.py
+```
+
+| Entrada | out0 | out1 |
+|---|---:|---:|
+| Ceros | 9,8347664e-7 | 1,3113022e-6 |
+| Unos | 1,3113022e-6 | 1,1324883e-6 |
+| Uniforme, semilla 42 | 1,3113022e-6 | 5,3644180e-7 |
+
+Las seis comparaciones cumplieron la tolerancia. El `state_dict` cargado con
+`weights_only=True` y el del TorchScript tienen 444 tensores con claves, tipos,
+formas y valores idénticos. La inspección de `forward` muestra sigmoid para
+regresión y objetividad, softmax para clases, concatenación y permutación NHWC.
+Esto no ejecuta el checkpoint con la arquitectura upstream original: la igualdad
+de tensores no demuestra que la traza conserve todas las rutas o entradas.
+
+El intermedio ONNX generado tiene `ir_version=0`, sin opsets, y
+`onnx.checker.check_model(..., full_check=True)` rechazó el archivo: `The model
+does not have an ir_version set properly.` No se presenta como ONNX válido.
+La paridad NCNN no acredita detecciones positivas, exactitud, correspondencia de
+anchors, decoder C++, imágenes reales ni pruebas en Raspberry Pi; todo ello
+continúa pendiente. No se ejecutó benchmark prolongado.
+
 El preprocesado de este backend es resize BGR directo y /255; no usar el
 letterbox RGB de YOLOv8. No cambiar el modelo operativo antes de comprobar
 carga, detecciones y exactitud en datos representativos. Conservar la licencia
