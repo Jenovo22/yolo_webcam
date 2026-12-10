@@ -169,8 +169,8 @@ native/run_daemon.sh --target rpi4 \
   --threads 4 --host 127.0.0.1 --port 3001
 ```
 
-En el dashboard selecciona **candidato época 60**, conserva 352 como tamaño
-del modelo, configura `inference_threads=4` y guarda. El perfil persistido en
+En el dashboard selecciona **candidato época 60**; el servidor fija 352 como tamaño
+del modelo. Configura `inference_threads=4` y guarda. El perfil persistido en
 `.runtime/config.json` prevalece sobre `--model-dir` y `--threads`; verifica
 `model_path`, dimensiones 352×352 y `inference_threads=4` en `/status`. Los
 envíos de configuración en el dashboard ahora se encolan FIFO; cada uno
@@ -191,7 +191,7 @@ y funciona en el host, pero no está validado para precisión.
 ```bash
 native/run_daemon.sh --target rpi4 \
   --model-dir "$PWD/models/best_map_ncnn_320x256" -- \
-  --host 127.0.0.1 --port 3001 --threads 3 --inference-only
+  --host 127.0.0.1 --port 3001 --threads 4 --inference-only
 ```
 
 En `/control`, configure modo de detección continuo, seleccione «Video mostrado»
@@ -201,9 +201,9 @@ y `metrics` distingue `captured_fps`, `preview_fps` e `inference_fps`.
 El video solo analizado actualiza al ritmo real de inferencia, que puede ser
 mucho menor al límite solicitado. El dashboard conserva un stream de imagen
 activo si demora `/status`; reintenta cuando la imagen informa un error real.
-La página mínima no consulta métricas ni abre SSE.
+La página mínima de continuo no consulta métricas ni abre SSE; el dashboard manual y `/control` sí mantienen estado y alertas.
 
-Para Raspberry Pi 4 comenzar con el export 320×256, cámara 320×240, tres hilos, salida 15 FPS y JPEG 55; comparar 2/3/4 hilos en la placa antes de cambiar límites. Mida temperatura, CPU por núcleo e inferencia sostenida antes de aumentar carga o tamaño. Los targets RISC-V y sus binarios
+Para Raspberry Pi 4 comenzar con el export 320×256, cámara 320×240, cuatro hilos, salida 15 FPS y JPEG 55; comparar 2/3/4 hilos en la placa antes de cambiar límites. Mida temperatura, CPU por núcleo e inferencia sostenida antes de aumentar carga o tamaño. Los targets RISC-V y sus binarios
 empaquetados conservan su evidencia histórica; recompilar si se desean estos
 controles allí. Consulte [migración Raspberry Pi](rpi4_migration.md) para los
 límites de validación y los registros anteriores.
@@ -308,3 +308,13 @@ Sin dataset, omita --images y --labels; entonces se mide un frame negro sintéti
 En la comparación host ya registrada (40 inferencias medidas, 5 calentamientos, un hilo, frame negro 320×240), FP32 obtuvo mediana 18,10 ms y RSS 68.496 kB; FP16, 18,57 ms y 67.044 kB. En ese host FP16 fue ~2,6 % más lento y redujo el .bin de 12.049.608 a 6.048.328 bytes (~49,8 %). Coinciden en el hash de origen 1bd459…; ambos dieron cero detecciones sobre el frame negro. No es evaluación de exactitud ni resultado de la placa. La comparación numérica sintética contra FP32 tampoco pasó tolerancia estricta para FP16 (error absoluto máx. 0,600708; medio 0,01470), por lo que hace falta un conjunto etiquetado antes de elegirlo.
 
 INT8 queda como optimización secundaria. No hay artefacto calibrado del proyecto: el calibrador requiere al menos 30 imágenes representativas y recomienda 300 o más para estimar rangos de activación; las etiquetas no son necesarias para esa estimación. La evaluación etiquetada sí se necesita para medir calidad. Para calibrar localmente use ncnn_tools.py calibrate como se indica en [herramientas ncnn](ncnn_c906.md). No se creó ni se da por probado un modelo INT8.
+
+## Interacción operativa
+
+La [guía de interacción](user_interaction.md) y el [diagrama del usuario](diagrams/user-interaction.html)
+muestran las acciones y respuestas de `/control`. `static/operation.js` separa
+los valores en edición del estado activo de `/status`; los campos de seguimiento
+responden inmediatamente a la selección. Con captura activa, el navegador abre
+`/video_feed` sin esperar un JPEG previo: el servidor solo publica con suscriptor.
+La regresión [Chrome](../tests/test_dashboard_browser.cjs) recorre guardados,
+continuo→manual→JPEG puntual→seguimiento y reset con estado aislado y fuente sintética.

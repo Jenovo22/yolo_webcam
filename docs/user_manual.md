@@ -2,6 +2,8 @@
 
 El programa actual es `linux_cam_daemon` (C++/ncnn), para cámara USB en Raspberry Pi 4 o PC Linux. El modelo propio contiene cuchillo y pistola. No se inicia con Python ni carga `best.pt` directamente; usa un export ncnn con manifest.
 
+Puede seguir el [diagrama de interacción del usuario](diagrams/user-interaction.html) o su [guía paso a paso](user_interaction.md) para relacionar cada acción con la respuesta del programa.
+
 ## Inicio rápido (persona operadora)
 
 1. Abra `http://127.0.0.1:3001/control` en el equipo que ejecuta el servicio. Si usa un túnel SSH, abra esa misma dirección en el PC. Si ya responde, no abra otra instancia sobre la webcam.
@@ -13,6 +15,20 @@ El programa actual es `linux_cam_daemon` (C++/ncnn), para cámara USB en Raspber
 7. Verifique estado, imagen, inferencias completadas y errores. En manual el resultado aparece aparte, con su ID y hora; no se dibuja en la cámara actual. En continuo, `TRACK` identifica una caja estimada entre resultados de YOLO.
 8. Active el audio mediante el control del navegador y pruebe el sonido. El historial reproducido no debe sonar. Las alertas corresponden a YOLO, no a la confirmación geométrica del tracker.
 9. Para recuperar el estado inicial, use **Factory reset** y confirme. Se detienen workers y se conserva el modelo. Vuelva a elegir fuente/opciones. Para detener solo la aplicación en terminal use `Ctrl+C`.
+
+## Qué ocurre al guardar
+
+**Guardar e iniciar** captura los valores del formulario en ese momento. Cada
+navegador procesa sus envíos en cola y muestra **en cola**, **en curso**,
+**completada** o **falló** en el historial de operaciones. Espere la finalización antes de enviar otra configuración; si ya envió varias,
+se procesan en orden y cada una conserva sus valores. El cambio puede pausar el video al detener
+y reiniciar los workers. Revise el estado y los contadores al terminar: completar
+el guardado no demuestra detección correcta de un objeto.
+
+El tamaño de entrada se obtiene automáticamente del manifest de los pesos. Para
+cambiar de 320 a 352 no lo corrija a mano. Una ruta inexistente o un modelo no
+compatible produce un error antes de sustituir el perfil activo. El servidor no
+convierte `.pt` durante la operación.
 
 ## Captura manual y seguimiento
 
@@ -63,8 +79,10 @@ Consulte [migración Pi 4](rpi4_migration.md) para hardware, build ARM64 y regis
 cd ~/yolo_webcam
 cmake --build .runtime/native-build/bridge-rpi4 --target linux_cam_daemon -j3
 native/run_daemon.sh --target rpi4 -- \
-  --host 127.0.0.1 --port 3001 --threads 3
+  --host 127.0.0.1 --port 3001 --threads 4
 ```
+
+Antes de actualizar, detenga la instancia anterior con `Ctrl+C` (o su servicio identificado), ejecute `git pull --ff-only origin main`, recompile y reinicie. Recargue `/control` con `Ctrl+Shift+R`.
 
 Use su ruta real si el checkout se llama `yolo_webcam-actualizado`. El daemon conserva la configuración de ese checkout en `.runtime/config.json`. La [plantilla systemd](../deployment/linux-cam-rpi4.service.example) debe ajustarse a usuario/rutas y al binario compilado; no se instala automáticamente.
 
@@ -85,6 +103,8 @@ Abra `http://127.0.0.1:3001/control`. El puerto local debe estar libre. Para exp
 | Nodo encontrado pero no captura | Pruebe `/dev/video0`; el nodo adicional puede ser metadatos; cierre aplicaciones que usan la USB |
 | Preview bien pero inferencia gris | La corrección DHT UVC ya existe; confirme que ejecuta el binario reconstruido y revise `last_error` |
 | Sin cajas | Mire contador/estado de inferencia, preset/clases, confianza y dos resultados necesarios para confirmar tracking |
+| Manual no analiza | Guarde el modo Manual, espere Procesando y pulse Detectar ahora; el resultado aparece aparte. Actualice y recompile si un binario antiguo fuerza continuo |
+| Opciones de seguimiento no aparecen | Elija Continuo y Video continuo; confirme Dibujar cajas y guarde. Recargue el dashboard tras actualizar |
 | Sin video retrasado | Baje resolución/retardo; pruebe retardo 0 para descartar falta de capacidad del buffer |
 | Inferencia lenta | Compare tamaño e hilos con benchmark de la misma placa; mire CPU y temperatura. Los FPS host no predicen Pi |
 | Configuración inicial otra vez | Compruebe ruta/state-dir y usuario de servicio; no sobrescriba la configuración sin revisar |

@@ -1,6 +1,6 @@
 # Migración y optimización en Raspberry Pi 4 (ARM64)
 
-> Este documento conserva mediciones originales de la migración. El estado actual reinstala tracking temporal, usa 320×256 por defecto en bring-up nuevo, salida 15 FPS y retardo 1500 ms. Consulte [arquitectura vigente](architecture.md) y [manual](user_manual.md); las cifras siguientes pertenecen a las versiones indicadas, no son un rerun actual.
+> Este documento conserva mediciones originales de la migración. El estado actual reinstala tracking temporal, usa 320×256 por defecto en bring-up nuevo, salida 15 FPS, retardo 1500 ms y cuatro hilos en configuraciones nuevas de Pi. El selector incluye los candidatos FastestV2 personalizados épocas 52/60; ambos necesitan validación de precisión. Consulte [arquitectura vigente](architecture.md) y [manual](user_manual.md); las cifras siguientes pertenecen a las versiones indicadas, no son un rerun actual.
 
 Registro de la migración del runtime nativo `linux_cam_daemon` (C++17 / ncnn) desde Lichee RV Dock (RISC-V) hacia Raspberry Pi 4 Model B con Ubuntu 24.04.5 LTS ARM64.
 
@@ -83,8 +83,8 @@ Si se expone fuera de `127.0.0.1` (`--host 0.0.0.0`), configurar `DASHBOARD_USER
 
 ### Rollback
 
-- Para volver al código previo en Git: `git switch main` (los cambios quedaron aislados en la rama `perf/rpi4-vision`).
-- Para cambiar de modelo o hilos sin recompilar: ajustar `model_path`, `image_size` e `inference_threads` desde la interfaz `/control` o en `.runtime/config.json`.
+- Este registro procede de `perf/rpi4-vision`; el flujo vigente está integrado en `main`. Para rollback seleccione una revisión conocida compatible y recompile; cambiar de rama por sí solo no restaura el binario ni su configuración.
+- Para cambiar de modelo o hilos sin recompilar: ajustar `model_path` e `inference_threads` (el tamaño se obtiene del manifest) desde la interfaz `/control` o en `.runtime/config.json`.
 - El runtime Python histórico se retiró. Para rollback use una revisión Git compatible con su configuración y recompile el daemon.
 
 
@@ -96,17 +96,18 @@ estimadas entre resultados) o `inference` (solo el fotograma realmente
 analizado). **Dibujar cajas** controla la superposición y se guarda como
 `draw_boxes`; ocultarlas mantiene detecciones, alertas e historial. Ambos
 campos persisten tras reiniciar. El modo manual conserva vista previa limpia
-y resultado separado. `--inference-only` mantiene la página mínima y fuerza
-inferencia continua, pero respeta la selección guardada del stream.
+y resultado separado. `--inference-only` define valores iniciales continuos, pero respeta el modo
+guardado: en manual `/` muestra el dashboard para permitir la captura puntual;
+en continuo mantiene la vista mínima. `/control` siempre ofrece todos los controles.
 
 El video continuo usa el último fotograma disponible, sin cola de imágenes.
 El tracker C++ asocia clase/IoU/distancia y extrapola velocidad, con un máximo
-de 64 pistas y caducidad de cuatro segundos; `TRACK` es una estimación y puede
+de 64 pistas y caducidad de 1200 ms sin coincidencia; `TRACK` es una estimación y puede
 desviarse con movimiento brusco u oclusiones. No ejecuta YOLO sobre cada frame.
 Sin cajas activas o con `draw_boxes=false`, MJPEG pasa directamente al cliente
 sin decodificar/recodificar. Un único JPEG de salida se comparte entre clientes.
-Sin suscriptores se evita codificar la salida. Para dar margen a captura/JPEG
-y HTTP, empezar con tres hilos de inferencia y entrada 320; comparar 640 solo
+Sin suscriptores se evita codificar la salida. El perfil actual comienza con
+cuatro hilos y entrada 320; compare 2/3/4 hilos en la placa y 640 solo
 con escenas representativas y medición de recursos. No se cambiaron librerías.
 
 Un fallo al codificar JPEG ya no termina la captura ni se transforma en un
@@ -129,3 +130,18 @@ propios 320×320, 320×256 y 160×160, documenta los pools reutilizables y las n
 benchmark. El perfil 160 conserva cuchillo/pistola y el checkpoint de origen,
 pero reduce detalle. Ajustar también los límites de captura e inferencia para
 no conservar un tope heredado de 5 FPS; la selección del modelo no los cambia.
+
+## Operación vigente y documentación
+
+Los comandos y cifras de las secciones 1–4 describen la migración original.
+Para actualizar el flujo actual, detenga la instancia identificada, actualice
+`main`, recompile `bridge-rpi4` y reinicie. Recargue `/control`; una configuración
+persistida conserva sus pesos y número de hilos. Seleccione y guarde explícitamente
+el preset deseado y cuatro hilos si corresponde. No transfiera rutas absolutas del
+PC: use una ruta de `models/` del clone de la Raspberry.
+
+Consulte [manual](user_manual.md), [guía de interacción](user_interaction.md) y
+[diagrama del usuario](diagrams/user-interaction.html). La configuración se guarda
+en cola por navegador, el tamaño se normaliza desde el manifest y los modos manual
+y seguimiento pueden cambiarse durante la operación. Los resultados host recientes
+no sustituyen repetir captura real, temperatura, FPS sostenidos y precisión en Pi.

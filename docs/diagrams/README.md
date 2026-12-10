@@ -1,9 +1,11 @@
 # Diagramas interactivos del flujo actual
 
-Los seis HTML incluyen SVG, estilos y visor y se pueden abrir sin conexión. GitHub muestra su fuente: descargue el HTML y ábralo en un navegador, o use los enlaces de Proyecto del daemon.
+Los HTML incluyen SVG, estilos y visor y se pueden abrir sin conexión. GitHub muestra su fuente: descargue el HTML y ábralo en un navegador, o use los enlaces de Proyecto del daemon.
 
 | Diagrama | Contenido | Especificación |
 |---|---|---|
+| [Usuario–programa](user-interaction.html) | Acciones del operador, respuestas, modos, recuperación y reset | [JSON](user-interaction.json) |
+| [Interacción interna](interaction.html) | Dashboard, controlador, persistencia, cámara, YOLO, tracker y HTTP | [JSON](interaction.json) |
 | [Funcional](functional.html) | Arranque, bring-up/prueba USB, manual/continuo, selección de salida, eventos, métricas y reset | [JSON](functional.json) |
 | [Grafo del código](code-graph.html) | Archivos/clases, llamadas, transporte HTTP y dependencias de persistencia/modelo | [JSON](code-graph.json) |
 | [Software](software.html) | Componentes, control y propiedad de estado | [JSON](software.json) |
@@ -55,3 +57,26 @@ ARCHIFY_CHROME=/usr/bin/google-chrome node /ruta/a/archify/bin/archify.mjs \
 ```
 
 Los seis utilizan bloques de arquitectura; el nombre «funcional» indica su alcance de operación y decisiones. Repita el comando cambiando el nombre para cada JSON, en secuencia: la entrega bloquea el directorio mientras publica. Archify no es dependencia del daemon ni del navegador que abre los HTML.
+
+## Interacción del usuario y del sistema (2026-12-09)
+
+Los dos diagramas de secuencia nuevos describen el código rastreado en
+`b0787c55953feb7f721443da99608f4fc4cc07a7`. Sus bloques referencian archivos del
+repositorio; los mensajes ofrecen detalles al seleccionarlos. Las rutas nuevas
+del servidor y estos enlaces documentales se añadieron después de ese corte.
+
+- [Usuario–programa](user-interaction.html): preparación, guardado, captura manual,
+  continuo con seguimiento, consulta de alertas/métricas y reset.
+- [Interacción interna](interaction.html): responsables de cada intercambio HTTP,
+  configuración, inferencia, seguimiento y publicación de video.
+- [Guía de interacción](../user_interaction.md): tabla de acciones/respuestas y
+  manejo de errores para operar el dashboard.
+
+Ambos HTML pasaron validación, procedencia y comprobación automatizada en Chrome;
+no se hizo inspección visual manual. Los archivos publicados son copias idénticas
+por SHA-256 de los artefactos comprobados: [recibo usuario](checks/user-interaction/user-interaction.finalize-summary.json)
+y [recibo interno](checks/interaction/interaction.finalize-summary.json).
+Las especificaciones conservan el destino original `.archify/`; para regenerar,
+use el JSON y ese destino desde la raíz y publique una copia solo tras un finalize
+correcto. Los seis diagramas anteriores conservan sus recibos y corte de fuentes;
+no fueron regenerados ni constituyen pruebas nuevas de los modos corregidos.

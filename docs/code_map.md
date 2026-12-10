@@ -34,6 +34,7 @@ yolo_webcam/
 | ¿Cómo entra a YOLO? | `Detector::load`, `infer_bgr` | Manifest → letterbox → ncnn → NMS → restauración de coordenadas |
 | ¿Cómo se alinean las cajas? | `BoxTracker::update`, `boxes_at` | Historial con timestamp → frame retrasado |
 | ¿Cómo se analiza a petición? | `RuntimeController::detect` | `start_manual_job`, `manual_job`, `detection_result` |
+| ¿Cómo se guardan varios cambios? | `static/operation.js::mutate` | `ConfigMutationQueue` en `static/mutation_queue.js` → `POST /configure` → `operation_mutex_` |
 | ¿Cómo se configura/restablece? | `RuntimeController::handle` | `configure`, `save_config`, `factory_reset` |
 | ¿Cómo llega a navegador? | `HttpServer::handle_mjpeg`, `handle_sse` | `static/operation.js`, `static/alerts.js` |
 | ¿Cómo se mide? | `status_json`, `instrumentation_json` | `CpuMonitor`, `native/measure_runtime.py` |
@@ -46,8 +47,17 @@ yolo_webcam/
 2. La inferencia selecciona la ranura más reciente; no crear una cola acumulativa de frames pendientes.
 3. Las cajas pertenecen al timestamp de origen; nunca aplicar una detección futura a un frame anterior.
 4. El preview limpio, el stream analizado y la captura manual tienen propietarios/rutas distintos.
-5. Cambiar preset necesita manifest, dimensiones, preprocesado y mapping de clases compatibles.
+5. Cambiar preset necesita manifest, dimensiones, preprocesado y mapping de clases compatibles. `configure` normaliza el tamaño desde el manifest antes de validar el perfil.
 6. Reconfigurar/reset requiere detener workers y descartar trabajos de generación anterior.
 7. Las alertas siguen detecciones reales de YOLO; una estimación `TRACK` no es evidencia adicional.
 
-[Diagramas interactivos](diagrams/README.md) · [Arquitectura](architecture.md) · [Runtime](native_runtime.md) · [Registro de limpieza](repository_cleanup.md)
+## Regresiones de interacción
+
+`native/tests/test_inference_only.cpp` comprueba tamaño heredado, selección de
+pesos, captura manual con `--inference-only`, JPEG puntual, continuidad de preview
+y cambios de modo. `tests/test_mutation_queue.cjs` verifica la cola de envíos.
+`tests/test_dashboard_browser.cjs` recorre los controles reales en Chrome con
+fuente sintética; sus requisitos y límites están en [verificación](verification/README.md).
+Estas pruebas no certifican precisión ni captura USB física sostenida.
+
+[Interacción del usuario](user_interaction.md) · [Diagramas interactivos](diagrams/README.md) · [Arquitectura](architecture.md) · [Runtime](native_runtime.md) · [Registro de limpieza](repository_cleanup.md)

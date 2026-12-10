@@ -7,6 +7,8 @@ La ruta vigente es **cámara USB → V4L2 → ncnn/C++ → tracking/video HTTP �
 | Necesidad | Documento |
 |---|---|
 | Operar, probar la USB y recuperar la configuración | [Manual de usuario](user_manual.md) |
+| Entender las acciones del usuario y las respuestas del programa | [Guía de interacción](user_interaction.md) y [diagrama del usuario](diagrams/user-interaction.html) |
+| Seguir mensajes internos entre dashboard, servidor, cámara y modelo | [Secuencia técnica de interacción](diagrams/interaction.html) |
 | Entender componentes, concurrencia y responsabilidades | [Arquitectura](architecture.md) |
 | Explorar diagramas interactivos de software, visión, video y optimización | [Diagramas](diagrams/README.md) |
 | Encontrar funciones, archivos y puntos de extensión | [Mapa de código](code_map.md) |
@@ -31,4 +33,16 @@ La ruta vigente es **cámara USB → V4L2 → ncnn/C++ → tracking/video HTTP �
 
 Los registros históricos conservan nombres de módulos eliminados y mediciones de Python/Lichee: son antecedentes, no comandos vigentes ni validación del runtime Pi 4. Los resultados físicos y la precisión etiquetada deben documentarse por plataforma, duración y escena. La excepción SBC–microcontrolador permanece documentada; no se implementa un subsistema nuevo.
 
-El dashboard sirve un conjunto cerrado de Markdown por `/documents/*`; `/documents/manual` ofrece el manual y `/documents/index` este índice. Los enlaces relativos se consultan en el repositorio. Los HTML interactivos se abren desde su índice local o desde Proyecto: `/diagrams/*` sirve los seis diagramas permitidos y `/verification.html` la matriz visual. `/documents/functions` y `/documents/metrics` exponen los catálogos como texto. Estas rutas de lectura no ejecutan inferencia.
+El dashboard sirve un conjunto cerrado de Markdown por `/documents/*`; `/documents/manual` ofrece el manual y `/documents/index` este índice. Los enlaces relativos se consultan en el repositorio. Los HTML interactivos se abren desde su índice local o desde Proyecto: `/diagrams/*` sirve los diagramas permitidos y `/verification.html` la matriz visual. `/documents/functions` y `/documents/metrics` exponen los catálogos como texto. Estas rutas de lectura no ejecutan inferencia.
+
+## Estado operativo vigente
+
+El selector incluye YOLOv8 rectangular 320×256 y los candidatos FastestV2 épocas 52/60.
+El servidor obtiene el tamaño de entrada del manifest al cargar, guardar y resetear;
+el ancho/alto USB son independientes. Los cambios se guardan en orden desde cada
+navegador y muestran su estado; una operación completada debe contrastarse con el
+estado de captura e inferencia. Los modos manual, continuo con seguimiento y solo
+analizados se eligen en `/control`, incluso con un arranque `--inference-only`.
+El perfil nuevo de Pi 4 usa cuatro hilos; las configuraciones persistidas conservan
+su ajuste hasta volver a guardarlo. La matriz distingue las regresiones de PC con
+fuente sintética de la validación física y de precisión pendiente.

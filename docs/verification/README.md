@@ -51,3 +51,14 @@ build host. `CHROME_BIN` permite elegir el ejecutable. Usa puertos locales3334 y
 El test nativo cubre además inicio manual persistido con `--inference-only` y una
 segunda captura tras volver a manual. Las pruebas de tracker existentes cubren
 asociación/interpolación sintética; no acreditan seguimiento de objetos reales.
+
+## Documentación de interacción (2026-12-09)
+
+Se incorporaron los diagramas usuario–programa e interacción interna. Ambos
+pasaron validación de referencias, procedencia y comprobación automatizada en
+Chrome; sin revisión visual manual. Los HTML publicados coinciden por SHA-256
+con sus artefactos verificados. Un smoke HTTP del daemon host comprobó los
+enlaces en Proyecto, `/diagrams/user-interaction.html`, `/diagrams/interaction.html`
+y `/documents/interaction`; los cuatro funcionaron. También se comprobaron los
+enlaces relativos de los Markdown modificados. Fue una prueba local con estado
+aislado y fuente sintética, sin cámara ni Raspberry Pi.

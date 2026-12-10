@@ -1,8 +1,8 @@
 # Linux Cam — visión local de cuchillos y pistolas
 
-Linux Cam captura una cámara USB en Linux y ejecuta pesos personalizados YOLOv8 con **ncnn/C++17**. La plataforma actual es Raspberry Pi 4 ARM64; el PC Linux permite desarrollar, exportar y comprobar el mismo flujo. El navegador muestra video, cajas, alertas e instrumentación. El modelo inicial es **320×256 FP32** (`knife`, `pistol`); `best.pt` se conserva como checkpoint de origen y el servicio carga los exports `.param`/`.bin` con manifest.
+Linux Cam captura una cámara USB en Linux y ejecuta pesos personalizados YOLOv8 o YOLO-FastestV2 con **ncnn/C++17**. La plataforma actual es Raspberry Pi 4 ARM64; el PC Linux permite desarrollar, exportar y comprobar el mismo flujo. El navegador muestra video, cajas, alertas e instrumentación. El modelo inicial es **320×256 FP32** (`knife`, `pistol`); `best.pt` se conserva como checkpoint de origen y el servicio carga los exports `.param`/`.bin` con manifest.
 
-[Manual de usuario](docs/user_manual.md) · [Diagramas interactivos](docs/diagrams/README.md) · [Arquitectura](docs/architecture.md) · [Mapa de código](docs/code_map.md) · [Índice documental](docs/README.md) · [Catálogo funcional](docs/functional_catalog.md) · [Origen de métricas](docs/dashboard_metrics.md) · [Matriz visual](docs/verification/index.html)
+[Manual de usuario](docs/user_manual.md) · [Interacción del usuario](docs/user_interaction.md) · [Diagramas interactivos](docs/diagrams/README.md) · [Arquitectura](docs/architecture.md) · [Mapa de código](docs/code_map.md) · [Índice documental](docs/README.md) · [Catálogo funcional](docs/functional_catalog.md) · [Origen de métricas](docs/dashboard_metrics.md) · [Matriz visual](docs/verification/index.html)
 
 ## Arranque
 
@@ -13,7 +13,7 @@ cmake --build .runtime/native-build/bridge-host --target linux_cam_daemon -j2
 native/run_daemon.sh --target auto -- --host 127.0.0.1 --port 3001
 ```
 
-Abra `http://127.0.0.1:3001`, pruebe la USB y guarde la configuración. `/control` contiene el dashboard completo; `--inference-only` ofrece una vista mínima en `/` y conserva `/control`. Para compilar desde cero en Raspberry Pi 4 consulte [migración y despliegue](docs/rpi4_migration.md) y [runtime nativo](docs/native_runtime.md). El único servicio distribuido es [la plantilla Pi 4](deployment/linux-cam-rpi4.service.example).
+Abra `http://127.0.0.1:3001`, pruebe la USB y guarde la configuración. `/control` contiene el dashboard completo; `--inference-only` ofrece una vista mínima en `/` para continuo y conserva `/control`; en manual, `/` muestra los controles de captura. El modo guardado prevalece sobre los valores iniciales de ese parámetro. Para compilar desde cero en Raspberry Pi 4 consulte [migración y despliegue](docs/rpi4_migration.md) y [runtime nativo](docs/native_runtime.md). El único servicio distribuido es [la plantilla Pi 4](deployment/linux-cam-rpi4.service.example).
 
 ## Funcionamiento
 
@@ -21,10 +21,10 @@ Abra `http://127.0.0.1:3001`, pruebe la USB y guarde la configuración. `/contro
 - **Inferencia:** un worker analiza la ranura del último frame; las capturas nuevas reemplazan las pendientes. No acumula una cola de análisis.
 - **Video continuo:** un buffer temporal acotado permite consultar las cajas en el instante del frame mostrado. La salida y la inferencia tienen límites independientes.
 - **Tracking:** asociación por clase, IoU, distancia y tamaño; confirmación tras dos resultados, suavizado y extrapolación. `TRACK` es una estimación y puede desviarse.
-- **Control:** configuración atómica, bring-up, prueba de cámara y factory reset. El reset conserva pesos y devuelve al estado inicial.
+- **Control:** guardados en cola FIFO por navegador, configuración atómica y tamaño de entrada automático desde el manifest, bring-up, prueba de cámara y factory reset. El reset conserva pesos y devuelve al estado inicial.
 - **Métricas:** FPS de captura/vista/inferencia separados, lectura V4L2, JPEG, CPU total del proceso, sistema por núcleo e hilos del proceso, RSS y red.
 
-El bring-up nuevo solicita captura a 30 FPS, salida a 15 FPS, inferencia a 5 FPS y retardo de vista de 1500 ms. Los valores son límites configurables, no rendimiento garantizado. Una configuración persistente conserva modelo y parámetros previos. Para aplicar el perfil actual a una instalación existente, elija **YOLOv8 320×256**, modo continuo, salida continua, cajas activas y el retardo deseado en `/control`.
+El bring-up nuevo solicita captura a 30 FPS, salida a 15 FPS, inferencia a 5 FPS y retardo de vista de 1500 ms. Los valores son límites configurables, no rendimiento garantizado. El perfil Pi 4 usa cuatro hilos en configuraciones nuevas; el host usa uno. Una configuración persistente conserva modelo y parámetros previos: guarde `inference_threads=4` si el perfil anterior usaba otro valor. Para aplicar el perfil actual a una instalación existente, elija **YOLOv8 320×256**, modo continuo, salida continua, cajas activas y el retardo deseado en `/control`.
 
 La cámara y el servicio autónomo funcionan sin navegador; la codificación de la vista se evita sin clientes. Sin cajas, el MJPEG se reenvía directamente. El retardo se aplica a video continuo con seguimiento, no al modo manual ni a solo fotogramas analizados. Las alertas reflejan detecciones originales de YOLO y no la confirmación del tracker.
 
@@ -46,6 +46,6 @@ Se retiró el servidor Python/Flask y sus módulos/pruebas exclusivos. Python pe
 
 ## Evidencia y límites
 
-Los pesos propios cubren cuchillo y pistola. El preset público YOLO-FastestV2 COCO solo cubre cuchillo; se mantiene para comparación y requiere otro preprocesado/decoder. [Rendimiento propio](docs/rpi4_custom_performance.md) distingue mediciones host, registros Pi y calidad pendiente. No hay artefacto INT8 calibrado ni evaluación etiquetada suficiente para afirmar precisión, recall o mejora de falsos positivos/negativos. La Lichee RV Dock es una plataforma histórica; sus binarios antiguos ya no se distribuyen.
+Los pesos propios cubren cuchillo y pistola. Los candidatos personalizados YOLO-FastestV2 épocas 52 y 60 cubren las clases `knife` y `pistol`, con entrada 352×352 FP32; su precisión etiquetada sigue pendiente. El preset público YOLO-FastestV2 COCO solo cubre cuchillo; se mantiene para comparación y requiere otro preprocesado/decoder. [Rendimiento propio](docs/rpi4_custom_performance.md) distingue mediciones host, registros Pi y calidad pendiente. No hay artefacto INT8 calibrado ni evaluación etiquetada suficiente para afirmar precisión, recall o mejora de falsos positivos/negativos. La Lichee RV Dock es una plataforma histórica; sus binarios antiguos ya no se distribuyen.
 
 La descripción, requisitos, matriz, roles y declaración de IA están en [docs](docs/README.md). Jerónimo Novoa, Sergio Gil y Sebastián Torres forman el equipo. La carcasa fue materializada según confirmación del equipo; faltan fotografías. El video y las exportaciones completas de chats siguen pendientes de entrega; no se inventan evidencias de hardware ni atribuciones personales.
