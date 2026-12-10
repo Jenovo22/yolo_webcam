@@ -3,18 +3,18 @@
   "ok": true,
   "command": "finalize",
   "status": "pass",
-  "type": "sequence",
+  "type": "workflow",
   "quality": "showcase",
-  "startedAt": "2026-12-09T23:19:34.886Z",
+  "startedAt": "2026-12-10T02:41:34.075Z",
   "specification": {
-    "path": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/candidate.json",
-    "sha256": "ca78354f9f5f9cbe22d20c4f17d52d8af212cd153c8cf6d0a9f96a6fa02a48ec",
-    "bytes": 40724
+    "path": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/candidate.json",
+    "sha256": "ac8d24deac64daa276404986beb4b16b166a94734a0e71ce6944f49bff41eb98",
+    "bytes": 16755
   },
   "artifact": {
-    "path": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.html",
-    "sha256": "fb6597e4a85c8a4940c3c11d7f9c1b40d165367a09b88d571ab756f7e8c2b1af",
-    "bytes": 783130
+    "path": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/interaction.html",
+    "sha256": "646692286aeaf0d9ed1d711b59b2396f0aed171c8103647c3a272cd25faa2245",
+    "bytes": 970374
   },
   "stages": {
     "validate": {
@@ -26,9 +26,9 @@
         "/usr/bin/node",
         "/home/sergiog/.agents/skills/archify/bin/archify.mjs",
         "deliver",
-        "sequence",
-        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/candidate.json",
-        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.html",
+        "workflow",
+        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/candidate.json",
+        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/interaction.html",
         "--quality",
         "showcase",
         "--repo-root",
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "ca78354f9f5f9cbe22d20c4f17d52d8af212cd153c8cf6d0a9f96a6fa02a48ec",
-          "bytes": 40724
+          "sha256": "ac8d24deac64daa276404986beb4b16b166a94734a0e71ce6944f49bff41eb98",
+          "bytes": 16755
         },
         "validation": {
           "checksPassed": 9,
@@ -56,14 +56,14 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1182,
+      "durationMs": 1208,
       "command": [
         "/usr/bin/node",
         "/home/sergiog/.agents/skills/archify/bin/archify.mjs",
         "deliver",
-        "sequence",
-        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/candidate.json",
-        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.html",
+        "workflow",
+        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/candidate.json",
+        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/interaction.html",
         "--quality",
         "showcase",
         "--repo-root",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "6343e23f-5938-4ef6-9a13-81d33ecb99fd",
+        "receiptId": "f1a52ff9-595d-4e03-be2a-8a5f40a8ea6f",
         "ok": true,
         "command": "deliver",
-        "type": "sequence",
-        "input": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/candidate.json",
-        "output": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.html",
+        "type": "workflow",
+        "input": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/candidate.json",
+        "output": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/interaction.html",
         "specification": {
-          "sha256": "ca78354f9f5f9cbe22d20c4f17d52d8af212cd153c8cf6d0a9f96a6fa02a48ec",
-          "bytes": 40724
+          "sha256": "ac8d24deac64daa276404986beb4b16b166a94734a0e71ce6944f49bff41eb98",
+          "bytes": 16755
         },
         "artifact": {
-          "sha256": "fb6597e4a85c8a4940c3c11d7f9c1b40d165367a09b88d571ab756f7e8c2b1af",
-          "bytes": 783130
+          "sha256": "646692286aeaf0d9ed1d711b59b2396f0aed171c8103647c3a272cd25faa2245",
+          "bytes": 970374
         },
         "validation": {
           "checksPassed": 9,
@@ -97,8 +97,8 @@
         "evidence": {
           "verified": true,
           "repository": "https://github.com/Jenovo22/yolo_webcam",
-          "revision": "b0787c55953feb7f721443da99608f4fc4cc07a7",
-          "references": 15
+          "revision": "08dce5379841ab9b723088aa75fdd807684e4742",
+          "references": 36
         },
         "update": {
           "status": "unavailable",
@@ -116,20 +116,20 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 491,
+      "durationMs": 510,
       "command": [
         "/usr/bin/node",
         "/home/sergiog/.agents/skills/archify/bin/archify.mjs",
         "check",
-        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.html",
+        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/interaction.html",
         "--require-provenance"
       ],
       "receipt": {
         "ok": true,
-        "file": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.html",
+        "file": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/interaction.html",
         "artifact": {
-          "sha256": "fb6597e4a85c8a4940c3c11d7f9c1b40d165367a09b88d571ab756f7e8c2b1af",
-          "bytes": 783130
+          "sha256": "646692286aeaf0d9ed1d711b59b2396f0aed171c8103647c3a272cd25faa2245",
+          "bytes": 970374
         },
         "checks": [
           {
@@ -196,15 +196,15 @@
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 24,
+            "minLabelRouteClearance": null,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 6.8,
+            "minProjectedNodeTextPx": 8,
             "maxBends": 0,
             "routesOverSuggestedBends": 0,
             "maxStretch": 1,
             "routesOverSuggestedStretch": 0,
-            "minSegmentPx": 107.3,
+            "minSegmentPx": 32,
             "minInteriorSegmentPx": null,
             "shortSegmentCount": 0,
             "shortEndpointSegmentCount": 0,
@@ -225,18 +225,6 @@
             "measured": false,
             "reviewSuggested": false
           },
-          "sequenceColumnSpace": {
-            "measured": true,
-            "columnFit": "spread",
-            "participantCount": 7,
-            "occupiedRight": 1210.1,
-            "viewBoxLeft": 0,
-            "canvasWidth": 920,
-            "emptyRightPx": 0,
-            "emptyRightRatio": 0,
-            "typicalParticipantWidth": 90,
-            "reviewSuggested": false
-          },
           "desktopReadability": {
             "budgetBasis": "legacy-930",
             "readerContract": "declared-wide-v1",
@@ -249,29 +237,31 @@
             "hardFloorMet": true,
             "minimumOwner": {
               "kind": "node",
-              "id": "dash"
+              "id": "form"
             },
-            "minimumSourceTextPx": 6.8,
-            "minimumProjectedTextPx": 6.8,
-            "semanticTextCount": 42
+            "minimumSourceTextPx": 8,
+            "minimumProjectedTextPx": 8,
+            "semanticTextCount": 40
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "6343e23f-5938-4ef6-9a13-81d33ecb99fd"
+        "deliveryReceiptId": "f1a52ff9-595d-4e03-be2a-8a5f40a8ea6f"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 2174,
+      "durationMs": 3081,
       "command": [
         "/usr/bin/node",
         "/home/sergiog/.agents/skills/archify/bin/archify.mjs",
         "browser-check",
-        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.html",
+        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/interaction.html",
         "--json",
-        "--require-provenance"
+        "--require-provenance",
+        "--out-dir",
+        "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/review-4"
       ],
       "execution": "in-process",
       "receipt": {
@@ -282,11 +272,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "6343e23f-5938-4ef6-9a13-81d33ecb99fd",
+        "deliveryReceiptId": "f1a52ff9-595d-4e03-be2a-8a5f40a8ea6f",
         "artifact": {
-          "path": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.html",
-          "sha256": "fb6597e4a85c8a4940c3c11d7f9c1b40d165367a09b88d571ab756f7e8c2b1af",
-          "bytes": 783130
+          "path": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/interaction.html",
+          "sha256": "646692286aeaf0d9ed1d711b59b2396f0aed171c8103647c3a272cd25faa2245",
+          "bytes": 970374
         },
         "state": {
           "detail": "read",
@@ -308,38 +298,104 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1565,
+              "scrollHeight": 988,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
               "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
               "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1376,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 1423,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
@@ -358,38 +414,104 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1631,
+              "scrollHeight": 1054,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
               "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
               "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1536,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 1423,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
@@ -408,45 +530,111 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1631,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerOverflow": null,
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1856,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
-                "diagramChromePx": 84,
-                "svgPx": 1423,
+                "diagramChromePx": 98,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
               "dockStageGap": 10,
               "requiredDockStageGap": 10,
               "viewerChromeStageOk": true,
-              "viewerChromeReserve": 54,
+              "viewerChromeReserve": 40,
               "viewerChromeActive": true,
               "viewerChromeOk": true,
               "resolvedTheme": "light"
@@ -458,46 +646,112 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1649,
+              "scrollHeight": 1320,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerOverflow": null,
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1920,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
-                "diagramChromePx": 94,
-                "svgPx": 1423,
+                "diagramChromePx": 330,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
-              "dockStageGap": 10,
+              "dockStageGap": 106,
               "requiredDockStageGap": 10,
               "viewerChromeStageOk": true,
-              "viewerChromeReserve": 44,
-              "viewerChromeActive": true,
+              "viewerChromeReserve": 0,
+              "viewerChromeActive": false,
               "viewerChromeOk": true,
               "resolvedTheme": "light"
             }
@@ -561,38 +815,104 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1565,
+              "scrollHeight": 988,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
               "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
               "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1376,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 1423,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
@@ -611,38 +931,104 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1631,
+              "scrollHeight": 1054,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
               "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
               "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1536,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 1423,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
@@ -661,45 +1047,111 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1631,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerOverflow": null,
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1856,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
-                "diagramChromePx": 84,
-                "svgPx": 1423,
+                "diagramChromePx": 98,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
               "dockStageGap": 10,
               "requiredDockStageGap": 10,
               "viewerChromeStageOk": true,
-              "viewerChromeReserve": 54,
+              "viewerChromeReserve": 40,
               "viewerChromeActive": true,
               "viewerChromeOk": true,
               "resolvedTheme": "light"
@@ -711,46 +1163,112 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1649,
+              "scrollHeight": 1320,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerOverflow": null,
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1920,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
-                "diagramChromePx": 94,
-                "svgPx": 1423,
+                "diagramChromePx": 330,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
-              "dockStageGap": 10,
+              "dockStageGap": 106,
               "requiredDockStageGap": 10,
               "viewerChromeStageOk": true,
-              "viewerChromeReserve": 44,
-              "viewerChromeActive": true,
+              "viewerChromeReserve": 0,
+              "viewerChromeActive": false,
               "viewerChromeOk": true,
               "resolvedTheme": "light"
             }
@@ -766,38 +1284,104 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1565,
+              "scrollHeight": 988,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
               "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
               "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1376,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 1423,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
@@ -816,38 +1400,104 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1631,
+              "scrollHeight": 1054,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
               "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
               "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1536,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 1423,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
@@ -866,45 +1516,111 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1631,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerOverflow": null,
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1856,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
-                "diagramChromePx": 84,
-                "svgPx": 1423,
+                "diagramChromePx": 98,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
               "dockStageGap": 10,
               "requiredDockStageGap": 10,
               "viewerChromeStageOk": true,
-              "viewerChromeReserve": 54,
+              "viewerChromeReserve": 40,
               "viewerChromeActive": true,
               "viewerChromeOk": true,
               "resolvedTheme": "light"
@@ -916,46 +1632,112 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1649,
+              "scrollHeight": 1320,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
-              "readerFit": "intrinsic-height",
+              "readerOverflow": null,
+              "readerFit": "width-first",
+              "diagramType": "workflow",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 960,
-              "diagramWidth": 812,
+              "readerWidth": 1920,
+              "diagramWidth": 1128,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
-                "diagramChromePx": 94,
-                "svgPx": 1423,
+                "diagramChromePx": 330,
+                "svgPx": 846,
                 "cardsPx": 0,
-                "viewBoxHeight": 1612
+                "viewBoxHeight": 564
               },
-              "viewBoxWidth": 920,
-              "minimumProjectedNodeTextPx": 6.001739130434783,
-              "minimumProjectedNonEdgeTextPx": 6.001739130434783,
-              "minimumProjectedEdgeTextPx": 9.708695652173914,
-              "minimumProjectedNodeText": "static/ · templates/",
+              "viewBoxWidth": 752,
+              "workflowLanes": [
+                {
+                  "frameId": "lane-0",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "form",
+                    "gate",
+                    "persist",
+                    "workers",
+                    "saved"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-1",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "camera",
+                    "slot",
+                    "infer",
+                    "tracker",
+                    "mjpeg"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-2",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "button",
+                    "snapshot",
+                    "once",
+                    "result",
+                    "single"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                },
+                {
+                  "frameId": "lane-3",
+                  "heightPx": 156,
+                  "nodeCount": 5,
+                  "nodeIds": [
+                    "observe",
+                    "telemetry",
+                    "panels",
+                    "reset",
+                    "bringup"
+                  ],
+                  "nodeSpanPx": 90,
+                  "spaceAboveNodesPx": 56,
+                  "spaceBelowNodesPx": 11
+                }
+              ],
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8,
+              "minimumProjectedEdgeTextPx": null,
+              "minimumProjectedNodeText": "static/",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
-                "id": "dash"
+                "id": "form"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
-              "hasLegend": true,
+              "hasLegend": false,
               "hasNavigationDock": true,
               "legendDockIntersectionArea": 0,
               "dockStageIntersectionArea": 0,
-              "dockStageGap": 10,
+              "dockStageGap": 106,
               "requiredDockStageGap": 10,
               "viewerChromeStageOk": true,
-              "viewerChromeReserve": 44,
-              "viewerChromeActive": true,
+              "viewerChromeReserve": 0,
+              "viewerChromeActive": false,
               "viewerChromeOk": true,
               "resolvedTheme": "light"
             }
@@ -967,31 +1749,39 @@
           "contactSheet": null
         },
         "sidecars": {
-          "receipt": "interaccion.browser-check.json",
+          "directory": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/review-4",
+          "receipt": "interaction.browser-check.json",
           "files": []
         }
       }
     }
   },
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
   "diagnostics": [],
   "evidence": {
-    "receipt": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.finalize.json",
-    "summaryReceipt": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.finalize-summary.json",
-    "browserCheckReceipt": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/sequence-interaccion-linux-cam-20261209-150227/interaccion.browser-check.json"
+    "receipt": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/review-4/interaction.finalize.json",
+    "summaryReceipt": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/review-4/interaction.finalize-summary.json",
+    "browserCheckReceipt": "/home/sergiog/Documentos/Linux/linux-cam/yolo_webcam/.archify/workflow-interaccion-horizontal-20261209-213731/review-4/interaction.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-09T23:19:38.952Z",
-  "durationMs": 4065,
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "08dce5379841ab9b723088aa75fdd807684e4742",
+    "count": 36
+  },
+  "finishedAt": "2026-12-10T02:41:39.125Z",
+  "durationMs": 5049,
   "update": {
-    "status": "update_available",
-    "installedVersion": "3.0.1",
+    "status": "current",
+    "installedVersion": "3.3.5",
     "availableVersion": "3.3.5",
-    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-    "severity": "normal",
-    "checkedAt": "2026-12-09T20:03:28.931Z",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-10T02:38:24.371Z",
     "source": "cache",
-    "noticeRequired": true,
-    "noticeText": "Archify update: 3.0.1 → 3.3.5. A previous check at 2026-12-09T20:03:28.931Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. The installed Skill has not changed; ask to snooze or ignore this reminder.",
-    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+    "noticeRequired": false,
+    "noticeText": null
   }
 }

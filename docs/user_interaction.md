@@ -8,6 +8,14 @@ sobre la escucha local reenviada. Consulte el [manual](user_manual.md).
 [Diagrama usuario–programa](diagrams/user-interaction.html) ·
 [Intercambios internos](diagrams/interaction.html)
 
+## Cómo leer el diagrama
+
+Cada fila se recorre de izquierda a derecha: preparación, una captura manual,
+continuo y consulta/recuperación. Manual y continuo son alternativas; dentro de
+continuo se elige video con seguimiento o solo fotogramas YOLO. Seleccione un bloque para ampliar sus detalles y fuentes.
+El visor ofrece zoom y pantalla completa; conserva legibilidad con scroll cuando
+la ventana es baja.
+
 ## Acciones y respuestas
 
 | Acción del usuario | Respuesta del programa | Qué comprobar |

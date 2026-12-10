@@ -62,3 +62,11 @@ enlaces en Proyecto, `/diagrams/user-interaction.html`, `/diagrams/interaction.h
 y `/documents/interaction`; los cuatro funcionaron. También se comprobaron los
 enlaces relativos de los Markdown modificados. Fue una prueba local con estado
 aislado y fuente sintética, sin cámara ni Raspberry Pi.
+
+### Reorganización horizontal con Archify3.3.5
+
+Los dos diagramas de interacción sustituyen la línea temporal vertical por
+recorridos de izquierda a derecha. Se regeneraron fuentes y recibos; los nuevos
+artefactos se comprobaron con Chrome y las capturas quedan en sus carpetas
+`docs/diagrams/checks/`. La revisión visual del usuario incluye1440×900 claro y
+2048×1320 oscuro. Esta revisión es de presentación; no añade evidencia física.

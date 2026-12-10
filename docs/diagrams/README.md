@@ -60,10 +60,10 @@ Los seis utilizan bloques de arquitectura; el nombre «funcional» indica su alc
 
 ## Interacción del usuario y del sistema (2026-12-09)
 
-Los dos diagramas de secuencia nuevos describen el código rastreado en
-`b0787c55953feb7f721443da99608f4fc4cc07a7`. Sus bloques referencian archivos del
-repositorio; los mensajes ofrecen detalles al seleccionarlos. Las rutas nuevas
-del servidor y estos enlaces documentales se añadieron después de ese corte.
+Los dos diagramas de interacción se reorganizaron como recorridos horizontales
+con Archify 3.3.5. Sus fuentes están fijadas en
+`08dce5379841ab9b723088aa75fdd807684e4742`. Sus bloques referencian archivos del
+repositorio; las fichas ofrecen detalles al seleccionarlos. Las rutas del servidor y los enlaces documentales ya forman parte de ese corte.
 
 - [Usuario–programa](user-interaction.html): preparación, guardado, captura manual,
   continuo con seguimiento, consulta de alertas/métricas y reset.
@@ -72,11 +72,32 @@ del servidor y estos enlaces documentales se añadieron después de ese corte.
 - [Guía de interacción](../user_interaction.md): tabla de acciones/respuestas y
   manejo de errores para operar el dashboard.
 
-Ambos HTML pasaron validación, procedencia y comprobación automatizada en Chrome;
-no se hizo inspección visual manual. Los archivos publicados son copias idénticas
+Ambos HTML pasaron validación, procedencia y comprobación automatizada en Chrome.
+La revisión de la disposición y sus capturas queda registrada en las carpetas de
+verificación de cada diagrama. Los archivos publicados son copias idénticas
 por SHA-256 de los artefactos comprobados: [recibo usuario](checks/user-interaction/user-interaction.finalize-summary.json)
 y [recibo interno](checks/interaction/interaction.finalize-summary.json).
 Las especificaciones conservan el destino original `.archify/`; para regenerar,
 use el JSON y ese destino desde la raíz y publique una copia solo tras un finalize
 correcto. Los seis diagramas anteriores conservan sus recibos y corte de fuentes;
 no fueron regenerados ni constituyen pruebas nuevas de los modos corregidos.
+
+### Disposición horizontal
+
+Cada fila es un recorrido de izquierda a derecha. Los rótulos de bloque resumen
+la acción y su respuesta; los detalles y enlaces al código se consultan al
+seleccionar el bloque. Manual, seguimiento y solo analizados son alternativas.
+Se mantiene el tamaño de lectura; si una ventana es baja, el contenido puede
+requerir scroll. Use los controles de zoom o pantalla completa del visor.
+
+[Revisión visual del usuario](checks/user-interaction/layout-review.md) ·
+[Capturas del usuario](checks/user-interaction/visual-horizontal/user-interaction.visual-check.html).
+
+Archify está actualizado a 3.3.5 en el entorno de autoría; doctor correcto. La
+versión anterior 3.0.1 se conservó como copia de respaldo fuera del repositorio.
+El visor entregado sigue siendo HTML autónomo y no instala Archify en la Raspberry.
+
+[Revisión visual interna](checks/interaction/layout-review.md) ·
+[Capturas internas](checks/interaction/visual-horizontal/interaction.visual-check.html).
+Los dos diagramas caben en cuatro recorridos horizontales; las explicaciones
+extensas se mantienen en el panel del bloque para no reducir los rótulos.
