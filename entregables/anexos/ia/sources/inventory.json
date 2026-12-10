@@ -1,0 +1,21 @@
+{
+  "scope": "Fuentes disponibles aportadas en el workspace; no exportación completa del servicio de chat.",
+  "sources": [
+    {
+      "original_location": "CONTEXTO_Y_REQUISITOS.md",
+      "snapshot": "contexto-y-requisitos-original.txt",
+      "sha256": "7889d531191f4f48099e811943646fde244398c4f6aa6c4235589126486bcc08",
+      "bytes": 30144,
+      "classification": "Enunciado, contexto y registro narrativo histórico; no transcripción completa.",
+      "format_note": "Contenido original conservado byte por byte como texto; enlaces y comandos mantienen su contexto histórico y no deben usarse como guía vigente."
+    },
+    {
+      "original_location": "yolo_webcam/GUIA_AGENTE_RASPBERRY_PI4_VISION.md",
+      "snapshot": "guia-agente-raspberry-original.txt",
+      "sha256": "97c4a07874ba7874661428e98fde6107c6c732ea3c884b8675660976bb703a70",
+      "bytes": 16195,
+      "classification": "Prompt/guía de trabajo aportada al agente; no prueba de ejecución.",
+      "format_note": "Contenido original conservado byte por byte como texto; enlaces y comandos mantienen su contexto histórico y no deben usarse como guía vigente."
+    }
+  ]
+}

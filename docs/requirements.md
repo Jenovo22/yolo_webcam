@@ -6,21 +6,21 @@ Alcance vigente: cámara USB V4L2 en Raspberry Pi 4 ARM64 y PC Linux, pesos prop
 
 ## Correspondencia con el enunciado académico
 
-La [matriz visual](verification/index.html) identifica `ACA-01…08` para equipo, comunicación MCU, sensado, bring-up, reset, interfaz, carcasa e instrumentación; `ENT-01…05` para descripción/requisitos, repositorio, aportes, declaración IA y video. `FUN-01…14` relacionan funcionalidades concretas con pruebas y límites. La existencia de código o un test host no acredita por sí sola un requisito físico.
+La [matriz visual](verification/index.html) identifica `ACA-01…08` para equipo, comunicación MCU, sensado, bring-up, reset, interfaz, carcasa e instrumentación; `ENT-01…05` para descripción/requisitos, repositorio, aportes, declaración IA y video. `FUN-01…15` y `INT-PI-01` relacionan funcionalidades concretas con pruebas y límites. La existencia de código o un test host no acredita por sí sola un requisito físico.
 
 | Exigencia original | Estado sustentado ahora | Evidencia para cerrar |
 |---|---|---|
-| Equipo ≤4 | Tres integrantes documentados | Confirmación/reporte final del equipo |
+| Equipo ≤4 | Tres integrantes y aportes actualizados por confirmación del usuario | Reporte vigente en team_contributions.md |
 | SBC–microcontrolador | Excepción reportada en documentos históricos; sin soporte docente adjunto | Adjuntar excepción o implementar comunicación si no es aceptada |
-| Sensado/actuación física | Cámara USB implementada; operación previa reportada | Registrar captura física y confirmar aceptación del sensado visual |
+| Sensado/actuación física | Raspberry+cámara+detección operativas según confirmación actual del equipo | La aceptación académica del sensado visual se distingue de la integración |
 | Bring-up + manual | Manual y estado inicial probados parcialmente host | Ensayo real con usuario no experto y reinicio |
 | Factory reset | Ruta/capacidades probadas host | Reset→bring-up completo y persistencia en Pi |
 | Interfaz local o LEDs+web | Dashboard web implementado; no hay LED/interfaz local física añadida | Confirmar alternativa aceptada por docente y demostrarla |
 | Carcasa | Materialización reportada por equipo | Fotos e inspección del prototipo |
 | Instrumentación soft y red | Código/telemetría implementados, CPU con prueba host | Contrastar métricas y registrar uso sostenido Pi |
-| Matriz con implementador/verificador/herramientas | Matriz visual explica responsabilidades y ejecutor automático | Completar persona efectiva y resultado de cada ensayo físico |
-| IA con chats y verificación | Declaración y pruebas disponibles | Exportaciones completas reales de chats |
-| Video | Guion disponible | Grabación y enlace del sistema actual |
+| Matriz con implementador/verificador/herramientas | Matriz de 29 escenarios, responsables vigentes, herramientas y resultados; Raspberry confirmada | Identidad humana por caso solo cuando consta, sin atribución automática |
+| IA con resultados de chats y verificación | Declaración, prompts, resultados, fuentes aportadas y anexos SHA-256 disponibles | Los anexos no se presentan como transcripción completa |
+| Video | Fuera del cierre solicitado por el usuario | No se afirma exención académica |
 
 El antecedente CTX-17 no se usa como evidencia de autorización docente independiente. Tampoco se interpreta la exclusión inicial de micros de esta tarea documental como aprobación académica del requisito.
 
@@ -33,6 +33,20 @@ El antecedente CTX-17 no se usa como evidencia de autorización docente independ
 | Video/tracking | Cadencias separadas, memoria acotada, cajas asociadas al timestamp de captura | Regresión host; calidad visual y estabilidad sostenida Pi pendientes |
 | Instrumentación | FPS, espera V4L2, JPEG, CPU total/núcleo/hilo y RSS con alcance explícito | CTest y contrato JSON; comparación sostenida en placa pendiente |
 | Detección | Dos clases propias sin inventar cajas ni clases del preset público | Paridad de exportación; precisión/recall requieren escenas etiquetadas |
+
+## Confirmación de integración y responsabilidades vigentes
+
+El usuario confirma que la implementación Raspberry, cámara y detección en
+tiempo real está realizada. La matriz identifica esa evidencia en `INT-PI-01`;
+no se mantiene la instalación de la placa como una tarea pendiente.
+El reporte vigente asigna integración a Sergio Alejandro Gil Rios, modelo y
+machine learning a Jeronimo Novoa Giralda, y arquitectura/flujos a Sebastion
+Torres Gamboa. El [reporte](team_contributions.md) desarrolla los aportes y la
+[declaración IA](ai_usage.md) adjunta el material disponible.
+
+La atribución de roles, los pendientes de video y los estados de publicación
+que aparecen en la matriz histórica siguiente fueron sustituidos por esta
+confirmación y por la [matriz vigente](verification_matrix.md).
 
 ## Matriz académica histórica
 

@@ -1,0 +1,208 @@
+# Linux Cam — contexto y requisitos del proyecto
+
+Consolidación inicial: **2026-12-03**. Actualización de implementación y evidencia: **2026-12-04**, America/Bogota. Estado final registrado: **servicio local activo y configurado, procesando cámara; validaciones pendientes**.
+
+## 1. Propósito, fuentes y alcance
+
+Este documento reúne el contexto local y los requisitos académicos para preparar la documentación de un sistema de cámara con procesamiento de imágenes y seguimiento web. La primera etapa fue contextualización y organización documental; posteriormente se autorizó implementar el prototipo PC Linux y registrar resultados. Este documento conserva el enunciado y actualiza el estado; no sustituye la especificación final del producto.
+
+Por instrucción del usuario se excluye de esta consolidación todo lo relacionado con microcontroladores. Esta delimitación documental no demuestra el cumplimiento completo del enunciado académico original. La documentación previa se conserva y puede contener un alcance diferente.
+
+Las fuentes se distinguen así:
+
+| Fuente | Uso en este documento | Límite |
+|---|---|---|
+| Enunciado académico pegado por el usuario en esta conversación | Objetivo, condiciones, requisitos mínimos, entregables y recomendaciones de la sección 2 | Se omite únicamente el componente excluido por el usuario. |
+| Instrucciones por etapas | Contextualización, posterior implementación y verificación local | No se infiere autorización de acceso remoto o publicación desde este archivo. |
+| Archivos locales referenciados en las secciones 3 y 5 | Contexto observable de las dos carpetas del proyecto | Leer código demuestra presencia de implementación, no funcionamiento probado. |
+| Documentación histórica existente | Antecedentes y organización reutilizable | Sus afirmaciones y autorizaciones históricas no se adoptan como resultados o permisos actuales. |
+
+**Convenciones:** «En código» significa que se observó una ruta de implementación; «documentado» significa que existe texto sobre el tema; «pendiente» significa que falta definición, evidencia o validación. La contextualización inicial no ejecutó pruebas; la actualización del 2026-12-04 registra las pruebas locales de la sección 10, con sus límites y sin aprobación humana atribuida.
+
+## 2. Enunciado académico conservado para este alcance
+
+El texto de esta sección proviene del enunciado recibido, con formato y ortografía normalizados y la exclusión indicada en la sección 1.
+
+### Objetivo y condiciones
+
+El objetivo de este proyecto es acercarse un poco más a las condiciones propias de un producto real, incluyendo elementos orientados al funcionamiento autónomo e interacción con usuarios no expertos en el desarrollo de embebidos.
+
+El proyecto se realizará en grupos de máximo cuatro personas. La temática será de elección libre del equipo, pero debe contar con los siguientes elementos mínimos dentro del alcance conservado:
+
+- Sensado o actuación de alguna variable física.
+- Procedimiento de bring-up: configuración inicial del dispositivo con manual de usuario.
+- Procedimiento de factory reset: mecanismo de retorno al bring-up.
+- Interfaz gráfica de usuario a través de pantallas táctiles, pantallas y/o botones; o, alternativamente, visualización mínima con LEDs e interfaz de seguimiento web.
+- Caja o carcasa en versión prototipo; puede ser en plástico (ABS/PLA), madera, balso, metal, cartón, etc.
+- Instrumentación soft: mecanismos para monitoreo de uso de la memoria, acceso a periféricos, uso del procesador, etc. En caso de usar conexión de red, monitoreo del uso del canal: datos de entrada y de salida y puertos en uso.
+
+### Entregables
+
+- Descripción del sistema.
+- Análisis de requerimientos.
+- Matriz de verificación, con las pruebas unitarias y de integración, incluyendo las de bring-up y factory reset.
+- Repositorio de GitHub con los códigos del proyecto.
+- Reporte de roles, actividades y aportes de cada miembro del equipo.
+- Declaración explícita de uso de IA: indicar en qué momentos se utiliza, los mecanismos y para qué propósitos. Incluir los resultados de los chats. Hacer énfasis en cómo fue verificada la información y/o los códigos generados por la IA.
+- Video explicativo del funcionamiento del sistema.
+
+### Comentarios y recomendaciones
+
+- Incluir en la matriz de verificación la persona que implementa la funcionalidad y la persona que la prueba.
+- Incluir también las herramientas de inspección utilizadas para verificar. El enunciado sugiere revisar SystemTap, Valgrind y frameworks específicos para la ejecución de tests del lenguaje utilizado.
+- Seleccionar herramientas de acuerdo con la tarea. Como se busca acercarse a un producto fabricable, es ideal reducir el uso de recursos y con ello los costos finales. El enunciado recomienda preferir herramientas nativas y con pocas capas de abstracción y, para los lenguajes, compilados sobre interpretados.
+
+Estas últimas son recomendaciones de selección y evaluación; este documento no adopta nuevas tecnologías ni decide una migración de lenguaje.
+
+## 3. Contexto observado del proyecto
+
+### Inventario y base implementada
+
+`linux-cam/` contiene dos repositorios Git independientes. [yolo_webcam/](yolo_webcam/) es la base implementada; [yolo_webcam_old/](yolo_webcam_old/) conserva sus cambios previos y no se modificó durante esta implementación. El sufijo old no implica equivalencia ni transferencia automática de capacidades.
+
+El producto actual separa [app.py](yolo_webcam/app.py), [config.py](yolo_webcam/config.py), [pipeline.py](yolo_webcam/pipeline.py), [inference.py](yolo_webcam/inference.py) y [monitoring.py](yolo_webcam/monitoring.py). La [plantilla](yolo_webcam/templates/index.html) presenta fuente, detecciones, métricas, eventos, configuración y reset.
+
+| Elemento | Implementación actual | Evidencia / límite |
+|---|---|---|
+| Fuente | Cámara USB V4L2 o archivo local configurable, EOF/repetición y backoff USB | Captura real /dev/video0 640 × 480; vídeo temporal MJPG de tres frames 320 × 240 terminó completed. Reconexión física sin probar. |
+| Modelo | Pesos [best.pt](best.pt), sin duplicarlos; default ../best.pt desde aplicación y MODEL_PATH configurable | Carga real y etiquetas `{0: knife, 1: pistol}`. Escena negra sin detecciones; precisión no evaluada. |
+| Web | Dashboard, /status y MJPEG; loopback 127.0.0.1:3001 por defecto | HTTP real 200 y boundary --frame; mutaciones locales protegidas. No exposición remota. |
+| Autonomía | Un worker procesa con configuración persistente sin esperar navegador | Tests sin HTTP y servicio de usuario activo con cámara. Sin ensayo prolongado. |
+| Bring-up/reset | JSON atómico, configuración inicial y reset limitado a aplicación | Configure/reset HTTP 200; reset devuelve needs_setup/configured false. Configurado después en servicio persistente: running. |
+| Instrumentación | CPU/RSS, red por interfaz, puertos del proceso y dispositivos/descriptores de vídeo | Muestras sin y con inferencia en sección 10; no benchmark. |
+
+Modelo SHA-256: `1bd459304f6873b3e079035188f567d09798e0cc94cb5c8b178f3a5357255d2d`. `.venv` local usa Python 3.12, PyTorch 2.15.0+cpu (CUDA False), Flask 3.1.3, OpenCV 4.14.0 y Ultralytics 8.4.226. [requirements.txt](yolo_webcam/requirements.txt) mantiene una sola distribución opencv-python y rangos de dependencias; no es lock completo. Se instalaron primero variantes CPU mediante índice oficial PyTorch durante reintentos pip. No se acredita compatibilidad SBC por ejecutar en PC.
+
+### Referencia distinta: `yolo_webcam_old`
+
+Su [README](yolo_webcam_old/README.md) y [PLAN.md](yolo_webcam_old/PLAN.md) declaran como destino previsto una Sipeed Lichee RV Dock y una cámara USB Logitech. La identificación real, sistema operativo, compatibilidad del entorno de inferencia y rendimiento siguen pendientes según esos documentos. No se verificaron especificaciones externas de hardware en esta sesión.
+
+El código de esa carpeta separa aplicación, captura/procesamiento, inferencia y seguridad. Tiene configuración por variables de entorno, un worker compartido que arranca con la primera petición autorizada, escucha local por defecto y autenticación para otros enlaces de escucha. Incluye [dependencias con rangos](yolo_webcam_old/requirements.txt), [tests](yolo_webcam_old/tests/) y un [paquete de transferencia manual](yolo_webcam_old/deployment/lichee-rv-dock/README.md). Estos elementos no prueban ejecución en la placa ni están presentes automáticamente en `yolo_webcam`. Los tests existentes no se ejecutaron durante esta etapa.
+
+### Límites conocidos
+
+- No hay imágenes o vídeos de referencia de cuchillos/pistolas en el proyecto: las imágenes encontradas son de arquitectura. La cámara generó un resultado knife de confianza 0,5115 en una escena sin ground truth; no se clasifica como acierto ni como falso positivo sin anotación. Precisión, recall y falsos positivos con escenas positivas/negativas reales siguen sin evaluar.
+- No se ha probado operación sostenida de dos horas, reconexión USB física, usuario no experto ni SBC Pi/Lichee. Las muestras puntuales no constituyen benchmark.
+- El servicio usa Werkzeug de desarrollo en loopback y muestra el aviso correspondiente; se requiere WSGI de producción antes de despliegue externo.
+- La alternativa física completa de interfaz, aceptación académica del sensado, carcasa, integrantes, GitHub, chats exportados y video final siguen pendientes.
+
+## 4. Catálogo trazable del alcance conservado
+
+Los IDs `CTX-*` identifican esta consolidación y no reemplazan ni renumeran los IDs de documentos históricos. Los criterios siguientes organizan la verificación futura; no certifican aceptación ni fijan umbrales todavía no acordados.
+
+| ID | Fuente y requisito | Criterio observable para futura verificación | Estado conocido |
+|---|---|---|---|
+| CTX-01 | Objetivo académico: funcionamiento autónomo | Con el equipo encendido y en condiciones acordadas, ejecuta su tarea sin intervención de desarrollo; se define y verifica si debe operar sin navegador. | Worker autónomo probado; servicio usuario enabled/active y cámara running. Estabilidad de dos horas pendiente. |
+| CTX-02 | Objetivo académico: interacción con usuarios no expertos | Un usuario representativo realiza las tareas documentadas y reconoce estado y errores mediante un guion acordado. | Dashboard HTTP probado; usuario no experto pendiente. |
+| CTX-03 | Mínimo académico: sensado o actuación de variable física | Se identifica variable/fenómeno, entrada o actuador y resultado esperado; se contrasta con una referencia acordada. | Cámara/modelo reales procesan; knife/pistol declarados. Calidad y referencia física/aceptación pendientes. |
+| CTX-04 | Mínimo académico: bring-up con manual | Desde el estado inicial definido, el usuario completa la configuración con el manual y alcanza el estado de operación esperado. | Manual y configure HTTP 200 con cámara/modelo; ensayo de usuario pendiente. |
+| CTX-05 | Mínimo académico: factory reset con retorno al bring-up | El mecanismo definido restaura el estado acordado y permite completar nuevamente CTX-04; se documentan datos afectados. | Reset HTTP 200 → needs_setup/configured false; se completó otro bring-up del servicio. Ensayo con usuario pendiente. |
+| CTX-06 | Mínimo académico: interfaz de usuario, con las alternativas de la sección 2 | Se identifica la alternativa adoptada y se demuestra su funcionamiento; si se adopta LEDs más seguimiento web, se verifican ambos elementos. | Dashboard/MJPEG reales 200; alternativa física completa del enunciado pendiente. |
+| CTX-07 | Mínimo académico: carcasa prototipo | Existe una carcasa y se documentan material, montaje y acceso a los elementos de operación acordados. | Sin evidencia física aportada. |
+| CTX-08 | Mínimo académico: instrumentación de memoria, periféricos y procesador | Se registran mediciones y accesos con herramienta, plataforma, carga e intervalo identificados. | Monitor muestreado sin y con inferencia; CPU/RSS/acceso vídeo disponibles. Medición controlada sostenida pendiente. |
+| CTX-09 | Mínimo académico condicional: monitoreo de canal si se usa red | En operación con red se registran datos entrantes/salientes y puertos en uso, asociados a interfaz y periodo de observación. | Interfaces/contadores y TCP 3001/descriptores vídeo observados en servicio. Caracterización sostenida del canal pendiente. |
+| CTX-10 | Condición académica: equipo de máximo cuatro personas y temática libre | Lista confirmada de hasta cuatro integrantes y descripción de temática acordada. | Tema knife/pistol definido en implementación; integrantes y cantidad confirmada pendientes. |
+| CTX-11 | Entregable académico: descripción y análisis de requisitos | Descripción distingue estado real/objetivo y requisitos enlazan con criterios y evidencia. | Documentación actualizada con código y evidencia; revisión humana pendiente. |
+| CTX-12 | Entregable académico: matriz con pruebas unitarias e integración | Cada prueba enlaza requisitos, procedimiento, resultado esperado/obtenido, responsables, herramientas y evidencia; incluye bring-up y reset. | 14/14 tests OK, sin skips; pruebas reales registradas. Personas responsables pendientes. |
+| CTX-13 | Entregable académico: repositorio GitHub con código | Se identifica repositorio de entrega y versión de código reproducible correspondiente al sistema mostrado. | Repositorios locales presentes; destino y estado remoto no verificados. |
+| CTX-14 | Entregable académico: roles, actividades y aportes | Cada integrante confirma rol y aportes con evidencia rastreable. | Plantilla previa; personas y aportes pendientes. |
+| CTX-15 | Entregable académico: declaración de IA y resultados de chats | Registro identifica momentos, herramienta/mecanismo, propósito, resultados, chats disponibles y cómo se verificó la información o código. | Registro inicial en sección 8; historial completo pendiente. |
+| CTX-16 | Entregable académico: video explicativo | Video accesible muestra funcionamiento, interacción y procedimientos que se declaren completados. | Pendiente; no se aportó archivo o enlace. |
+
+## 5. Organización documental y entregables
+
+Este archivo funciona como entrada consolidada del alcance solicitado. La documentación de yolo_webcam refleja la implementación actual; la tarea histórica se conserva como antecedente. No se generan tareas SDD ni se incorpora el componente excluido.
+
+| Documento existente | Función documental | Relación con entregables / actualización pendiente |
+|---|---|---|
+| [README principal](yolo_webcam/README.md) | Presentación y navegación | Entrada actual a ejecución, resultados y límites. |
+| [Descripción del sistema](yolo_webcam/docs/system_description.md) | Producto, contexto, entradas/salidas y límites | CTX-11; PC Linux/cámara probados, caracterización y aceptación completas pendientes. |
+| [Arquitectura](yolo_webcam/docs/architecture.md) | Vistas y flujos actuales/objetivo | Módulos actuales y límites; imagen histórica no acredita integración. |
+| [Requisitos](yolo_webcam/docs/requirements.md) | Catálogo de implementación con criterios | CTX-11; requisitos de implementación con criterios. |
+| [Matriz de verificación](yolo_webcam/docs/verification_matrix.md) | Casos y campos de evidencia | CTX-12; 14/14 tests y resultados reales con límites. |
+| [Manual de usuario](yolo_webcam/docs/user_manual.md) | Preparación, operación y diagnóstico de referencia | CTX-04/05; procedimientos disponibles, ensayo con usuario pendiente. |
+| [Contribuciones](yolo_webcam/docs/team_contributions.md) | Roles y actividades | CTX-14; completar solo con confirmaciones de integrantes. |
+| [Uso de IA](yolo_webcam/docs/ai_usage.md) | Antecedentes de asistencia automatizada | CTX-15; recuperar chats y evidencias que falten, sin atribuir validación inexistente. |
+| [Tarea documental histórica](yolo_webcam/docs/history/documentacion-inicial.md) | Registro de una etapa previa, trasladado sin alterar contenido | Solo antecedente; no activa su flujo ni sus permisos de publicación. |
+
+El repositorio GitHub y el video son entregables pendientes de identificar/verificar. No se establece un destino remoto ni se autoriza acceso, transferencia o publicación desde estas instrucciones documentales.
+
+Para mantener la documentación: conservar los IDs de este archivo, anotar fecha y fuente de cambios, separar evidencia de hipótesis y registrar un resultado únicamente cuando exista evidencia localizable. Los futuros cambios a documentos previos deben conservar la trazabilidad y responder a una solicitud posterior.
+
+## 6. Matriz inicial y seguimiento de verificación
+
+La matriz nació como plan; ahora distingue cobertura de tests y humo real de escenarios pendientes. Implementador y verificador son campos separados: las personas humanas siguen pendientes; Codex implementó/ejecutó las comprobaciones automatizadas descritas. Las herramientas de inspección son candidatas salvo las utilizadas explícitamente en la sección 10. Los umbrales de rendimiento, duración, precisión y recursos deben acordarse antes de evaluar aceptación.
+
+| Caso | Requisito(s) | Tipo y procedimiento previsto | Resultado esperado / evidencia | Herramientas candidatas | Implementador | Verificador | Estado |
+|---|---|---|---|---|---|---|---|
+| V-01 | CTX-01 | Integración: encender y observar operación con las condiciones y clientes acordados | Tarea autónoma y estado observables; registro de arranque y actividad | Logs del proceso y gestor de servicios disponible | Pendiente | Pendiente | Parcial: worker sin HTTP y servicio enabled/active/running; estabilidad pendiente |
+| V-02 | CTX-02, CTX-06 | Integración/usabilidad: usuario sigue guion de consulta de vídeo, estado y errores; inspeccionar alternativa física elegida | Tareas completadas y componentes de interfaz visibles, con registro de observaciones | Navegador, guion y evidencia visual | Pendiente | Pendiente | HTTP/dashboard OK; usuario y alternativa física pendientes |
+| V-03 | CTX-03 | Unitaria de software: ejercitar procesamiento y errores con entradas controladas, sin exigir cámara real | Salida coincide con casos esperados; no se confunden simulaciones con validación física | Framework del lenguaje elegido; `unittest` implementado en yolo_webcam | Pendiente | Pendiente | OK, entradas controladas; suite 14/14 |
+| V-04 | CTX-03 | Integración: cámara y modelo sobre escenas de referencia del fenómeno definido | Resultado contrastable con referencia, condiciones y modelo identificados | Cámara, fotogramas de referencia y registro de resultados | Pendiente | Pendiente | Cámara/modelo en humo OK; precisión con referencia pendiente |
+| V-05 | CTX-04 | Integración: ejecutar manual desde estado inicial definido con usuario de prueba | Configuración inicial completa y operación alcanzada; pasos y problemas registrados | Manual, lista de comprobación y logs | Pendiente | Pendiente | Configure HTTP real OK; usuario pendiente |
+| V-06 | CTX-05 | Unitaria de software: verificar reglas de restauración, si existe componente de reset comprobable aisladamente | Valores/datos afectados coinciden con alcance de reset acordado | Framework del lenguaje y entorno aislado de prueba | Pendiente | Pendiente | OK con runtime controlado; suite 14/14 |
+| V-07 | CTX-04, CTX-05 | Integración: configurar, ejecutar factory reset y repetir bring-up | Estado restaurado y nuevo bring-up completado; evidencia enlaza antes/reset/después | Manual, inventario de configuración y logs | Pendiente | Pendiente | Configure/reset reales y nuevo bring-up del servicio OK; usuario pendiente |
+| V-08 | CTX-06 | Unitaria de software: comprobar contenido/formato de rutas web y errores aislados | HTML, JSON y partes JPEG cumplen el contrato documentado | Cliente de pruebas Flask y unittest | Pendiente | Pendiente | OK, tres tests HTTP y MJPEG real |
+| V-09 | CTX-07 | Inspección física: revisar prototipo y acceso de usuario | Carcasa documentada con material, fotos y comprobación de montaje | Inspección y registro fotográfico | Pendiente | Pendiente | Planeado |
+| V-10 | CTX-08 | Instrumentación: observar memoria y CPU durante carga definida | Muestras con unidades, proceso, plataforma, carga e intervalo; comparación con límites acordados | `top`, `ps`, `/proc` o equivalentes nativos disponibles | Pendiente | Pendiente | Muestras con/sin carga de inferencia; ensayo controlado sostenido pendiente |
+| V-11 | CTX-08 | Instrumentación: observar acceso y estado de cámara/periféricos durante operación y fallo controlado | Dispositivos/accesos y errores correlacionados con el ensayo | Herramientas V4L2; trazado con `strace` o SystemTap si resultan compatibles | Pendiente | Pendiente | Dispositivo abierto en servicio; fallo físico y trazado pendientes |
+| V-12 | CTX-09 | Red, si aplica: medir entrada/salida e inventariar puertos durante una sesión identificada | Contadores o captura con interfaz/periodo y puertos asociados al servicio | Contadores de interfaz, `ip -s link`, `ss`; captura local si es necesaria | Pendiente | Pendiente | Interfaces/TCP 3001 observados; caracterización de canal pendiente |
+| V-13 | CTX-08 | Inspección de memoria cuando sea pertinente al componente y entorno | Hallazgos o limitaciones de la herramienta documentados, sin extrapolar compatibilidad | Valgrind, sugerido por el enunciado; evaluar aplicabilidad antes de elegirlo | Pendiente | Pendiente | Planeado |
+| V-14 | CTX-10–CTX-16 | Verificación documental de equipo y entregables | Lista de integrantes, enlaces y evidencias completas; chats y video accesibles para entrega | Lectura cruzada, comprobador de enlaces y registros versionados | Pendiente | Pendiente | Planeado |
+
+Al ejecutar cada caso se debe agregar fecha, versión de código/modelo, plataforma, pasos exactos, resultado obtenido, evidencia y conclusión. La presencia de tests en una carpeta o de una fila en esta matriz no acredita que una prueba haya pasado.
+
+## 7. Registro de roles, actividades y aportes
+
+El enunciado permite hasta cuatro integrantes. Las áreas siguientes son responsabilidades posibles que pueden repartirse entre ellos; no representan personas adicionales ni asignaciones efectuadas.
+
+| Área | Integrante | Actividad / aporte confirmado | Evidencia | Estado |
+|---|---|---|---|---|
+| Aplicación, captura y modelo | Pendiente | Pendiente | Pendiente | Sin asignar |
+| Plataforma, montaje y carcasa | Pendiente | Pendiente | Pendiente | Sin asignar |
+| Verificación e instrumentación | Pendiente | Pendiente | Pendiente | Sin asignar |
+| Manuales, documentación, video y registro de IA | Pendiente | Pendiente | Pendiente | Sin asignar |
+
+Para cada actividad futura registrar: fecha, integrante, tarea, artefacto o funcionalidad, aporte concreto, implementador y verificador cuando aplique, resultado y enlace a evidencia. No se atribuyen aportes históricos a personas sin confirmación.
+
+## 8. Declaración de uso de IA por etapas
+
+| Fecha y momento | Herramienta / mecanismo | Propósito y alcance | Resultado | Cómo se verificó / límite |
+|---|---|---|---|---|
+| 2026-12-03, contextualización documental de esta sesión | Codex, asistente de IA; lectura de archivos y CodeGraph, exploración y redacción delegadas dentro de la misma sesión | Contrastar enunciado con código y documentos locales y consolidar alcance excluido por el usuario | Este archivo de contexto, requisitos, mapa documental y matriz planeada | Contraste por lectura de código/documentación y comprobación de enlaces locales. No se ejecutaron aplicación ni tests ni se verificó hardware. Revisión humana del equipo pendiente. |
+| 2026-12-04, implementación/verificación | Codex; apply_patch, terminal, pip CPU, unittest, OpenCV/Ultralytics, HTTP local, SIGTERM, Monitor /proc y systemd usuario | Materializar y probar prototipo local | 14/14 tests, resultados de sección 10 y servicio activo | Sin revisión humana; precisión, estabilidad, usuario y SBC pendientes. |
+
+La primera etapa fue documental; posteriormente se autorizó implementar en yolo_webcam mediante escritor delegado y verificar localmente con el coordinador. Se intentó inicializar CodeGraph en el contenedor, que no fue reconocido como proyecto; al identificar los repositorios internos se inicializó en `yolo_webcam` y se consultaron ambos índices. El índice de `old` indicó símbolos desactualizados, por lo que se tomó como evidencia su fuente actual y la lectura local. Esto no constituye prueba de funcionamiento.
+
+**Resultados de chats:** este archivo conserva el enunciado recibido para el alcance permitido y el resultado documental de esta sesión. No contiene una exportación literal completa de la conversación ni de sesiones anteriores. El [registro histórico de IA](yolo_webcam/docs/ai_usage.md) reconoce lagunas de transcripción. Para completar el entregable CTX-15, el equipo debe adjuntar los chats o exportaciones disponibles con referencia a cada artefacto y registrar sus comprobaciones; no se inventaron conversaciones, adjuntos ni aprobaciones.
+
+Antes de atribuir validación humana o de código, registrar quién revisó, qué contrastó, método, fecha y resultado. La comprobación documental de esta etapa no sustituye esa validación ni una prueba funcional.
+
+## 9. Pendientes de contextualización para el equipo
+
+- Base implementada: yolo_webcam; confirmar con el equipo los criterios de aceptación de la temática knife/pistol.
+- Completar inventario de PC/cámara probados; validar por separado una eventual SBC.
+- Evaluar autonomía e interfaz con usuario; reset vuelve a needs_setup y servicio actual quedó configurado/running.
+- Identificar carcasa disponible o prevista, métricas y criterios de aceptación medibles.
+- Completar integrantes, responsables de implementación y verificación, repositorio de entrega, evidencias de chats y video.
+
+Los pendientes no se consideran resueltos por las pruebas de humo y no otorgan autorización de publicación o acceso remoto.
+
+## 10. Evidencia local del 2026-12-04
+
+Fuente: resultados de herramientas registrados por el agente coordinador en esta sesión. Detalles en [matriz de verificación](yolo_webcam/docs/verification_matrix.md); no se fabrican archivos de captura ni aprobación humana.
+
+- `.venv` Python 3.12 CPU: `python -m unittest discover -s tests -v` terminó **14/14 OK, cero omisiones**.
+- Carga real best.pt y etiquetas `{0: knife, 1: pistol}`; imagen negra devolvió `[]`. Pipeline USB inicial: un frame 640 × 480, JPEG 39.184 bytes, inferencia 1139,6 ms, sin detecciones/error, running y stop True. Medición puntual, sin conclusión de accuracy o rendimiento sostenido.
+- Vídeo temporal MJPG: tres frames 320 × 240, completed sin error.
+- Proceso localhost:3017: dashboard 200, running/un frame, MJPEG 200 y boundary --frame; SIGTERM exit 0.
+- Ciclo localhost:3018: POST configure 200, cámara/modelo running/dos frames; POST factory-reset 200 → needs_setup, configured false; exit 0.
+- Monitor fuera del servicio, intervalo 0,2 s sin inferencia: CPU 0,0%, RSS 12.632.064 B, memoria disponible 6.952.591.360 B, /dev/video0 y /dev/video1 legibles/escribibles, interfaces listadas y unavailable vacío. Puertos/descriptores vacíos en ese proceso no representan al servicio.
+- Servicio `linux-cam.service` instalado en `~/.config/systemd/user`, enabled y active; escucha 127.0.0.1:3001. Inicialmente /status 200 en needs_setup, RSS 35.065.856 B, TCP 3001 listening/conexión y dispositivos vídeo accesibles. Después POST configure 200 → running, un frame, processing_ms 1100,45, source /dev/video0 y last_error null. `.runtime/` local queda configurado e ignorado por Git.
+- Consulta posterior del servicio: 143 frames, 7,83 FPS, processing_ms 22,13, latency_ms 23,04, CPU 184,93% relativa a un núcleo, RSS 484.065.280 B, memoria disponible 6.967.472.128 B; /dev/video0 abierto, TCP 3001 listening/conexión y unavailable vacío. Detección knife conf 0,5115 sin ground truth: no contar como acierto. Es una sesión corta, no benchmark ni prueba de estabilidad.
+- `systemd-analyze verify` no informó errores de la unidad; hubo avisos de unidades del sistema ajenas. Plantilla del repo sigue siendo ejemplo; la unidad instalada tiene configuración local. Werkzeug de desarrollo muestra warning: WSGI de producción pendiente antes de exposición externa.
+- Checkpoint temporal: consulta a 127.0.0.1:3001 tras aproximadamente 6–7 minutos de humo continuo: running, configured True, 2763 fotogramas, 7,72 FPS, last_error null y últimas detecciones `[]`. El evento anterior knife 0,5115 sigue sin ground truth. No es prueba de dos horas, benchmark ni comprobación de persistencia tras reboot. La unidad habilitada se vincula al inicio de sesión del usuario; no se verificó arranque previo al login.
+- Último checkpoint posterior registrado: 4564 fotogramas, 18,56 FPS, processing_ms 51,88, latency_ms 53,11, CPU 427,94% de un núcleo y RSS 481.370.112 bytes; running, configured true y last_error null. Es otra muestra temporal, no reemplaza las anteriores ni constituye un promedio. FPS se calcula entre completions consecutivas y fluctúa, al igual que CPU; no inferir rendimiento sostenido de estos checkpoints.
+- git diff --check limpio al registrar. Se descargaron dependencias desde el índice PyTorch CPU y PyPI, instaladas localmente en `.venv`. No hubo Git remoto, transferencia del proyecto, operación de hardware remoto ni publicación; tampoco cambios en old. El servicio queda activo y configurado para cámara. No se ejecutó prueba de dos horas, corte/reconexión USB física, usuario real ni SBC.
+
+Precisión/recall/falsos positivos con escenas reales etiquetadas, carcasa, integrantes, GitHub, chats completos y video final siguen pendientes. El usuario todavía debe completar la prueba física y la evaluación de operación/configuración del producto.

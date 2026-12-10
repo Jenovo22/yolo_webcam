@@ -1,0 +1,117 @@
+{
+  "description": "Copias de los entregables del cierre; contenido desde documentos actuales, enlaces adaptados donde se indica.",
+  "base_code_revision": "cc5a09480d823f75e9512b494221fb23e166e741",
+  "video": "Excluido por el usuario de este cierre, no declarado aprobado.",
+  "copies": [
+    {
+      "source": "docs/system_description.md",
+      "copy": "01_descripcion_sistema.md",
+      "source_sha256": "b7fa9770d772358a6960b7795057ffef1625f5a489dd3bc9de5e0da4eac4e081",
+      "copy_sha256": "5e6be2987e51f5aa9fed0f732fa21336b353d78840f331a357ad011ed9543e5e",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/requirements.md",
+      "copy": "02_analisis_requerimientos.md",
+      "source_sha256": "42c86aa296a8a7a617468656e034352f0a222853c91272c17c9da20b94c8aeba",
+      "copy_sha256": "5d0a122a7bcf2d23681a89b687d5b4ad9d8ed339e0fe96199847fd68b3f81ac1",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/verification_matrix.md",
+      "copy": "03_matriz_verificacion.md",
+      "source_sha256": "63ba7b45fd4019a7e3e755ff1311833bc4a7dfe24c181d63306a585df4afc61f",
+      "copy_sha256": "4be583539ab77f0f3085da97e85634fd1429e09eea45cf617e4b98e018f3e987",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/verification/index.html",
+      "copy": "03_matriz_verificacion.html",
+      "source_sha256": "52e8000f035689601f8c1035d857ce6d918664a1bf4d4f0d1063add7a0be1dc3",
+      "copy_sha256": "75cbc0c86e7488c1f0af40d67a76512b6ba56c658dcabe90d589420f77f85195",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/team_contributions.md",
+      "copy": "05_roles_actividades_aportes.md",
+      "source_sha256": "4184593f584f3131ced5c7258cca2a5fd934371f8d3b5fa454f612d779e608a5",
+      "copy_sha256": "16807cdb246a9781c64afad6e802dcd3b8519fe03f121496df889a8ee9fecbb0",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/ai_usage.md",
+      "copy": "06_declaracion_uso_ia.md",
+      "source_sha256": "cae05ab8b51029c1369e96cb1927accf5f0aeeb2fa6ecefe1fdd879c51cd1b70",
+      "copy_sha256": "b9049de7347e9039369afafd8dcdeeb5ad4a165d249e2b3a381568cca5d01196",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/verification/data.json",
+      "copy": "anexos/verificacion/data.json",
+      "source_sha256": "70c29da78a343981e163d9021ede3593ef962782e5e55fa3b7244a2902794f04",
+      "copy_sha256": "70c29da78a343981e163d9021ede3593ef962782e5e55fa3b7244a2902794f04",
+      "relative_links_adapted": false
+    },
+    {
+      "source": "docs/verification/README.md",
+      "copy": "anexos/verificacion/README.md",
+      "source_sha256": "c53a81b735c5ec7db5f28755cc129e3365694ab33faf9cec16cadfbd0ca5ca09",
+      "copy_sha256": "61a7e6136d42e41e06c52970df01618ab0cc4dc81ef20936eb3922f0b3cdd9d2",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/verification/executions/delivery-close-host.json",
+      "copy": "anexos/verificacion/delivery-close-host.json",
+      "source_sha256": "1b3edb34b279488a1026d7ea8fea2fe6bbac190f1e18d5f8bf17c1d082959496",
+      "copy_sha256": "1b3edb34b279488a1026d7ea8fea2fe6bbac190f1e18d5f8bf17c1d082959496",
+      "relative_links_adapted": false
+    },
+    {
+      "source": "docs/verification/executions/matrix-delivery-browser.json",
+      "copy": "anexos/verificacion/executions/matrix-delivery-browser.json",
+      "source_sha256": "2b3b11e9c9a27442c3f9d2d0e202d46c426da26e9bade373b46bcd7f0db953a3",
+      "copy_sha256": "2b3b11e9c9a27442c3f9d2d0e202d46c426da26e9bade373b46bcd7f0db953a3",
+      "relative_links_adapted": false
+    },
+    {
+      "source": "docs/ai/README.md",
+      "copy": "anexos/ia/README.md",
+      "source_sha256": "481438e9a1f0a67a27bc025b98b026035fd6f8974ce81d0cd7927c3c0101966a",
+      "copy_sha256": "61c5db97286d2ce0ce06f63f1373fac58742ab6d0614592735cb0f153b4d08ce",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/ai/results-and-prompts.md",
+      "copy": "anexos/ia/results-and-prompts.md",
+      "source_sha256": "470f63df0fc01a35c1f3ca50a4742d8f8fbbef01cb97f20e10befb560a4bd691",
+      "copy_sha256": "c9e9763d04bfb896e52cea4a4d24056f33baa952596ae95c3f2c4bf392d59d01",
+      "relative_links_adapted": true
+    },
+    {
+      "source": "docs/ai/sources/inventory.json",
+      "copy": "anexos/ia/sources/inventory.json",
+      "source_sha256": "3ce4bfec517435c406ecfcce89dde42e933c2de7c25e483350e96021e8650d65",
+      "copy_sha256": "3ce4bfec517435c406ecfcce89dde42e933c2de7c25e483350e96021e8650d65",
+      "relative_links_adapted": false
+    },
+    {
+      "source": "docs/ai/sources/contexto-y-requisitos-original.txt",
+      "copy": "anexos/ia/sources/contexto-y-requisitos-original.txt",
+      "source_sha256": "7889d531191f4f48099e811943646fde244398c4f6aa6c4235589126486bcc08",
+      "copy_sha256": "7889d531191f4f48099e811943646fde244398c4f6aa6c4235589126486bcc08",
+      "relative_links_adapted": false
+    },
+    {
+      "source": "docs/ai/sources/guia-agente-raspberry-original.txt",
+      "copy": "anexos/ia/sources/guia-agente-raspberry-original.txt",
+      "source_sha256": "97c4a07874ba7874661428e98fde6107c6c732ea3c884b8675660976bb703a70",
+      "copy_sha256": "97c4a07874ba7874661428e98fde6107c6c732ea3c884b8675660976bb703a70",
+      "relative_links_adapted": false
+    }
+  ],
+  "generated": [
+    "README.md",
+    "04_repositorio_github.md",
+    "inventario.json"
+  ]
+}

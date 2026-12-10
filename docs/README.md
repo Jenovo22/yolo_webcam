@@ -8,7 +8,7 @@ La ruta vigente es **cámara USB → V4L2 → ncnn/C++ → tracking/video HTTP �
 |---|---|
 | Operar, probar la USB y recuperar la configuración | [Manual de usuario](user_manual.md) |
 | Entender las acciones del usuario y las respuestas del programa | [Guía de interacción](user_interaction.md) y [diagrama del usuario](diagrams/user-interaction.html) |
-| Seguir mensajes internos entre dashboard, servidor, cámara y modelo | [Secuencia técnica de interacción](diagrams/interaction.html) |
+| Seguir mensajes internos entre dashboard, servidor, cámara y modelo | [Interacción técnica horizontal](diagrams/interaction.html) |
 | Entender componentes, concurrencia y responsabilidades | [Arquitectura](architecture.md) |
 | Explorar diagramas interactivos de software, visión, video y optimización | [Diagramas](diagrams/README.md) |
 | Encontrar funciones, archivos y puntos de extensión | [Mapa de código](code_map.md) |
@@ -27,8 +27,11 @@ La ruta vigente es **cámara USB → V4L2 → ncnn/C++ → tracking/video HTTP �
 
 ## Entrega académica y evidencia
 
+[Carpeta consolidada de entregables](../entregables/README.md): copias de los seis
+entregables solicitados, con anexos de pruebas e IA; video excluido.
+
 - [Requisitos](requirements.md) y [matriz de verificación](verification_matrix.md).
-- [Roles y aportes](team_contributions.md), [uso de IA](ai_usage.md) y [guion del video](video_script.md).
+- [Roles y aportes](team_contributions.md), [declaración de IA](ai_usage.md) y [anexos de prompts/resultados](ai/README.md). El video se excluye de este cierre.
 - [Revisión de código](code_review.md), [historia documental](history/README.md) y [registros originales](history/task-logs/).
 
 Los registros históricos conservan nombres de módulos eliminados y mediciones de Python/Lichee: son antecedentes, no comandos vigentes ni validación del runtime Pi 4. Los resultados físicos y la precisión etiquetada deben documentarse por plataforma, duración y escena. La excepción SBC–microcontrolador permanece documentada; no se implementa un subsistema nuevo.
@@ -46,3 +49,15 @@ analizados se eligen en `/control`, incluso con un arranque `--inference-only`.
 El perfil nuevo de Pi 4 usa cuatro hilos; las configuraciones persistidas conservan
 su ajuste hasta volver a guardarlo. La matriz distingue las regresiones de PC con
 fuente sintética de la validación física y de precisión pendiente.
+
+## Cierre de entregables
+
+La implementación Raspberry con cámara y detección en tiempo real está
+confirmada por el equipo. La [matriz vigente](verification_matrix.md) contiene
+29 escenarios, resultados y límites; el [reporte individual](team_contributions.md)
+recoge la distribución actual de Sergio Alejandro Gil Rios, Jeronimo Novoa
+Giralda y Sebastion Torres Gamboa. La [declaración de IA](ai_usage.md) reúne momentos,
+mecanismos, propósitos, resultados y comprobaciones; los [anexos](ai/README.md)
+conservan el material aportado y su procedencia. Los estados históricos no
+sustituyen este cierre. La matriz separa confirmación del equipo de cada ensayo
+registrado y no afirma la ejecución de casos físicos sin acta.

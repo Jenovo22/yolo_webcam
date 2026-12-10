@@ -1,0 +1,173 @@
+# Guía técnica y contexto operativo para un agente de desarrollo
+## Migración incremental de detección sobre video a Raspberry Pi 4
+
+Fecha de revisión de referencias: 2026-12-05. Documento de trabajo, no una implementación ya probada.
+
+## 1. Misión y alcance
+
+Adaptar el proyecto existente de visión artificial sobre Linux embebido (originalmente ejecutado en Lichee RV Dock / Allwinner D1) a Raspberry Pi 4 / BCM2711, ARM Cortex-A72 de cuatro núcleos. Mantener la inferencia local en CPU, sin Coral, Hailo ni servicios externos. Conservar funcionalidades y API actuales, interfaz, captura, clases y pesos personalizados si existen. No reconstruir desde cero. No asumir que el repositorio usa Flask, Ultralytics, cámara USB o CSI: verificar primero.
+
+El contexto disponible indica un tiempo histórico en Lichee de aproximadamente 6801 ms de inferencia y 58 ms adicionales de JPEG; no es un benchmark de Raspberry Pi. El cuello de botella histórico fue la inferencia, por lo que la primera hipótesis es sustituir el runtime y medir antes de reescribir el resto. El acceso SSH y el nombre/IP actuales de la Raspberry deben comprobarse en el entorno; no reutilizar una IP antigua sin verificar.
+
+## 2. Referencias prioritarias y evidencia
+
+| Referencia | Evidencia del autor | Utilidad | Limitación |
+|---|---|---|---|
+| [automaticdai/rpi-object-detection](https://github.com/automaticdai/rpi-object-detection) | EfficientDet-Lite0: 11,2 FPS con cámara; 12,3 FPS procesando clip 640x480 en CM4; YOLO11n: 0,8 FPS con cámara | Benchmark reproducible, detector TFLite, captura | CM4, no Pi 4B exacta; no incluye servidor web en esa medición |
+| [chenziwenhaoshuai/piWatch](https://github.com/chenziwenhaoshuai/piWatch) | YOLO26n NCNN 320: 8–9 FPS reportados en Pi 4B; 104–140 ms de inferencia | Sistema de cámara web, configuración, grabación, métricas | CSI; protocolo de benchmark menos detallado |
+| [Qengineering/YoloFastestV2-ncnn-Raspberry-Pi-4](https://github.com/Qengineering/YoloFastestV2-ncnn-Raspberry-Pi-4) | 18,8 FPS de inferencia a 352x352 en Pi 4 a 1,95 GHz | Detector ultraligero C++ / NCNN | No incluye captura, posprocesamiento ni dibujo en FPS; frecuencia elevada |
+| [Qengineering/NanoDet-ncnn-Raspberry-Pi-4](https://github.com/Qengineering/NanoDet-ncnn-Raspberry-Pi-4) | 13 FPS de inferencia a 320x320 en Pi 4 a 1,95 GHz | Detector alternativo C++ / NCNN | Mismas limitaciones |
+| [PatFabDev/edge_ai_vision_pipeline](https://github.com/PatFabDev/edge_ai_vision_pipeline) | Límite configurado de 15 FPS; no rendimiento demostrado | USB, Flask/MJPEG, búfer seguro, eventos, XNNPACK | No utilizar 15 FPS como medición |
+| [Guía oficial Ultralytics](https://docs.ultralytics.com/guides/raspberry-pi/) | Recomienda NCNN; benchmarks detallados de formatos corresponden a Pi 5 | Exportación y captura | No extrapolar cifras de Pi 5 a Pi 4 |
+| [NCNN](https://github.com/Tencent/ncnn) | Motor nativo ARM con optimizaciones de CPU | Runtime y ejemplos | Revisar versiones y operadores |
+| [Picamera2](https://github.com/raspberrypi/picamera2) | API oficial de cámara Raspberry Pi | Captura CSI y codificación | Dependencias del sistema |
+
+No presentar cifras externas como resultados propios; registrar URL, commit, modelo, resolución, tipo de medición, frecuencia, versión y licencia. Revisar licencias de código y pesos por separado, en especial Ultralytics (AGPL/Enterprise según uso). No copiar repositorios enteros ni integrar pesos ajenos sin verificar compatibilidad y permisos.
+
+## 3. Instrucciones de ejecución para el agente
+
+### Fase A — Auditoría no destructiva
+
+Desde el repositorio actual:
+
+```bash
+pwd
+git status --short
+git rev-parse --show-toplevel
+git log -1 --oneline
+find . -maxdepth 3 -type f -not -path './.git/*' -not -path '*/.venv/*' | sort
+```
+
+Identificar entrada principal, captura, backend de detección, archivos de modelos y etiquetas, preprocesamiento/posprocesamiento, API HTTP, transmisión, configuración, dependencias, tests y servicios. Detectar binarios RISC-V que deban reemplazarse por ARM64; no transportar venv ni ejecutables de la placa anterior. Respetar cambios sin commit; no usar reset --hard, clean -fd ni sobrescribir archivos del usuario. Crear una rama de migración cuando sea seguro (p. ej. `git switch -c perf/rpi4-vision`); no hacer push sin solicitud.
+
+En la Raspberry Pi por SSH (usar la conexión vigente del usuario):
+
+```bash
+cat /proc/device-tree/model; echo
+uname -m
+getconf LONG_BIT
+cat /etc/os-release
+python3 --version
+nproc
+free -h
+df -h
+ls -l /dev/video* 2>/dev/null || true
+command -v v4l2-ctl >/dev/null && v4l2-ctl --list-devices
+command -v rpicam-hello >/dev/null && rpicam-hello --list-cameras
+command -v vcgencmd >/dev/null && vcgencmd measure_temp
+command -v vcgencmd >/dev/null && vcgencmd get_throttled
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null || true
+```
+
+Preferir OS ARM64 si ya existe; no reinstalar ni cambiar kernel/firmware, red o overclock para la primera prueba. Si faltan utilidades, consultar dependencias instaladas y proponer solo lo necesario. Usar venv; no instalar con sudo pip ni romper PEP 668. Con Picamera2 puede ser necesario `--system-site-packages`. Comprobar disponibilidad de ruedas del runtime para arquitectura y Python reales; si faltan, considerar runtime alternativo o C++ sin desestabilizar el sistema.
+
+### Fase B — Línea base y reproducción de una referencia
+
+Antes de cambios, ejecutar el detector existente en Raspberry si es compatible. Medir cámara sola, inferencia sobre imágenes/clip sin servidor, y pipeline completo con un cliente. Si no funciona, registrar el error y construir una línea base de referencia sin modificar el original. Guardar versiones, resolución, modelo, configuración y logs.
+
+Reproducir EfficientDet-Lite0 en un directorio separado, no dentro del código de producción:
+
+```bash
+git clone https://github.com/automaticdai/rpi-object-detection.git
+cd rpi-object-detection
+git rev-parse HEAD
+# Seguir el README de este commit para entorno y pesos.
+python3 benchmark/benchmark_fps.py --help
+python3 benchmark/benchmark_fps.py --mode camera --only tflite --headless --warmup 5 --duration 20
+# Con un video local de prueba existente:
+python3 benchmark/benchmark_fps.py --mode processing --only tflite --video /ruta/clip.avi --warmup 5 --duration 20
+```
+
+Adaptar opciones si el commit difiere. No asumir que existe el clip o que la cámara está libre. Comparar condiciones, no esperar reproducir exactamente el FPS publicado.
+
+### Fase C — Primer cambio: modelo existente + NCNN
+
+Si el modelo actual es un YOLO soportado por Ultralytics y se conservan los pesos `.pt`, exportar en el PC de desarrollo (no es obligatorio instalar PyTorch en Raspberry para un runtime nativo). Usar el entorno y versión compatibles con el checkpoint. Ejemplo, sustituir `best.pt` por los pesos reales:
+
+```bash
+yolo export model=best.pt format=ncnn imgsz=320 batch=1
+```
+
+El directorio exportado completo (param, bin, metadata y otros archivos generados) debe conservarse; generar por separado 256/320/416 y resolución original si el modelo las admite, y nombrar explícitamente los artefactos para no sobrescribir. Mantener los pesos originales. Usar `scp -r` o `rsync` solo con destino e identidad verificados; no sincronizar secretos, venv ni `.git` innecesariamente.
+
+Prueba mínima conceptual con Python si Ultralytics es compatible:
+
+```python
+from ultralytics import YOLO
+model = YOLO('models/best_320_ncnn_model', task='detect')
+results = model.predict(source=frame, imgsz=320, conf=0.5, device='cpu', verbose=False)
+```
+
+El nombre del directorio es ilustrativo; `frame` lo entrega la captura existente. Inicializar una única vez. Utilizar el umbral y etiquetas actuales en la integración real. No asumir exportación válida para una arquitectura no soportada; en ese caso estudiar ONNX / LiteRT / NCNN pnnx según operadores, o mantener backend previo. Verificar orientación, orden RGB/BGR, letterbox, escala, etiquetas, coordenadas, NMS y equivalencia funcional. No reemplazar un detector de clases personalizadas por COCO si esas clases no existen.
+
+### Fase D — Backends intercambiables
+
+Introducir una interfaz mínima únicamente si facilita el cambio sin romper el código:
+
+```python
+class Detector:
+    def detect(self, frame):
+        # Devuelve detecciones en coordenadas del frame original
+        raise NotImplementedError
+```
+
+Contrato sugerido: lista de bbox xyxy, class_id, label, score; timestamp y frame_id a nivel de resultado. Preservar el contrato original si existe. Backend `legacy` para rollback, `ncnn` para el modelo actual, `tflite` para SSD/EfficientDet como referencia, y `fastest` (opcional C++ NCNN) solo si aporta. Elegir por configuración, no duplicar servidor ni cámara. Evitar C++ hasta medir que la capa Python es un cuello de botella; NCNN/TFLite ya ejecutan kernels nativos. Si se necesita C++, integrar biblioteca/binding o worker persistente, no crear procesos por fotograma. Validar metadatos y dimensiones fijas en cada exportación. TFLite: comprobar entrada/salida, dtype y cuantización, no asumir formato de un SSD específico. Medir XNNPACK habilitado cuando compatible.
+
+### Fase E — Pipeline de video
+
+```text
+USB/V4L2 o CSI/Picamera2
+          |
+          v
+Captura (un único propietario de la cámara)
+          |
+          +--> último frame (capacidad 1) --> detector --> último resultado
+          |                                                     |
+          +--> consumidor de video / overlay <------------------+
+                         |
+                  JPEG una vez por frame publicado
+                         |
+               servidor MJPEG / API existente
+```
+
+Separar ritmos de adquisición, inferencia y publicación. Los hilos deben compartir buffers con locks cortos, sin mantener el lock durante la inferencia, JPEG o red. No permitir colas ilimitadas. Cada frame y resultado llevan identificador y reloj monotónico. Publicar video sin esperar inferencia, usar detecciones antiguas solo durante TTL configurable, y registrar su edad; si el objeto se mueve, evitar presentar una caja vieja como actual, usar tracking ligero solo tras medir. Separar FPS de detecciones y visualización. Codificar una vez para varios clientes; evitar inferencia por cliente y busy loops. Limitar resolución, calidad JPEG (p. ej. 75–80) y FPS de salida por configuración. Si el servidor existente funciona, conservar endpoints y UI. H.264/RTSP es opción posterior si la codificación o red resultan ser un cuello de botella; no cambiar protocolo al principio. Para headless evitar imshow; validar USB formatos UVC y CSI con Picamera2. Implementar liberación de recursos, cierre ordenado y reconexión con backoff. No exponer servidor fuera de red local sin autenticación y autorización.
+
+### Fase F — Benchmark y ajuste
+
+Matriz incremental (no combinar todas las variables a la vez):
+
+1. Modelo original en backend original, resolución actual, sin y con streaming.
+2. Mismo modelo NCNN, misma resolución; medir equivalencia y velocidad.
+3. NCNN con 256/320/416 (cuando admitidas), seleccionar por precisión y latencia.
+4. Backend NCNN/TFLite con 1, 2, 3 y 4 hilos si el runtime permite configurarlos; medir con servidor activo. Evitar sobresuscripción de OpenCV/BLAS/OpenMP; no asumir que el parámetro threads de un wrapper tiene efecto.
+5. EfficientDet-Lite0 TFLite y YOLO-Fastest V2 / NanoDet como referencias alternativas si clases y precisión son aceptables.
+6. JPEG/calidad/streaming y tracking solo si las mediciones los justifican.
+
+Usar reloj monotónico (`time.perf_counter_ns`), warm-up de 5–10 s, al menos 3 ejecuciones de 60 s por configuración final, mismo clip y escena para comparaciones. Probar por separado cámara sola, procesamiento de clip, sistema completo con 1 cliente, luego clientes adicionales. Registrar frecuencia y temperatura antes/después; probar estabilidad 15 minutos con ventilación adecuada, sin overclock. No promediar FPS instantáneos: calcular frames únicos / tiempo de ventana. Reportar mediana y p95 por etapa; separar tiempo de modelo de espera y captura. El tiempo desde adquisición en aplicación hasta publicación no es latencia física cámara-pantalla; si se requiere extremo a extremo medir con estímulo visible y observador/cliente sincronizado. Reportar pérdidas, edad de detecciones y consumo de CPU/RSS; medir energía solo si existe instrumentación.
+
+CSV sugerido por ejecución:
+
+```text
+run_id,board,os,arch,commit,model,model_sha256,backend,precision,imgsz,threads,camera_size,camera_fps,stream_fps,det_fps,pre_p50_ms,infer_p50_ms,infer_p95_ms,post_p50_ms,jpeg_p50_ms,publish_p95_ms,result_age_p95_ms,cpu_pct,rss_mb,temp_max_c,throttled,clients,dropped_frames,duration_s
+```
+
+Validar calidad con el mismo conjunto de imágenes anotadas, reportar precision/recall/mAP50/mAP50-95 si hay etiquetas; sin ground truth, usar comparación de detecciones y declarar que no se midió mAP. Comparar clases, errores y objetos pequeños. No sacrificar silenciosamente recall por FPS.
+
+Metas propuestas, no garantías: mínimo 5 detecciones/s sostenidas para un prototipo; objetivo 8–12 detecciones/s; video 15–25 FPS independientes si CPU/red lo permiten; cero crecimiento de colas y memoria, sin bloqueos. No contar frames duplicados como nuevas detecciones. Definir tolerancia de calidad con el usuario o conservar modelo si no hay datos suficientes.
+
+### Fase G — Despliegue
+
+Mantener procedimiento actual de SSH y despliegue. Crear un servicio systemd solo después de validar funcionamiento manual, con usuario no root, directorio de trabajo, venv y ruta del modelo explícitos, permisos de cámara, `Restart=on-failure` y logs en journal. No habilitar el servicio automáticamente ni abrir firewall sin autorización. Documentar inicio/parada y rollback a backend previo. Registrar versiones fijadas, requisitos ARM64, tipo de cámara y comandos reproducibles. No introducir Docker salvo que resuelva una necesidad existente.
+
+## 4. Entregables del agente y criterios de cierre
+
+- Auditoría inicial: árbol relevante, rutas reales, modelo actual, hardware/software y riesgos.
+- Cambios mínimos y revisables en el repositorio; conservar funciones previas y mostrar `git diff --stat` y resumen de cambios.
+- Backend configurable y fallback, pruebas de formato de detección, coordenadas, clases y servidor.
+- Configuración reproducible, modelos con procedencia/licencia y checksums, comandos de instalación y ejecución.
+- CSV y resumen de benchmarks reales, con comparativas y condiciones. No inventar mediciones si no existe SSH/cámara.
+- README actualizado y procedimiento de rollback. Documentar qué se probó realmente y qué quedó pendiente.
+
+## 5. Prompt de arranque para el agente (copiar o adjuntar este archivo)
+
+Actúa como ingeniero senior de Linux embebido, visión artificial y optimización ARM. Trabaja sobre el repositorio existente, no generes un proyecto independiente. Lee este documento completo, inspecciona el árbol y el estado de Git, determina el modelo, runtime, captura y arquitectura actuales y verifica la Raspberry Pi por la conexión SSH disponible. Conserva interfaz, endpoints, clases y funcionalidades. Prioriza medir la línea base, reproducir una referencia y exportar el mismo modelo a NCNN si es compatible. Introduce un backend intercambiable con fallback y separa captura/inferencia/transmisión solo si la arquitectura existente lo necesita. Utiliza los proyectos referenciados como fuentes técnicas, no como reemplazos indiscriminados. Ejecuta cambios incrementales y pruebas, mide FPS de detección y de video por separado, registra latencias p50/p95 y calidad, y entrega resultados reproducibles. No elimines cambios del usuario, no reinstales el sistema, no cambies red ni firmware, no uses overclock en la primera fase y no inventes datos. Si hay un bloqueo de hardware o acceso, completa las tareas locales que sean posibles y documenta el bloqueo. Empieza por la auditoría y el primer cambio funcional reversible; evita refactorizaciones estéticas o dependencias innecesarias.

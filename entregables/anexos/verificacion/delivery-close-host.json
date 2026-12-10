@@ -1,0 +1,44 @@
+{
+  "kind": "Recorded execution summary; command output summarized, not raw terminal transcript.",
+  "recorded_at": "2026-12-09T22:05:24.204139-05:00",
+  "source_commit": "cc5a09480d823f75e9512b494221fb23e166e741",
+  "working_tree_note": "Documentation-only closure edits; no runtime source change in this task.",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "architecture": "x86_64",
+  "executor": "Codex via local tools; not a human verifier.",
+  "camera": "Synthetic source in temporary state; no physical device opened.",
+  "commands": [
+    {
+      "command": "ctest --test-dir .runtime/native-build/bridge-host --output-on-failure",
+      "exit_code": 0,
+      "result": "6/6 passed, 0 failed",
+      "total_time_seconds": 5.64
+    },
+    {
+      "command": "node tests/test_mutation_queue.cjs",
+      "exit_code": 0,
+      "result": "FIFO, once-only execution, visible completion/failure and recovery OK"
+    },
+    {
+      "command": "node tests/test_alerts.cjs",
+      "exit_code": 0,
+      "result": "15 assertions OK"
+    },
+    {
+      "command": "node --check static/operation.js",
+      "exit_code": 0,
+      "result": "No syntax error"
+    },
+    {
+      "command": "node tests/test_dashboard_browser.cjs",
+      "exit_code": 0,
+      "result": "--inference-only launch: continuous -> manual -> single JPEG -> tracked continuous1s; draft controls survive polling; queued saves/reset; no uncaught JS exceptions."
+    }
+  ],
+  "limits": [
+    "Not a Raspberry hardware execution",
+    "Not statistical model accuracy",
+    "Not audible speaker timing",
+    "Not restart/unplug physical test"
+  ]
+}

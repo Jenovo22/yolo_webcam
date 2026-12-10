@@ -4,6 +4,11 @@ Linux Cam captura una cámara USB en Linux y ejecuta pesos personalizados YOLOv8
 
 [Manual de usuario](docs/user_manual.md) · [Interacción del usuario](docs/user_interaction.md) · [Diagramas interactivos](docs/diagrams/README.md) · [Arquitectura](docs/architecture.md) · [Mapa de código](docs/code_map.md) · [Índice documental](docs/README.md) · [Catálogo funcional](docs/functional_catalog.md) · [Origen de métricas](docs/dashboard_metrics.md) · [Matriz visual](docs/verification/index.html)
 
+## Entrega consolidada
+
+La carpeta [entregables/](entregables/README.md) reúne copias de los seis entregables
+solicitados, matriz visual y anexos de IA/pruebas. El video está fuera de ese cierre.
+
 ## Arranque
 
 Con ncnn ya instalado y el árbol host configurado:
@@ -48,4 +53,12 @@ Se retiró el servidor Python/Flask y sus módulos/pruebas exclusivos. Python pe
 
 Los pesos propios cubren cuchillo y pistola. Los candidatos personalizados YOLO-FastestV2 épocas 52 y 60 cubren las clases `knife` y `pistol`, con entrada 352×352 FP32; su precisión etiquetada sigue pendiente. El preset público YOLO-FastestV2 COCO solo cubre cuchillo; se mantiene para comparación y requiere otro preprocesado/decoder. [Rendimiento propio](docs/rpi4_custom_performance.md) distingue mediciones host, registros Pi y calidad pendiente. No hay artefacto INT8 calibrado ni evaluación etiquetada suficiente para afirmar precisión, recall o mejora de falsos positivos/negativos. La Lichee RV Dock es una plataforma histórica; sus binarios antiguos ya no se distribuyen.
 
-La descripción, requisitos, matriz, roles y declaración de IA están en [docs](docs/README.md). Jerónimo Novoa, Sergio Gil y Sebastián Torres forman el equipo. La carcasa fue materializada según confirmación del equipo; faltan fotografías. El video y las exportaciones completas de chats siguen pendientes de entrega; no se inventan evidencias de hardware ni atribuciones personales.
+La descripción, requisitos, matriz, roles y declaración de IA están en [docs](docs/README.md).
+**Sergio Alejandro Gil Rios** integra detección en tiempo real, Raspberry y cámara;
+**Jeronimo Novoa Giralda** desarrolla y optimiza el modelo; **Sebastion Torres Gamboa**
+diseña la arquitectura y los flujos de código, operación y verificación.
+La implementación Raspberry+cámara está confirmada por el equipo y aparece como
+integración realizada en la matriz. La [declaración de IA](docs/ai_usage.md) incluye
+[anexos de prompts y resultados](docs/ai/README.md). El video está excluido del
+cierre solicitado. Las pruebas físicas sin registro individual conservan ese
+límite; no se convierten en aprobadas por una confirmación general.
