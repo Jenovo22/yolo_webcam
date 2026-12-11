@@ -31,6 +31,10 @@ CTest6/6, Node FIFO/audio y recorrido Chrome correctos, con fuente sintética.
 Los prompts y resultados de IA disponibles están adjuntos; no se presentan
 como transcripciones completas cuando no lo son.
 
+La [evidencia visual de validación](anexos/ia/Training/README.md) reúne una
+matriz de confusión y predicciones en lotes. Es material adicional y no figura
+en el inventario de copias del cierre.
+
 La matriz visual se abre en un navegador, permite filtrar y expandir escenarios
 y ofrece impresión/guardar PDF. Esta carpeta se conserva dentro del repositorio:
 los enlaces de documentación incluida apuntan a estas copias; las referencias
